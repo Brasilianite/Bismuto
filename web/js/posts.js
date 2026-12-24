@@ -264,7 +264,7 @@ const BzPosts = (() => {
   }
   function more(a, p) {
     const mine = p.by.id === S.me.id;
-    const url = `${location.origin}/p/${p.id}`;
+    const url = `${siteUrl()}/p/${p.id}`;
     const post = p.root && all.get(p.root);
     const host = post && post.by && post.by.id === S.me.id;
     menu(a, [

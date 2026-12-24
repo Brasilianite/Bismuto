@@ -566,3 +566,4 @@ html[data-theme="escuro"] .cfg-tabs a.on { background: var(--luz); color: var(--
 @media (max-width: 480px) { .co-bar .aud-b span { display: none; } .aud-b { padding: 4px 10px; } .co-bar .ib { width: 36px; } }
 @media (max-width: 420px) { .p-bar button:nth-child(3) span { display: none; } .p-bar button:nth-child(3) { flex: 0 0 48px; } }
 @media (max-width: 760px) { .snow { bottom: calc(63px + env(safe-area-inset-bottom)); } body:has(#page-chat:not(.hidden)) .snow { display: none; } }
+[data-new] { flex-shrink: 0; white-space: nowrap; }

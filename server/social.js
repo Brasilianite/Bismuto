@@ -29,7 +29,7 @@ const VIS = `p.deleted = 0 AND u.banned = 0
 const POSTS = 'posts p JOIN users u ON u.id = p.by';
 
 /** live: { online(id), send(id, evento), each(fn) }, preview(url) e gifs opcionais nos testes */
-function createSocial({ db, media, live, preview = async () => null, fetchImage = async () => null, cleanGif = () => null, now = Date.now }) {
+function createSocial({ site = () => '', db, media, live, preview = async () => null, fetchImage = async () => null, cleanGif = () => null, now = Date.now }) {
   db.raw.function('fold', { deterministic: true }, fold);
 
   // ---------- pessoas ----------
@@ -74,7 +74,7 @@ function createSocial({ db, media, live, preview = async () => null, fetchImage 
   }
   const badgeList = (u) => { const have = parse(u.badges, {}); return BADGES.filter((b) => have[b.id]).map((b) => ({ id: b.id, at: have[b.id] })); };
   function self(u) {
-    return { ...profile(u, u.id), email: u.email, prefs: { dm: 'all', ...parse(u.prefs, {}) }, unseen: unseen(u.id), presence: u.presence, gifs: !!db.setting('klipy') };
+    return { ...profile(u, u.id), email: u.email, prefs: { dm: 'all', ...parse(u.prefs, {}) }, unseen: unseen(u.id), presence: u.presence, gifs: !!db.setting('klipy'), site: site() };
   }
   function person(handle, me) {
     const u = byHandle(handle);

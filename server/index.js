@@ -47,7 +47,8 @@ function createServer(cfg = loadConfig(), { onRestart = () => process.exit(RESTA
       social.touchPerson(user);
     },
   });
-  const social = createSocial({ db, media, live, preview: links.preview, fetchImage: links.fetchImage, cleanGif: gifs.clean });
+  let publicUrl = ''; // endereço do túnel de teste, que só se sabe depois de ligar
+  const social = createSocial({ site: () => cfg.url || publicUrl, db, media, live, preview: links.preview, fetchImage: links.fetchImage, cleanGif: gifs.clean });
   const chat = createChat({
     dir: path.join(cfg.dataDir, 'chat'), json,
     user: (id) => { const u = social.userRow(id); return u && !u.banned ? u : null; },
@@ -143,7 +144,7 @@ function createServer(cfg = loadConfig(), { onRestart = () => process.exit(RESTA
   async function outside(req, res, m, p, url) {
     const ip = ipOf(req);
     if (m === 'GET' && p === 'config') {
-      json(res, 200, { firebase: cfg.firebase, emulator: cfg.emulator, ready: !!(cfg.firebase.apiKey && cfg.firebase.projectId), open: social.isOpen(), empty: !db.get('SELECT 1 FROM users'), version: VERSION });
+      json(res, 200, { firebase: cfg.firebase, emulator: cfg.emulator, ready: !!(cfg.firebase.apiKey && cfg.firebase.projectId), open: social.isOpen(), empty: !db.get('SELECT 1 FROM users'), signup: cfg.signupUrl || '', version: VERSION });
       return true;
     }
     if (m === 'GET' && p.startsWith('invite/')) {
@@ -362,8 +363,13 @@ function createServer(cfg = loadConfig(), { onRestart = () => process.exit(RESTA
       db.close();
     })());
   }
+  function setPublicUrl(url) {
+    if (!/^https:\/\/[\w.-]+$/.test(url) || url === publicUrl) return;
+    publicUrl = url;
+    live.each((u) => live.send(u, { t: 'site', url: cfg.url || publicUrl }));
+  }
   return {
-    cfg, server, db, social, chat, live, close, firstInvite,
+    cfg, server, db, social, chat, live, close, firstInvite, setPublicUrl,
     listen: () => new Promise((ok, no) => { server.once('error', no); server.listen(cfg.port, cfg.host, () => ok(server.address().port)); }),
   };
 }
@@ -384,5 +390,6 @@ if (require.main === module) {
     console.error(e.code === 'EADDRINUSE' ? `A porta ${app.cfg.port} já está em uso. O Bismuto já está aberto?` : e.message);
     process.exit(1);
   });
+  process.on('message', (m) => { if (m && m.publicUrl) app.setPublicUrl(String(m.publicUrl)); });
   for (const sig of ['SIGINT', 'SIGTERM', 'SIGBREAK']) process.on(sig, () => app.close().then(() => process.exit(0)));
 }

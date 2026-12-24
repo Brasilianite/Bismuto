@@ -109,9 +109,10 @@ const BzPages = (() => {
   async function invite() {
     let list = [];
     try { list = await api('GET', 'invites'); } catch (e) { return oops(e); }
-    const url = (c) => `${location.origin}/convite/${c}`;
+    const url = (c) => `${siteUrl()}/convite/${c}`;
+    const alone = /^(localhost|127\.0\.0\.1)$/.test(new URL(siteUrl()).hostname);
     const draw = () => list.map((i) => `<div class="inv"><span class="b"><b>${esc(url(i.code).replace(/^https?:\/\//, ''))}</b><small>${i.max - i.uses > 1 ? `serve pra mais ${i.max - i.uses} pessoas` : 'serve pra uma pessoa'}, vence em ${left(i.expires)}</small></span><button type="button" class="ib" data-cp="${i.code}" aria-label="Copiar convite">${I.copy}</button><button type="button" class="ib" data-del="${i.code}" aria-label="Cancelar convite">${I.trash}</button></div>`).join('') || '<p class="muted">Nenhum convite aberto.</p>';
-    const dlg = sheet(`${sheetTop('Convidar pro Bismuto')}<p class="muted">Quem entra pelo seu link já começa te seguindo, e você segue de volta.</p><div class="inline"><select aria-label="Pra quantas pessoas"><option value="1">Pra uma pessoa</option><option value="5">Pra até 5 pessoas</option><option value="20">Pra até 20 pessoas</option></select><button type="button" data-new>${I.link}Criar link</button></div><div data-l>${draw()}</div>`);
+    const dlg = sheet(`${sheetTop('Convidar pro Bismuto')}${alone ? '<p class="tipc"><b>O túnel da Cloudflare está desligado, então estes links só abrem neste computador.</b></p>' : ''}<p class="muted">Quem entra pelo seu link já começa te seguindo, e você segue de volta.</p><div class="inline"><select aria-label="Pra quantas pessoas"><option value="1">Pra uma pessoa</option><option value="5">Pra até 5 pessoas</option><option value="20">Pra até 20 pessoas</option></select><button type="button" data-new>${I.link}Criar link</button></div><div data-l>${draw()}</div>`);
     dlg.addEventListener('click', async (e) => {
       const n = e.target.closest('[data-new]');
       if (n) return void busy(n, async () => { const i = await api('POST', 'invites', { max: Number($('select', dlg).value) }); list = await api('GET', 'invites'); $('[data-l]', dlg).innerHTML = draw(); await shareLink(url(i.code), 'Vem pro Bismuto'); });

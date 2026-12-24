@@ -16,10 +16,13 @@ let server = null;
 let tunnel = null;
 let fails = 0;
 let publicUrl = '';
+/** O servidor precisa do endereço do túnel pra montar os convites. */
+const tell = () => { if (server?.connected && publicUrl.startsWith('https://')) server.send({ publicUrl }, () => {}); };
 
 function startServer() {
   const at = Date.now();
-  server = spawn(process.execPath, [path.join(__dirname, 'server', 'index.js')], { cwd: __dirname, stdio: 'inherit' });
+  server = spawn(process.execPath, [path.join(__dirname, 'server', 'index.js')], { cwd: __dirname, stdio: ['inherit', 'inherit', 'inherit', 'ipc'] });
+  tell();
   server.on('exit', (code) => {
     server = null;
     if (leaving) return;
@@ -44,6 +47,7 @@ function startTunnel() {
     const m = /https:\/\/[a-z0-9-]+\.trycloudflare\.com/.exec(text);
     if (m && m[0] !== publicUrl && !/api\.trycloudflare/.test(m[0])) {
       publicUrl = m[0];
+      tell();
       console.log(`\nBismuto na internet: ${publicUrl}\nEste endereço é de teste e muda toda vez que o túnel liga. Pra entrar com o Google por ele, coloque ${publicUrl.slice(8)} nos domínios autorizados do Firebase.\n`);
     }
     if (cfg.tunnel.token && /Registered tunnel connection/.test(text) && !publicUrl) { publicUrl = cfg.url || 'o endereço do seu túnel'; console.log(`Túnel da Cloudflare ligado: ${publicUrl}`); }

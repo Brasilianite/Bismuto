@@ -150,6 +150,7 @@ const BzApp = (() => {
     if (ev.t === 'badge') return BzBadges.won(ev.ids);
     if (ev.t === 'report') return S.me.admin && toast({ title: 'Chegou uma denúncia', path: '/admin' });
     if (ev.t === 'person-gone') return BzFeed.reload();
+    if (ev.t === 'site') { S.me.site = ev.url; return; }
     if (ev.t !== 'notif') return;
     setBadge('notifs', location.pathname === '/avisos' && document.hasFocus() ? 0 : ev.unseen);
     if (location.pathname === '/avisos' && document.hasFocus()) return void BzPages.notifs($('#page-view'));

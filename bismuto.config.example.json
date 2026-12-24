@@ -1,6 +1,7 @@
 {
   "port": 8790,
   "url": "",
+  "signupUrl": "",
   "firebase": { "apiKey": "", "authDomain": "", "projectId": "", "appId": "" },
   "tunnel": { "token": "" },
   "turn": { "keyId": "", "token": "" },

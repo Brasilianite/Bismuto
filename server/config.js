@@ -22,6 +22,8 @@ function loadConfig(env = process.env) {
       apiKey: s(env.BISMUTO_FIREBASE_API_KEY || fb.apiKey), authDomain: s(env.BISMUTO_FIREBASE_AUTH_DOMAIN || fb.authDomain),
       projectId: s(env.BISMUTO_FIREBASE_PROJECT_ID || fb.projectId), appId: s(env.BISMUTO_FIREBASE_APP_ID || fb.appId),
     },
+    // site de criar conta (npm run conta), aberto pelo app de computador
+    signupUrl: /^https:\/\//.test(s(env.BISMUTO_SIGNUP_URL || c.signupUrl)) ? s(env.BISMUTO_SIGNUP_URL || c.signupUrl) : '',
     emulator: s(env.FIREBASE_AUTH_EMULATOR_HOST), // só pra desenvolver: aceita login sem assinatura
     turn: { keyId: s(env.BISMUTO_TURN_KEY_ID || c.turn?.keyId), token: s(env.BISMUTO_TURN_TOKEN || c.turn?.token) },
     backupDir: s(env.BISMUTO_BACKUP || c.backupDir),

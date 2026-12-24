@@ -9,6 +9,7 @@
     "start": "node iniciar.js",
     "server": "node server/index.js",
     "dev": "node tools/dev.js",
+    "conta": "node tools/conta.js",
     "test": "node --test",
     "vendor": "node tools/vendor.js",
     "logos": "npx electron tools/make-season-logos.js"

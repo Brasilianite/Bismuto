@@ -77,7 +77,7 @@ const BzPeople = (() => {
       if (n) return people(p, n.dataset.n);
       const m = e.target.closest('[data-more]');
       if (m) menu(m, [
-        { icon: I.link, label: 'Copiar link do perfil', run: () => shareLink(`${location.origin}/@${p.handle}`, p.name) },
+        { icon: I.link, label: 'Copiar link do perfil', run: () => shareLink(`${siteUrl()}/@${p.handle}`, p.name) },
         p.me && { icon: I.save, label: 'Salvos', run: () => go('/salvos') },
         p.me && { icon: I.gear, label: 'Ajustes', run: () => go('/ajustes') },
         !p.me && { icon: I.flag, label: 'Denunciar', run: () => BzPosts.report({ user: p.handle }) },

@@ -113,6 +113,8 @@ function rich(text, names = {}) {
   });
 }
 /** Capa de quem não escolheu uma: facetas de cristal nas cores da marca, sempre as mesmas pra mesma pessoa. */
+/** Endereço pra mandar pros outros: o do túnel, mesmo quando esta página está aberta em localhost. */
+const siteUrl = () => (S.me && S.me.site) || location.origin;
 function facets(seed = '', w = 12, h = 4) {
   let n = [...String(seed)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 11);
   const rnd = () => ((n = (n * 1664525 + 1013904223) >>> 0) / 4294967296);

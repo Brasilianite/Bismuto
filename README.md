@@ -71,6 +71,21 @@ O `npm start` liga o servidor e o túnel juntos. O token é segredo: o `bismuto.
 
 O plano grátis da Cloudflare aceita até 100 MB por envio. O Bismuto manda os arquivos em pedaços, então isso não atrapalha.
 
+## Site de criar conta no Cloudflare Pages (opcional)
+
+Um endereço fixo e grátis só pra criar a conta. Ele fala só com o Firebase: publicações, conversas e perfis continuam no computador de quem hospeda.
+
+```
+npm run conta -- publicar
+```
+
+Na primeira vez o navegador abre pra você entrar na Cloudflare, e o terminal pergunta se pode criar o projeto. Depois:
+
+1. No Firebase, coloque o endereço `.pages.dev` que apareceu nos domínios autorizados.
+2. No `bismuto.config.json`, coloque `"signupUrl": "https://o-endereco.pages.dev"` e ligue o Bismuto de novo. O botão de criar conta do app passa a abrir esse site.
+
+Quem cria a conta por lá ainda precisa do convite e do endereço do seu Bismuto pra entrar.
+
 ## Chamadas em qualquer rede
 
 A voz e o vídeo vão direto de um aparelho pro outro. Em algumas redes de celular ou empresa isso não passa, e é preciso um servidor TURN. A Cloudflare tem um: crie uma chave TURN em **Realtime** e coloque em `"turn": { "keyId": "", "token": "" }`.
@@ -93,6 +108,7 @@ git push origin v1.0.1
 
 - **Conversas** (texto, arquivos, nome e foto dos grupos) são cifradas no aparelho. Quem cuida do servidor não consegue ler. Ele ainda sabe quem fala com quem e quando.
 - **Publicações, momentos e perfis** ficam no servidor sem essa cifra: quem cuida dele consegue ver. Só quem tem conta vê o resto.
+- **O disco:** as publicações, fotos, momentos e perfis ficam na pasta `data` sem cifra. Pra proteger se alguém levar o computador, ligue a criptografia do disco (BitLocker no Windows Pro) onde está a pasta, e também no disco da segunda cópia.
 - **Senha das conversas:** crie a sua em Conversas. Sem ela, quem perde o aparelho perde as mensagens, e ninguém consegue recuperar.
 - O túnel passa pela Cloudflare, que vê o tráfego das publicações, mas não o conteúdo das conversas.
 - Os avisos chegam com o Bismuto aberto em alguma aba ou no app. Fechado, não.
@@ -116,6 +132,7 @@ O `npm run dev` liga o emulador de login do Firebase, então não precisa de pro
 | `iniciar.js` | liga o servidor e o túnel, e religa depois de atualizar |
 | `server` | servidor em Node, com SQLite e WebSocket |
 | `web` | o site, sem etapa de build |
+| `conta` | o site de criar conta, pro Cloudflare Pages |
 | `desktop` | o app do Windows, em Electron |
 | `tools` | desenvolvimento, bibliotecas e as logos das datas |
 

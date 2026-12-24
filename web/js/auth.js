@@ -1,6 +1,7 @@
 /*
  * Entrada. O Firebase cuida de Google, e-mail e senha; aqui a página troca o token dele por uma sessão do Bismuto
- * (cookie que o JavaScript não lê) e já sai do Firebase. No app de computador, quem entra é o navegador, com um código.
+ * (cookie que o JavaScript não lê) e já sai do Firebase. No app de computador, o Google entra pelo navegador, com um código.
+ * O site do Pages (pasta conta) usa só a parte de criar conta: ele não fala com nenhum servidor do Bismuto.
  */
 const BzAuth = (() => {
   const el = $('#gate');
@@ -49,14 +50,25 @@ const BzAuth = (() => {
   const google = `<button type="button" class="ghost g-goo" data-google>${I.google}Continuar com o Google</button>`;
   const pass = (label, auto) => `<label>${label}<span class="pw"><input type="password" name="pass" autocomplete="${auto}" minlength="${auto === 'new-password' ? 8 : 1}" required /><button type="button" class="eye" data-eye></button></span></label>`;
   function login(mail = '') {
-    frame(`${guest()}<h2>${invite ? 'Crie sua conta' : 'Entrar'}</h2>${google}<div class="or"><span>ou</span></div>
+    frame(`${guest()}<h2>Entrar</h2>${google}<div class="or"><span>ou</span></div>
       <form data-f="login" novalidate><label>E-mail<input type="email" name="mail" autocomplete="email" value="${esc(mail)}" required /></label>${pass('Senha', 'current-password')}<div class="g-msg" role="alert"></div><button>Entrar</button></form>
       <div class="g-links"><button type="button" class="link" data-to="forgot">Esqueci a senha</button><button type="button" class="link" data-to="create">Criar conta com e-mail</button></div>`);
   }
   function create(mail = '') {
     frame(`${guest()}<h2>Criar conta</h2>${google}<div class="or"><span>ou</span></div>
       <form data-f="create" novalidate><label>E-mail<input type="email" name="mail" autocomplete="email" value="${esc(mail)}" required /></label>${pass('Senha (8 caracteres ou mais)', 'new-password')}<div class="g-msg" role="alert"></div><button>Continuar</button></form>
-      <div class="g-links"><button type="button" class="link" data-to="login">Já tenho conta</button></div>`);
+      <div class="g-links">${cfg.site ? '<span class="muted">Já tem conta? É só entrar no app.</span>' : '<button type="button" class="link" data-to="login">Já tenho conta</button>'}</div>`);
+  }
+  // ---------- site de criar conta ----------
+  function password() {
+    frame(`<h2>Crie uma senha</h2><p class="muted">O app do Bismuto entra com o seu e-mail, <b>${esc(auth.currentUser.email)}</b>, e esta senha.</p><form data-f="password" novalidate>${pass('Senha (8 caracteres ou mais)', 'new-password')}<div class="g-msg" role="alert"></div><button>Criar conta</button></form><div class="g-links"><button type="button" class="link" data-other>Usar outra conta</button></div>`);
+  }
+  async function made() {
+    const u = auth.currentUser;
+    if (!u.providerData.some((p) => p.providerId === 'password')) return password();
+    const mail = u.email;
+    await F.signOut(auth).catch(() => {});
+    frame(`<span class="g-ic">${I.check}</span><h2>Conta criada</h2><ol class="know"><li>Peça o <b>link de convite</b> pra quem te chamou. Ele muda de pessoa pra pessoa.</li><li>Abra o link no navegador, ou baixe o app e cole o link nele.</li><li>Entre com <b>${esc(mail)}</b> e a senha que você acabou de criar.</li></ol><a class="btn" href="${cfg.download}" rel="noreferrer">${I.device}Baixar o app pro Windows</a>`);
   }
   function forgot(mail = '') {
     frame(`<h2>Esqueci a senha</h2><p class="muted">Mando um link pro seu e-mail pra você criar outra.</p><form data-f="forgot" novalidate><label>E-mail<input type="email" name="mail" autocomplete="email" value="${esc(mail)}" required /></label><div class="g-msg" role="alert"></div><button>Mandar link</button></form><div class="g-links"><button type="button" class="link" data-to="login">Voltar</button></div>`);
@@ -67,8 +79,8 @@ const BzAuth = (() => {
   }
   function profile() {
     const base = (pend.name || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '.').replace(/^\.|\.$/g, '').slice(0, 20);
-    if (!invite && !pend.open && !pend.empty) {
-      return frame(`<span class="g-ic">${I.lock}</span><h2>Só entra com convite</h2><p class="muted">Peça um link pra quem já está no Bismuto. Se você já recebeu, cole aqui.</p><form data-f="invite" novalidate><label>Link ou código do convite<input name="code" autocomplete="off" required /></label><div class="g-msg" role="alert"></div><button>Usar convite</button></form><div class="g-links"><button type="button" class="link" data-other>Entrar com outra conta</button></div>`);
+    if (!invite && !pend.open) {
+      return frame(`<span class="g-ic">${I.lock}</span><h2>Só entra com convite</h2><p class="muted">${pend.empty ? 'Esta é a primeira conta, a que administra. O convite dela está na janela onde o Bismuto foi ligado.' : 'Peça um link pra quem já está no Bismuto. Se você já recebeu, cole aqui.'}</p><form data-f="invite" novalidate><label>Link ou código do convite<input name="code" autocomplete="off" required /></label><div class="g-msg" role="alert"></div><button>Usar convite</button></form><div class="g-links"><button type="button" class="link" data-other>Entrar com outra conta</button></div>`);
     }
     frame(`${guest()}<h2>Como você quer aparecer?</h2><form data-f="profile" novalidate><label>Nome<input name="name" maxlength="40" autocomplete="name" value="${esc(pend.name || '')}" required /></label>
       <label>Seu @<span class="at"><i>@</i><input name="handle" maxlength="20" autocapitalize="off" autocomplete="off" spellcheck="false" value="${esc(base.length >= 3 ? base : '')}" required /></span><span class="hint muted" data-hh>Letras sem acento, números, ponto e _</span></label><div class="g-msg" role="alert"></div><button>Entrar no Bismuto</button></form><div class="g-links"><button type="button" class="link" data-other>Usar outra conta</button></div>`);
@@ -81,11 +93,12 @@ const BzAuth = (() => {
 
   // ---------- do Firebase pro Bismuto ----------
   async function session() {
+    if (cfg.site) return made();
     const idToken = await auth.currentUser.getIdToken(true);
     const r = await api('POST', 'session', { idToken });
     if (r.me) return done(r.me);
     pend = { ...r, empty: cfg.empty };
-    if (!invite && !r.verified) { await F.sendEmailVerification(auth.currentUser).catch(() => {}); return verify(); }
+    if (!invite && r.open && !r.verified) { await F.sendEmailVerification(auth.currentUser).catch(() => {}); return verify(); }
     profile();
   }
   async function done(me) {
@@ -114,7 +127,8 @@ const BzAuth = (() => {
     b.disabled = true;
     try {
       if (k === 'invite') { if (!(await useInvite(f.code.value))) throw new Error('Esse convite venceu ou já foi usado'); return profile(); }
-      if (k === 'profile') { const r = await api('POST', 'signup', { idToken: await auth.currentUser.getIdToken(true), handle: f.handle.value, name: f.name.value || f.elements.name.value, invite: invite ? invite.code : '' }).catch((x) => { if (x.code === 'verify') { F.sendEmailVerification(auth.currentUser).catch(() => {}); verify(); } if (x.code === 'invite') { invite = null; pend.open = false; pend.empty = false; profile(); } throw x; }); return await done(r.me); }
+      if (k === 'profile') { const r = await api('POST', 'signup', { idToken: await auth.currentUser.getIdToken(true), handle: f.handle.value, name: f.name.value || f.elements.name.value, invite: invite ? invite.code : '' }).catch((x) => { if (x.code === 'verify') { F.sendEmailVerification(auth.currentUser).catch(() => {}); verify(); } if (x.code === 'invite') { invite = null; pend.open = false; profile(); } throw x; }); return await done(r.me); }
+      if (k === 'password') { await F.updatePassword(auth.currentUser, f.pass.value); await auth.currentUser.reload(); return await made(); }
       await firebase();
       const mail = f.mail.value.trim();
       if (k === 'forgot') { await F.sendPasswordResetEmail(auth, mail).catch((x) => { if (x.code !== 'auth/user-not-found') throw x; }); return say('Se esse e-mail tiver conta, o link já está chegando', true); }
@@ -127,7 +141,10 @@ const BzAuth = (() => {
     const b = e.target.closest('button');
     if (!b) return;
     const mail = $('[name=mail]', el)?.value || '';
+    if (b.dataset.to === 'create' && bz.native && cfg.signup) return void window.open(cfg.signup);
+    if (b.dataset.to) clearInterval(poll);
     if (b.dataset.to) return ({ login, create, forgot })[b.dataset.to](mail);
+    if (b.dataset.google !== undefined && !cfg.site && bz.native) return app(); // o Google não aceita entrar por dentro de um app
     if (b.dataset.google !== undefined) {
       say('');
       b.disabled = true;
@@ -147,7 +164,7 @@ const BzAuth = (() => {
     let d;
     try { d = await api('POST', 'device'); } catch (e) { frame(`<h2>Entrar</h2><p class="muted">${esc(e.message)}</p><button type="button" data-app>Tentar de novo</button>`); return; }
     const url = `${location.origin}/entrar-no-app?c=${d.code}`;
-    frame(`<h2>Entrar pelo navegador</h2><p class="muted">Abri uma página no seu navegador. Entre por lá e confira se o código é este:</p><div class="g-code">${esc(d.code)}</div><button type="button" data-open>${I.globe}Abrir de novo</button>`);
+    frame(`<h2>Entrar pelo navegador</h2><p class="muted">Abri uma página no seu navegador. Entre por lá e confira se o código é este:</p><div class="g-code">${esc(d.code)}</div><button type="button" data-open>${I.globe}Abrir de novo</button><div class="g-links"><button type="button" class="link" data-to="login">Entrar com e-mail e senha</button></div>`);
     $('[data-open]', el).onclick = () => window.open(url);
     window.open(url);
     poll = setInterval(async () => {
@@ -165,11 +182,11 @@ const BzAuth = (() => {
     await firebase();
     return new Promise((ok) => {
       let token = null;
-      const dlg = sheet(`${sheetTop('Confirme que é você')}<button type="button" class="ghost g-goo" data-g>${I.google}Confirmar com o Google</button><div class="or"><span>ou</span></div><label>E-mail<input type="email" name="mail" autocomplete="email" value="${esc(S.me.email || '')}" /></label>${pass('Senha', 'current-password')}<div class="g-msg err" role="alert"></div><div class="foot"><button value="no" class="ghost">Cancelar</button><button type="button" data-ok>Confirmar</button></div>`, { onclose: () => ok(token) });
+      const dlg = sheet(`${sheetTop('Confirme que é você')}${bz.native ? '' : `<button type="button" class="ghost g-goo" data-g>${I.google}Confirmar com o Google</button><div class="or"><span>ou</span></div>`}<label>E-mail<input type="email" name="mail" autocomplete="email" value="${esc(S.me.email || '')}" /></label>${pass('Senha', 'current-password')}<div class="g-msg err" role="alert"></div><div class="foot"><button value="no" class="ghost">Cancelar</button><button type="button" data-ok>Confirmar</button></div>`, { onclose: () => ok(token) });
       eyes(dlg);
       const f = $('form', dlg);
       const go2 = (btn, fn) => async () => { btn.disabled = true; $('.g-msg', dlg).textContent = ''; try { await fn(); token = await auth.currentUser.getIdToken(true); dlg.close(); } catch (e) { if (!quiet.includes(e.code)) $('.g-msg', dlg).textContent = explain(e); } finally { btn.disabled = false; } };
-      $('[data-g]', dlg).onclick = go2($('[data-g]', dlg), () => F.signInWithPopup(auth, new F.GoogleAuthProvider()));
+      if ($('[data-g]', dlg)) $('[data-g]', dlg).onclick = go2($('[data-g]', dlg), () => F.signInWithPopup(auth, new F.GoogleAuthProvider()));
       $('[data-ok]', dlg).onclick = go2($('[data-ok]', dlg), () => F.signInWithEmailAndPassword(auth, f.mail.value.trim(), f.pass.value));
     });
   }
@@ -179,12 +196,12 @@ const BzAuth = (() => {
 
   async function show(config, msg = '') {
     cfg = config || cfg;
+    if (cfg.site) return create();
     const m = /^\/convite\/([\w-]+)/.exec(location.pathname);
     const code = m ? m[1] : store.get('invite');
     if (!cfg.ready) return setup();
     if (code && !(await useInvite(code)) && m) msg ||= 'Esse convite venceu ou já foi usado. Peça outro pra quem te chamou';
-    if (bz.native) return app();
-    if (invite) create(); else login();
+    if (invite && !bz.native) create(); else login();
     if (msg) say(msg);
   }
   return { show, approve, again, erase, reset, foot };
