@@ -217,7 +217,7 @@ window.BzSounds = (() => {
   const loop = (id) => (enabled(id) ? start(id, true) : () => {});
 
   // ---------- Ajustes, Sons ----------
-  const box = $('#sounds');
+  const box = $('#sounds') || document.createElement('div'); // o site de criar conta não tem Ajustes
   async function save(change) {
     S.cfg.sounds = { ...all(), ...change };
     render();

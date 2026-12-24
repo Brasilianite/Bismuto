@@ -15,7 +15,7 @@ let cfg;
 try { cfg = loadConfig(); } catch (e) { console.error(e.message); process.exit(1); }
 if (!cfg.firebase.apiKey || !cfg.firebase.authDomain) { console.error('Preencha o Firebase no bismuto.config.json primeiro, como explica o README.'); process.exit(1); }
 
-const web = ['css/base.css', 'css/social.css', 'vendor/firebase.js', ...['themes', 'motion', 'logo-fun', 'profile', 'emojis', 'ui', 'snow', 'auth'].map((f) => `js/${f}.js`), ...fs.readdirSync(path.join(ROOT, 'web', 'fonts')).map((f) => 'fonts/' + f),
+const web = ['css/base.css', 'css/social.css', 'vendor/firebase.js', ...['themes', 'motion', 'logo-fun', 'profile', 'emojis', 'ui', 'sounds', 'snow', 'auth'].map((f) => `js/${f}.js`), ...fs.readdirSync(path.join(ROOT, 'web', 'fonts')).map((f) => 'fonts/' + f),
   ...fs.readdirSync(path.join(ROOT, 'web', 'images')).filter((f) => /^(logo|arte)-|^logo\.png$|\.ico$/.test(f)).map((f) => 'images/' + f)];
 fs.rmSync(out, { recursive: true, force: true });
 for (const f of web) { fs.mkdirSync(path.dirname(path.join(out, f)), { recursive: true }); fs.copyFileSync(path.join(ROOT, 'web', f), path.join(out, f)); }

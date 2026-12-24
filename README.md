@@ -97,7 +97,7 @@ Tudo vem deste repositório, e nada é instalado sem você mandar.
 - **Servidor:** em Administração aparece quando saiu coisa nova, com o que mudou e o botão de atualizar.
 - **App do Windows:** avisa quando sai uma versão em [Releases](https://github.com/Brasilianite/Bismuto/releases) e pergunta se quer atualizar. Dá pra deixar pra depois.
 
-Pra publicar uma versão do app, crie a etiqueta e o GitHub monta o instalador:
+Pra publicar uma versão do app, escreva as novidades em `desktop/notas.md`, crie a etiqueta e o GitHub monta o instalador:
 
 ```
 git tag v1.0.1
@@ -136,4 +136,4 @@ O `npm run dev` liga o emulador de login do Firebase, então não precisa de pro
 | `desktop` | o app do Windows, em Electron |
 | `tools` | desenvolvimento, bibliotecas e as logos das datas |
 
-feito pela [Brasilianite](https://brasilianite.brasilianite-br.workers.dev/), [@brasilianite.br](https://www.instagram.com/brasilianite.br/)
+feito pela [Brasilianite](https://brasilianite.pages.dev/), [@brasilianite.br](https://www.instagram.com/brasilianite.br/)

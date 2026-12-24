@@ -20,7 +20,7 @@
     "files": ["main.js", "janela.js", "tela/**", "icon.png", "icon.ico"],
     "directories": { "output": "dist" },
     "win": { "target": "nsis", "icon": "icon.ico" },
-    "nsis": { "oneClick": true, "perMachine": false, "artifactName": "Bismuto-Setup-${version}.${ext}", "createDesktopShortcut": true },
+    "nsis": { "oneClick": true, "perMachine": false, "artifactName": "Bismuto-Setup-${version}.${ext}", "createDesktopShortcut": true, "installerLanguages": ["pt_BR"], "language": "1046" },
     "publish": { "provider": "github", "owner": "Brasilianite", "repo": "Bismuto", "releaseType": "release" }
   }
 }

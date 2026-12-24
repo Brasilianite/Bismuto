@@ -58,9 +58,10 @@
   const layers = (shape, extra = '') => `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" stroke-linejoin="round" stroke-linecap="round"><defs><linearGradient id="g" x1="0" y1="0" x2=".7" y2="1"><stop stop-color="#A9D943"/><stop offset="1" stop-color="#A1A60A"/></linearGradient></defs><g fill="#26352B" stroke="#26352B" stroke-width="4.6" opacity=".7">${shape}</g><g fill="#F8F7F1" stroke="#F8F7F1" stroke-width="2.6">${shape}</g><g fill="url(#g)">${shape}</g>${extra}</svg>`;
   const ARROW = '<path d="M5 4V23.5L10.4 18.7L14 26.6L17.8 24.9L14.3 17.2L21.4 16.6Z"/>';
   const HAND = '<path d="M10 5.2a2.3 2.3 0 0 1 4.6 0V12.4a2.1 2.1 0 0 1 4 .5a2.1 2.1 0 0 1 3.9 1a2 2 0 0 1 3.5 1.4V20.5C26 25.5 23 28.5 18.500 28.500H16.500C13.500 28.500 11.800 27.200 10.300 25L5.700 18.300A2.200 2.200 0 0 1 9.200 15.700L10 16.700Z"/>';
+  const BEAM = '<path d="M11 5.5H14.6L16 6.900L17.400 5.500H21V8.100H17.300V23.900H21V26.500H17.400L16 25.100L14.600 26.500H11V23.900H14.700V8.100H11Z"/>';
   const cursor = (svg, x, y, or) => `url("data:image/svg+xml,${encodeURIComponent(svg)}") ${x} ${y}, ${or}`;
   function mouse(el) {
-    const set = { '--cur-arrow': api.mouse && cursor(layers(ARROW), 4, 3, 'default'), '--cur-hand': api.mouse && cursor(layers(HAND, '<path d="M14.600 13V17.500M18.600 14V17.500M22.500 15.200V18" stroke="#26352B" stroke-width="1.100" opacity=".6"/>'), 12, 3, 'pointer') };
+    const set = { '--cur-arrow': api.mouse && cursor(layers(ARROW), 4, 3, 'default'), '--cur-hand': api.mouse && cursor(layers(HAND, '<path d="M14.600 13V17.500M18.600 14V17.500M22.500 15.200V18" stroke="#26352B" stroke-width="1.100" opacity=".6"/>'), 12, 3, 'pointer'), '--cur-text': api.mouse && cursor(layers(BEAM), 16, 16, 'text') };
     for (const [k, v] of Object.entries(set)) if (v) el.style.setProperty(k, v); else el.style.removeProperty(k);
   }
   /** `el` é o <html> da página: a chamada pode estar em outra janela. */

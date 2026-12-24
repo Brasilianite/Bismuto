@@ -37,8 +37,9 @@ code { font-family: var(--mono); font-size: .88em; }
 svg { fill: none; stroke-linecap: round; stroke-linejoin: round; }
 svg:not([stroke]) { stroke: currentColor; }
 svg:not([stroke-width]) { stroke-width: 1.9; }
+:where(label) { cursor: inherit; }
+:where(input, textarea, [contenteditable]) { cursor: var(--cur-text, text); }
 :where(a[href], select, summary, input[type=checkbox], input[type=radio], input[type=range], input[type=color]) { cursor: var(--cur-hand, pointer); }
-:where(p, .tx, .p-text) { cursor: auto; }
 .muted { color: var(--muted); font-size: 13.5px; }
 small.muted { font-size: 12.5px; }
 .spacer { flex: 1; }
@@ -61,7 +62,7 @@ button, .btn {
 }
 button:hover, .btn:hover { filter: brightness(1.05) saturate(1.08); }
 button:active { filter: brightness(.96); }
-button:disabled { opacity: .5; cursor: default; filter: none; }
+button:disabled { opacity: .5; cursor: var(--cur-arrow, default); filter: none; }
 button svg, .btn svg { width: 18px; height: 18px; flex-shrink: 0; }
 button.ghost, .btn.ghost { background: transparent; border: 1px solid var(--line-2); color: var(--text); font-weight: 400; }
 button.ghost:hover, .btn.ghost:hover { background: var(--hover); filter: none; }
@@ -228,7 +229,7 @@ html[data-theme="escuro"] .savechip:not(.err) { border-color: var(--line-2); bac
 .snow canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .snow-pile { position: absolute; left: 0; right: 0; bottom: 0; }
 .snow-pile svg { display: block; width: 100%; height: 100%; stroke: none; filter: drop-shadow(0 -2px 5px rgba(8, 20, 32, .3)); }
-.snow-heap { pointer-events: fill; cursor: pointer; }
+.snow-heap { pointer-events: fill; cursor: var(--cur-hand, pointer); }
 .snow-edge { stroke: #fff; stroke-width: 2; }
 html[data-light] .snow-edge { stroke: #b9cad8; }
 .snow-shovel { position: absolute; bottom: 0; width: 74px; height: 74px; margin-left: -37px; }

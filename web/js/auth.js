@@ -46,7 +46,7 @@ const BzAuth = (() => {
     const f = $('input:not([type=hidden])', el);
     if (f && matchMedia('(hover: hover)').matches) f.focus();
   }
-  const foot = () => `<footer class="by"><a href="https://brasilianite.brasilianite-br.workers.dev/" target="_blank" rel="noreferrer">feito pela Brasilianite</a><a href="https://www.instagram.com/brasilianite.br/" target="_blank" rel="noreferrer">${I.insta}@brasilianite.br</a></footer>`;
+  const foot = () => `<footer class="by"><a href="https://brasilianite.pages.dev/" target="_blank" rel="noreferrer">feito pela Brasilianite</a><a href="https://www.instagram.com/brasilianite.br/" target="_blank" rel="noreferrer">${I.insta}@brasilianite.br</a></footer>`;
   const guest = () => (invite ? `<div class="g-inv">${I.invite}<span>${invite.by ? `<b>${esc(invite.by.name)}</b> te chamou pro Bismuto` : 'Seu convite está valendo'}</span></div>` : '');
   const google = `<button type="button" class="ghost g-goo" data-google>${I.google}Continuar com o Google</button>`;
   const pass = (label, auto) => `<label>${label}<span class="pw"><input type="password" name="pass" autocomplete="${auto}" minlength="${auto === 'new-password' ? 8 : 1}" required /><button type="button" class="eye" data-eye></button></span></label>`;

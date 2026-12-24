@@ -123,7 +123,7 @@ window.BzSnow = (() => {
       h[i] *= keep;
     }
     drawPile();
-    BzSounds.shovel();
+    if (window.BzSounds) BzSounds.shovel();
     if (reduced.matches) return;
     for (let i = 0; i < Math.min(46, 10 + took / 12); i++) chunks.push({ x: x + rnd(-60, 60), y: H - rnd(0, depth), r: rnd(1.5, 5.5), vx: side * rnd(40, 330), vy: rnd(-480, -170) });
     const s = document.createElement('i');

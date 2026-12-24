@@ -121,7 +121,7 @@
 .cm.flash { animation: chflash 1.8s ease-out; }
 @keyframes chflash { 0%, 40% { background: var(--brand-soft); } }
 
-.ci { padding: 0; background: var(--panel-3); border-radius: 10px; overflow: hidden; display: block; max-width: 100%; cursor: zoom-in; }
+.ci { padding: 0; background: var(--panel-3); border-radius: 10px; overflow: hidden; display: block; max-width: 100%; cursor: var(--cur-hand, zoom-in); }
 .ci img { display: block; width: 100%; max-height: 320px; object-fit: cover; }
 .ci[style] img { height: 100%; max-height: none; }
 .cis.many { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; width: 340px; max-width: 100%; }
@@ -327,7 +327,7 @@ body:has(#page-chat:not(.hidden)) .call.small { bottom: 104px; }
 #chView[open] { display: flex; flex-direction: column; }
 .ch-stage { flex: 1; min-height: 0; display: grid; place-items: center; overflow: hidden; touch-action: none; }
 /* a sombra transparente faz a borda da foto ser redesenhada junto: sem ela, diminuir o zoom deixa listras na tela */
-.ch-stage img { max-width: 94vw; max-height: 86vh; border-radius: 8px; box-shadow: 0 0 0 4px transparent; cursor: zoom-in; user-select: none; }
+.ch-stage img { max-width: 94vw; max-height: 86vh; border-radius: 8px; box-shadow: 0 0 0 4px transparent; cursor: var(--cur-hand, zoom-in); user-select: none; }
 .ch-stage.zoomed img { cursor: grab; }
 .ch-stage.zoomed:active img { cursor: grabbing; }
 .ch-vbar { flex-shrink: 0; padding: 10px 16px 14px; position: relative; background: rgba(0, 0, 0, .5); }
