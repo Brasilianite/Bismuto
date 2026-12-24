@@ -1,0 +1,22 @@
+# Mudou desktop/notas.md: atualiza o texto da versão que ele cita (Bismuto-Setup-X.Y.Z.exe), se ela já saiu.
+# Notas de uma versão que ainda não saiu não mexem em nada: elas entram quando a etiqueta for criada.
+name: Notas da versão
+on:
+  push:
+    branches: [main]
+    paths: [desktop/notas.md, .github/workflows/notas.yml]
+permissions:
+  contents: write
+jobs:
+  notas:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          v=$(grep -oE 'Bismuto-Setup-[0-9]+\.[0-9]+\.[0-9]+' desktop/notas.md | head -1 | sed 's/Bismuto-Setup-//')
+          [ -n "$v" ] || { echo "As notas não citam o instalador"; exit 1; }
+          id=$(gh api "repos/$REPO/releases/tags/v$v" -q .id) || { echo "A v$v ainda não saiu"; exit 0; }
+          gh api -X PATCH "repos/$REPO/releases/$id" -F body=@desktop/notas.md -q '.name + " atualizada"'
