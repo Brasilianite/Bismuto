@@ -10,7 +10,7 @@ Ainda não tem conta? Crie em https://bismuto.pages.dev e peça um convite pra q
 
 ## O que tem
 
-- Feed com fotos, vídeos, enquetes, reações, comentários, #assuntos e @menções
+- Feed com fotos, vídeos, enquetes, reações, comentários, assuntos em alta e menções
 - Momentos que somem em 24 horas
 - Conversas cifradas de ponta a ponta, grupos e chamadas com vídeo e tela
 - Avisos na bandeja do Windows
