@@ -9,8 +9,7 @@
   "repository": { "type": "git", "url": "https://github.com/Brasilianite/Bismuto.git" },
   "scripts": {
     "start": "electron .",
-    "dist": "electron-builder --win nsis --publish never",
-    "release": "electron-builder --win nsis --publish always"
+    "dist": "electron-builder --win nsis --publish never"
   },
   "dependencies": { "electron-updater": "^6.8.11" },
   "devDependencies": { "electron": "45.8.2", "electron-builder": "^26.18.0" },

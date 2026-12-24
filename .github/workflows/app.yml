@@ -20,10 +20,10 @@ jobs:
       - run: npm version --no-git-tag-version --allow-same-version "$env:TAG"
         env:
           TAG: ${{ github.ref_name }}
-      - run: npm run release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      - run: gh release edit "$env:TAG" --title "Bismuto $env:TAG" --notes-file notas.md
+      - run: npm run dist
+      # publica de uma vez só, com tudo pronto: o electron-builder publicando sozinho chega a criar duas versões iguais
+      - run: gh release create "$TAG" dist/*.exe dist/*.exe.blockmap dist/latest.yml --verify-tag --title "Bismuto $TAG" --notes-file notas.md
+        shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ github.ref_name }}
