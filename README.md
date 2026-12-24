@@ -42,7 +42,7 @@ Na primeira vez aparece um link de convite no terminal. **A conta criada por ele
 O Firebase só confere quem está entrando. Publicações e conversas nunca passam por ele.
 
 1. Crie um projeto em [console.firebase.google.com](https://console.firebase.google.com). O plano grátis serve.
-2. Em **Authentication**, aba **Método de login**, ative **Google** e **E-mail/senha**.
+2. Em **Authentication**, clique em **Vamos começar** e, na aba **Método de login**, ative **Google** e **E-mail/senha**.
 3. Em **Configurações do projeto**, crie um **app da Web** e copie `apiKey`, `authDomain`, `projectId` e `appId` pro `bismuto.config.json`. Esses quatro não são segredo: toda página com Firebase mostra os seus.
 4. Em **Authentication**, **Configurações**, **Domínios autorizados**, coloque o endereço do seu Bismuto (ex.: `bismuto.seudominio.com`). Sem isso o botão do Google não funciona por ele.
 
@@ -79,7 +79,7 @@ Um endereço fixo e grátis só pra criar a conta. Ele fala só com o Firebase: 
 npm run conta -- publicar
 ```
 
-Na primeira vez o navegador abre pra você entrar na Cloudflare, e o terminal pergunta se pode criar o projeto. Depois:
+Na primeira vez o navegador abre pra você entrar na Cloudflare, e o projeto é criado sozinho. Depois:
 
 1. No Firebase, coloque o endereço `.pages.dev` que apareceu nos domínios autorizados.
 2. No `bismuto.config.json`, coloque `"signupUrl": "https://o-endereco.pages.dev"` e ligue o Bismuto de novo. O botão de criar conta do app passa a abrir esse site.

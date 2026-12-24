@@ -32,7 +32,14 @@ fs.writeFileSync(path.join(out, '_headers'), `/*
 console.log('Site de criar conta pronto em dist/conta');
 
 if (process.argv.includes('publicar')) {
-  const run = (...args) => spawnSync('npx', ['--yes', 'wrangler@4', ...args], { cwd: ROOT, stdio: 'inherit', shell: process.platform === 'win32' }).status;
+  const cf = (stdio, ...args) => spawnSync('npx', ['--yes', 'wrangler@4', ...args], { cwd: ROOT, stdio, encoding: 'utf8', shell: process.platform === 'win32', env: { ...process.env, WRANGLER_HIDE_BANNER: 'true' } });
+  const run = (...args) => cf('inherit', ...args).status;
+  const projects = () => { try { return JSON.parse(cf(['ignore', 'pipe', 'ignore'], 'pages', 'project', 'list', '--json').stdout).map((p) => p['Project Name']); } catch { return null; } };
+  let list = projects();
+  if (!list) { run('login'); list = projects(); }
+  if (!list) { console.error('Não consegui entrar na Cloudflare. Tente de novo.'); process.exit(1); }
+  // --force: sem ele a Cloudflare cria um Worker no lugar de um projeto do Pages
+  if (!list.includes(PROJECT) && run('pages', 'project', 'create', PROJECT, '--production-branch', 'main', '--force')) { console.error('Não consegui criar o projeto. Veja a mensagem acima.'); process.exit(1); }
   if (run('pages', 'deploy', 'dist/conta', '--project-name', PROJECT, '--branch', 'main', '--commit-dirty=true')) { console.error('A publicação não terminou. Veja a mensagem acima.'); process.exit(1); }
   console.log('\nPublicado. Agora:\n  1. No Firebase, em Authentication, Configurações, Domínios autorizados, adicione o endereço .pages.dev do projeto.\n  2. No bismuto.config.json, coloque esse endereço em "signupUrl" e ligue o Bismuto de novo.');
 }

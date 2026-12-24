@@ -25,6 +25,7 @@ const BzAuth = (() => {
     'auth/email-already-in-use': 'Já tem uma conta com esse e-mail. Entre com ela', 'auth/weak-password': 'A senha precisa de pelo menos 8 caracteres', 'auth/password-does-not-meet-requirements': 'Escolha uma senha mais forte, com letras e números',
     'auth/popup-blocked': 'O navegador bloqueou a janela do Google. Libere e tente de novo', 'auth/network-request-failed': 'Sem conexão com o login. Confira a internet', 'auth/too-many-requests': 'Muitas tentativas. Espere um pouco e tente de novo',
     'auth/user-disabled': 'Esta conta foi desativada', 'auth/unauthorized-domain': 'Este endereço ainda não foi liberado no Firebase. Avise quem administra', 'auth/operation-not-allowed': 'Esse jeito de entrar não está ligado no Firebase. Avise quem administra',
+    'auth/configuration-not-found': 'O login ainda não foi ligado no Firebase. Avise quem administra',
     'auth/account-exists-with-different-credential': 'Esse e-mail já entra de outro jeito. Use o Google ou a senha', 'auth/requires-recent-login': 'Entre de novo pra confirmar que é você',
   };
   const quiet = ['auth/popup-closed-by-user', 'auth/cancelled-popup-request', 'auth/user-cancelled'];
