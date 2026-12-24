@@ -1,0 +1,191 @@
+/*
+ * Bismuto no computador: uma janela pro endereço do seu Bismuto, que fica na bandeja e avisa de mensagem e chamada.
+ * O app não guarda conta nem conversa por conta própria: tudo é do site, na sessão desta janela.
+ * As atualizações vêm só das versões publicadas no GitHub, e só entram quando a pessoa aceita.
+ */
+const { app, BrowserWindow, Menu, Tray, desktopCapturer, dialog, ipcMain, nativeImage, session, shell } = require('electron');
+const fs = require('fs');
+const path = require('path');
+
+const TELA = path.join(__dirname, 'tela', 'index.html');
+const CFG = path.join(app.getPath('userData'), 'bismuto.json');
+let cfg = {};
+try { cfg = JSON.parse(fs.readFileSync(CFG, 'utf8')); } catch { /* primeira vez */ }
+const save = (c) => { Object.assign(cfg, c); fs.mkdirSync(path.dirname(CFG), { recursive: true }); fs.writeFileSync(CFG, JSON.stringify(cfg, null, 2)); };
+
+let win = null;
+let tray = null;
+let quitting = false;
+let unread = 0;
+const home = () => (cfg.url ? new URL(cfg.url).origin : '');
+const isHome = (url) => { try { return !!home() && new URL(url).origin === home(); } catch { return false; } };
+const fromHome = (e) => isHome(e.senderFrame?.url);
+const fromTela = (e) => !!e.senderFrame?.url.startsWith('file:');
+/** Só endereço de site vai pro navegador: nunca um arquivo ou outro programa. */
+const outside = (url) => { if (/^https?:\/\//i.test(url)) shell.openExternal(url); };
+
+function show() {
+  if (!win) return createWindow();
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+}
+const load = () => (cfg.url ? win.loadURL(cfg.url) : win.loadFile(TELA)).catch(() => {}); // a falha chega em did-fail-load
+function createWindow() {
+  const b = cfg.bounds || {};
+  win = new BrowserWindow({
+    width: b.width || 1280, height: b.height || 840, minWidth: 380, minHeight: 560, title: 'Bismuto', icon: path.join(__dirname, 'icon.png'),
+    backgroundColor: '#18221C', autoHideMenuBar: true, show: !process.argv.includes('--escondido'),
+    webPreferences: { preload: path.join(__dirname, 'janela.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: false },
+  });
+  if (cfg.max) win.maximize();
+  win.on('close', (e) => {
+    save({ max: win.isMaximized(), bounds: win.getNormalBounds() });
+    if (quitting) return;
+    e.preventDefault();
+    win.hide();
+    if (!cfg.told) { save({ told: true }); tray.displayBalloon?.({ title: 'O Bismuto continua aberto', content: 'Ele fica aqui na bandeja pra avisar de mensagens e chamadas.', icon: nativeImage.createFromPath(path.join(__dirname, 'icon.png')) }); }
+  });
+  win.on('closed', () => { win = null; });
+  const wc = win.webContents;
+  wc.setWindowOpenHandler(({ url }) => {
+    if (url === 'about:blank') return { action: 'allow' }; // janelinha da chamada
+    outside(url);
+    return { action: 'deny' };
+  });
+  wc.on('will-navigate', (e) => { if (!isHome(e.url) && !e.url.startsWith('file:')) { e.preventDefault(); outside(e.url); } });
+  wc.on('did-fail-load', (_e, code, _d, url, main) => { if (main && code !== -3 && isHome(url)) win.loadFile(TELA, { query: { falha: '1', url: cfg.url } }); });
+  wc.on('context-menu', (_e, p) => {
+    const items = [];
+    if (p.isEditable) items.push({ role: 'cut', label: 'Recortar' }, { role: 'copy', label: 'Copiar' }, { role: 'paste', label: 'Colar' });
+    else if (p.selectionText.trim()) items.push({ role: 'copy', label: 'Copiar' });
+    if (items.length) Menu.buildFromTemplate(items).popup({ window: win });
+  });
+  load();
+}
+
+// ---------- bandeja e contador ----------
+/** Bolinha lima com o contorno da marca, pro ícone da barra de tarefas. */
+function dot() {
+  const n = 32;
+  const px = Buffer.alloc(n * n * 4);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const d = Math.hypot(x - 15.5, y - 15.5);
+    const a = Math.max(0, Math.min(1, 15.5 - d));
+    const [r, g, b] = d > 12 ? [0x26, 0x35, 0x2B] : [0xA9, 0xD9, 0x43];
+    px.set([b * a, g * a, r * a, 255 * a], (y * n + x) * 4); // o Electron espera a cor já multiplicada pela transparência
+  }
+  return nativeImage.createFromBitmap(px, { width: n, height: n });
+}
+function setBadge(n) {
+  unread = Math.max(0, Math.min(9999, Number(n) || 0));
+  tray?.setToolTip(unread ? `Bismuto, ${unread} sem ler` : 'Bismuto');
+  if (process.platform === 'win32') win?.setOverlayIcon(unread ? dot() : null, unread ? `${unread} sem ler` : '');
+  else app.setBadgeCount(unread);
+}
+const startsAlone = () => app.getLoginItemSettings({ args: ['--escondido'] }).openAtLogin;
+function drawTray() {
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: 'Abrir o Bismuto', click: show },
+    { label: 'Abrir junto com o computador', type: 'checkbox', checked: startsAlone(), click: (i) => app.setLoginItemSettings({ openAtLogin: i.checked, args: ['--escondido'] }) },
+    { label: 'Procurar atualização', click: () => look(true) },
+    { label: 'Trocar o endereço', click: () => { show(); win.loadFile(TELA, { query: { url: cfg.url || '' } }); } },
+    { type: 'separator' },
+    { label: 'Sair', click: () => { quitting = true; app.quit(); } },
+  ]));
+}
+
+// ---------- atualização, só pelo GitHub e só com o sim da pessoa ----------
+let updating = false;
+async function look(asked = false) {
+  if (updating) return;
+  if (!app.isPackaged) { if (asked) dialog.showMessageBox({ type: 'info', title: 'Bismuto', message: 'Esta é uma cópia de desenvolvimento e não se atualiza sozinha.' }); return; }
+  updating = true;
+  try {
+    const { autoUpdater } = require('electron-updater');
+    autoUpdater.autoDownload = false;
+    autoUpdater.autoInstallOnAppQuit = false;
+    autoUpdater.logger = null;
+    const r = await autoUpdater.checkForUpdates();
+    if (!r || !r.isUpdateAvailable) { if (asked) await dialog.showMessageBox({ type: 'info', title: 'Bismuto', message: `Você já está na versão mais nova (${app.getVersion()}).` }); return; }
+    const v = r.updateInfo.version;
+    if (!asked && cfg.later === v) return; // já disse depois pra esta versão
+    const { response } = await dialog.showMessageBox({ type: 'info', title: 'Bismuto', message: `Saiu o Bismuto ${v}`, detail: `Você está na ${app.getVersion()}. Quer atualizar agora? O app fecha e abre de novo.`, buttons: ['Atualizar agora', 'Depois', 'Ver o que mudou'], defaultId: 0, cancelId: 1 });
+    if (response === 2) outside(`https://github.com/Brasilianite/Bismuto/releases/tag/v${encodeURIComponent(v)}`);
+    if (response !== 0) return save({ later: v });
+    await autoUpdater.downloadUpdate();
+    quitting = true;
+    autoUpdater.quitAndInstall(true, true);
+  } catch (e) {
+    if (asked) dialog.showMessageBox({ type: 'warning', title: 'Bismuto', message: 'Não consegui procurar a atualização', detail: `Confira a internet e tente de novo.\n\n${e.message.split('\n')[0]}` });
+  } finally { updating = false; }
+}
+
+// ---------- escolher o que mostrar na chamada ----------
+let picking = null;
+async function pickScreen(cb) {
+  if (picking) picking.done(null);
+  const list = await desktopCapturer.getSources({ types: ['screen', 'window'], thumbnailSize: { width: 320, height: 180 } });
+  const w = new BrowserWindow({ parent: win || undefined, modal: true, width: 760, height: 560, resizable: false, minimizable: false, title: 'Compartilhar a tela', backgroundColor: '#18221C', autoHideMenuBar: true, webPreferences: { preload: path.join(__dirname, 'janela.js'), contextIsolation: true, sandbox: true } });
+  let over = false;
+  const done = (id) => {
+    if (over) return;
+    over = true;
+    picking = null;
+    const s = list.find((x) => x.id === id);
+    try { cb(s ? { video: s } : null); } catch { /* sem escolha: a página recebe a recusa */ }
+    if (!w.isDestroyed()) w.close();
+  };
+  picking = { id: w.webContents.id, done, list: list.filter((s) => !s.thumbnail.isEmpty() && s.name !== 'Compartilhar a tela').map((s) => ({ id: s.id, name: s.name, screen: s.id.startsWith('screen:'), pic: s.thumbnail.toDataURL() })) };
+  w.on('closed', () => done(null));
+  w.loadFile(path.join(__dirname, 'tela', 'escolher.html'));
+}
+const picker = (e) => picking && e.sender.id === picking.id;
+ipcMain.handle('telas', (e) => (picker(e) ? picking.list : []));
+ipcMain.on('tela', (e, id) => { if (picker(e)) picking.done(id); });
+
+// ---------- conversa com a página ----------
+ipcMain.on('versao', (e) => { e.returnValue = app.getVersion(); });
+ipcMain.on('contador', (e, n) => { if (fromHome(e)) setBadge(n); });
+ipcMain.on('mostrar', (e) => { if (fromHome(e)) show(); });
+ipcMain.on('atualizar', (e) => { if (fromHome(e)) look(true); });
+ipcMain.handle('endereco', async (e, text) => {
+  if (!fromTela(e)) return { error: 'Não permitido' };
+  let url;
+  try { url = new URL(/^https?:\/\//i.test(text) ? text : (/^(localhost|127\.0\.0\.1)([:/]|$)/i.test(text) ? 'http://' : 'https://') + text); } catch { return { error: 'Confira o endereço' }; }
+  if (url.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(url.hostname)) url.protocol = 'https:';
+  try {
+    const r = await fetch(url.origin + '/api/config', { signal: AbortSignal.timeout(12000) });
+    const j = await r.json();
+    if (!('firebase' in j)) throw new Error();
+  } catch { return { error: 'Não achei um Bismuto nesse endereço' }; }
+  save({ url: url.origin + '/' });
+  win.loadURL(cfg.url + (/^\/convite\/[\w-]+$/.test(url.pathname) ? url.pathname.slice(1) : '')).catch(() => {});
+  return {};
+});
+
+if (!app.requestSingleInstanceLock()) app.quit();
+else {
+  app.setAppUserModelId('br.brasilianite.bismuto');
+  app.on('second-instance', show);
+  app.on('activate', show);
+  app.on('before-quit', () => { quitting = true; });
+  app.on('window-all-closed', () => {}); // continua na bandeja
+  app.whenReady().then(() => {
+    Menu.setApplicationMenu(Menu.buildFromTemplate([
+      ...(process.platform === 'darwin' ? [{ role: 'appMenu' }] : []), { role: 'editMenu', label: 'Editar' },
+      { label: 'Ver', submenu: [{ role: 'reload', label: 'Recarregar' }, { role: 'resetZoom', label: 'Tamanho normal' }, { role: 'zoomIn', label: 'Aumentar' }, { role: 'zoomOut', label: 'Diminuir' }, { role: 'togglefullscreen', label: 'Tela cheia' }, { role: 'toggleDevTools', label: 'Ferramentas' }] },
+    ]));
+    const ok = ['media', 'notifications', 'fullscreen', 'clipboard-sanitized-write', 'clipboard-read', 'display-capture', 'speaker-selection', 'persistent-storage', 'window-management'];
+    session.defaultSession.setPermissionRequestHandler((_wc, what, cb, d) => cb(isHome(d.requestingUrl) && ok.includes(what)));
+    session.defaultSession.setPermissionCheckHandler((_wc, what, origin) => isHome(origin) && ok.includes(what));
+    session.defaultSession.setDisplayMediaRequestHandler((r, cb) => { if (r.frame && isHome(r.frame.url)) pickScreen(cb).catch(() => cb(null)); else cb(null); }, { useSystemPicker: true });
+    tray = new Tray(nativeImage.createFromPath(path.join(__dirname, 'icon.png')).resize({ width: 32, height: 32 }));
+    tray.on('click', show);
+    drawTray();
+    setBadge(0);
+    createWindow();
+    setTimeout(() => look(), 8000);
+    setInterval(() => look(), 6 * 3600000);
+  });
+}

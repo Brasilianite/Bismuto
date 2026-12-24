@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="claro">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+  <title>Bismuto</title>
+  <meta name="description" content="Bismuto, a rede social da Brasilianite: publicações, momentos, conversas cifradas e chamadas com quem importa." />
+  <meta name="theme-color" content="#F8F7F1" />
+  <meta property="og:title" content="Bismuto" />
+  <meta property="og:description" content="A rede social da Brasilianite." />
+  <meta property="og:image" content="/images/icon-512.png" />
+  <link rel="icon" href="/images/brasilianite.ico" sizes="any" />
+  <link rel="apple-touch-icon" href="/images/icon-192.png" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="preload" href="/fonts/GlacialIndifference-Regular.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="/css/base.css" />
+  <link rel="stylesheet" href="/css/social.css" />
+  <link rel="stylesheet" href="/css/chat.css" />
+</head>
+<body>
+  <div class="boot" id="boot"><img src="/images/logo.png" alt="Bismuto" width="96" height="96" /></div>
+  <noscript><div class="empty"><b>O Bismuto precisa do JavaScript ligado</b></div></noscript>
+
+  <div class="gate hidden" id="gate"></div>
+
+  <div class="app hidden" id="app">
+    <a class="skip" href="#main">Pular pro conteúdo</a>
+    <nav class="side" id="side" aria-label="Principal"></nav>
+    <header class="top" id="top"></header>
+    <main class="main" id="main" tabindex="-1">
+    <section class="page hidden" id="page-feed" data-tab="feed"></section>
+    <section class="page hidden" id="page-view"></section>
+    <section class="page hidden" data-tab="chat" id="page-chat">
+      <aside class="ch-side">
+        <div class="ch-top">
+          <button type="button" class="ch-ib" id="chWide" title="Abrir a lista e buscar" aria-label="Abrir a lista e buscar"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20"/></svg></button>
+          <input type="search" id="chQ" placeholder="Buscar nas conversas" aria-label="Buscar mensagem ou pessoa" />
+          <button type="button" id="chNew" title="Nova conversa" aria-label="Nova conversa"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+        </div>
+        <div class="ch-pend hidden" id="chPend"></div>
+        <div class="ch-list" id="chList"></div>
+      </aside>
+      <div class="ch-split" id="chSplit" role="separator" aria-orientation="vertical" aria-label="Largura da lista de conversas" tabindex="0" title="Arraste pra ajustar. Dois cliques voltam ao normal"></div>
+      <section class="ch-main">
+        <header class="ch-head" id="chHead"></header>
+        <div class="ch-warn hidden" id="chWarn"></div>
+        <div class="ch-msgs" id="chMsgs" tabindex="-1"></div>
+        <button type="button" class="small ghost ch-down hidden" id="chDown"></button>
+        <div class="ch-typing" id="chTyping"></div>
+        <footer class="ch-foot" id="chFoot">
+          <div class="ch-ctx hidden" id="chCtx"></div>
+          <div class="ch-atts hidden" id="chAtts"></div>
+          <div class="ch-sug hidden" id="chSug" role="listbox"></div>
+          <div class="ch-rec hidden" id="chRec">
+            <i></i><b id="chRecT">0:00</b><span class="av-meter" id="chRecLv"><i></i></span><span id="chRecTo"></span><span class="spacer"></span>
+            <button type="button" class="small ghost" id="chRecNo">Descartar</button>
+            <button type="button" class="small" id="chRecOk">Enviar áudio</button>
+          </div>
+          <form id="chForm">
+            <button type="button" class="ch-ib" id="chClip" title="Anexar imagem, vídeo, áudio ou arquivo" aria-label="Anexar"><svg viewBox="0 0 24 24"><path d="M21 11l-8.5 8.5a5 5 0 0 1-7-7L14 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 7"/></svg></button>
+            <button type="button" class="ch-ib" id="chEmoji" title="Emoji" aria-label="Emoji" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0M9 9.5h.01M15 9.5h.01"/></svg></button>
+            <button type="button" class="ch-ib" id="chGif" title="GIF" aria-label="GIF" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="3.5"/><path d="M10 10.2a2.3 2.3 0 1 0 .2 3.4V12H8.6M13 9.6v4.8M16 14.4V9.6h2.6M16 12h2.2" stroke-width="1.6"/></svg></button>
+            <textarea id="chText" rows="1" maxlength="8000" placeholder="Mensagem" aria-label="Mensagem"></textarea>
+            <button type="button" class="ch-ib" id="chLater" title="Agendar mensagem" aria-label="Agendar mensagem" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 8.5V13l3 2M5 3.5L2.5 6M19 3.5L21.5 6"/></svg><em id="chLaterN"></em></button>
+            <button type="button" class="ch-ib" id="chMic" title="Gravar áudio" aria-label="Gravar áudio"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+            <button class="ch-send" id="chSend" title="Enviar (Enter)" aria-label="Enviar"><svg viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-3-6z"/></svg></button>
+            <input type="file" id="chFile" multiple hidden />
+          </form>
+        </footer>
+        <div class="ch-drop" id="chDrop">Solte pra anexar</div>
+        <div class="ch-off hidden" id="chOff"></div>
+      </section>
+      <aside class="ch-info hidden" id="chInfo" aria-label="Sobre a conversa"></aside>
+    </section>
+    <section class="page hidden" id="page-config" data-tab="config">
+      <header class="p-head"><h1>Ajustes</h1></header>
+      <div class="cfg-tabs" id="cfgTabs" role="tablist"></div>
+      <div class="cfg" id="cfgBody"></div>
+      <div class="cfg hidden" id="cfgSound">
+        <div class="card"><h2>Sons</h2><div id="sounds"></div></div>
+        <div class="card"><h2>Microfone, som e câmera</h2><p class="muted">Vale pras chamadas e pros áudios que você grava nas conversas.</p>
+          <div><div class="av-box" id="avBox">
+            <h3>Entrada</h3>
+            <label>Microfone <select data-av="micId"></select></label>
+            <label><span class="rg">Volume de entrada <b data-n="micVol"></b></span><input type="range" min="0" max="200" step="5" data-av="micVol" /></label>
+            <label><span class="rg">Sensibilidade <b data-n="gate"></b></span>
+              <span class="av-meter" id="avMeter"><i id="avLevel"></i></span>
+              <input type="range" min="0" max="90" data-av="gate" />
+              <small class="muted">Fale normalmente e deixe a marca logo abaixo da sua voz. O que ficar cinza não é transmitido.</small></label>
+            <label class="inline"><input type="checkbox" class="sw" data-av="noise" /> Reduzir o barulho de fundo</label>
+            <div class="inline av-try"><button type="button" class="small ghost" id="avMic">Testar microfone</button><span class="muted">Fale e veja a barra acima se mexer.</span></div>
+            <h3>Saída <button type="button" class="small ghost" id="avTest">Testar o som</button></h3>
+            <label>Alto-falante ou fone <select data-av="outId"></select></label>
+            <label><span class="rg">Volume de saída <b data-n="outVol"></b></span><input type="range" min="0" max="100" step="5" data-av="outVol" /></label>
+            <h3>Vídeo</h3>
+            <label>Câmera <select data-av="camId"></select></label>
+          </div></div>
+        </div>
+      </div>
+    </section>
+    </main>
+    <aside class="right" id="right" aria-label="Descobrir"></aside>
+    <nav class="tabs" id="tabs" aria-label="Principal no celular"></nav>
+  </div>
+
+  <dialog id="chDlg"><form method="dialog" class="modal-inner" id="chDlgBody"></form></dialog>
+  <dialog id="chView" class="full" aria-label="Foto"><div class="ch-stage" id="chStage"><img id="chViewImg" alt="" draggable="false" /></div><div class="ch-vbar"><span id="chViewName"></span>
+    <button type="button" class="ib" id="chZoomOut" title="Afastar" aria-label="Afastar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500L20.500 20.500M7.500 10.500h6"/></svg></button>
+    <button type="button" class="small ghost" id="chZoomN" title="Voltar pro tamanho normal">100%</button>
+    <button type="button" class="ib" id="chZoomIn" title="Aproximar" aria-label="Aproximar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500L20.500 20.500M7.500 10.500h6M10.500 7.500v6"/></svg></button>
+    <button type="button" class="ib" id="chViewSave" title="Baixar" aria-label="Baixar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg></button>
+    <button type="button" class="ib" id="chViewX" title="Fechar" aria-label="Fechar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div></dialog>
+  <dialog id="swal" class="swal" aria-label="Confirmação"></dialog>
+  <dialog id="avDlg" aria-label="Som e vídeo"><form method="dialog" class="modal-inner"><h2>Som e vídeo</h2><div class="foot"><button value="ok">Pronto</button></div></form></dialog>
+  <section class="call hidden" id="call" aria-label="Chamada">
+    <header><b id="clTitle"></b><span id="clInfo"></span><span class="spacer"></span><span class="cl-lock" id="clLock" title="Voz, câmera e tela vão cifradas, direto de um aparelho pro outro"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9.500" rx="2.500"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>ponta a ponta</span>
+      <button type="button" class="ch-ib" id="clSize"></button><button type="button" class="ch-ib" id="clPop"></button><button type="button" class="ch-ib" id="clFull"></button></header>
+    <div class="cl-msg hidden" id="clMsg" role="status"></div>
+    <div class="cl-grid" id="clGrid"></div>
+    <footer id="clBar"><button type="button" data-c="mic"></button><button type="button" data-c="deaf"></button><button type="button" data-c="cam"></button><button type="button" data-c="screen"></button><button type="button" data-c="cfg"></button><button type="button" data-c="leave" class="danger"></button></footer>
+  </section>
+  <section class="ring-in hidden" id="ringIn" role="alertdialog" aria-label="Chamada recebida"></section>
+  <div class="ch-react" id="chReact" popover="auto" role="menu"></div>
+  <div class="gifpop" id="gifPop" popover="auto" role="dialog" aria-label="GIFs">
+    <div class="ehead"><input type="search" id="gifQ" placeholder="Buscar no KLIPY" aria-label="Buscar GIF no KLIPY" maxlength="100" /></div>
+    <div class="elist" id="gifList"></div>
+    <a class="gif-by" href="https://klipy.com" target="_blank" rel="noreferrer">GIFs do KLIPY</a>
+  </div>
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+  <div class="savechip" id="savechip" role="status"></div>
+
+  <script src="/vendor/noble.js"></script>
+  <script src="/js/themes.js"></script>
+  <script src="/js/motion.js"></script>
+  <script src="/js/logo-fun.js"></script>
+  <script src="/js/profile.js"></script>
+  <script src="/js/emojis.js"></script>
+  <script src="/js/ui.js"></script>
+  <script src="/js/live.js"></script>
+  <script src="/js/bridge.js"></script>
+  <script src="/js/sounds.js"></script>
+  <script src="/js/snow.js"></script>
+  <script src="/js/devices.js"></script>
+  <script src="/js/badges.js"></script>
+  <script src="/js/chat-crypto.js"></script>
+  <script src="/js/chat-client.js"></script>
+  <script src="/js/chat.js"></script>
+  <script src="/js/call.js"></script>
+  <script src="/js/posts.js"></script>
+  <script src="/js/moments.js"></script>
+  <script src="/js/people.js"></script>
+  <script src="/js/pages.js"></script>
+  <script src="/js/settings.js"></script>
+  <script src="/js/auth.js"></script>
+  <script src="/js/app.js"></script>
+</body>
+</html>

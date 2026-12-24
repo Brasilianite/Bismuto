@@ -1,0 +1,82 @@
+/*
+ * Aparência: claro ou escuro, sempre com as cores da Brasilianite (elas ficam em css/base.css), e as datas comemorativas,
+ * que vestem a logo, trocam os toques e dão um detalhe de cor. A logo de cada data é images/logo-<data>.png, feita por
+ * tools/make-season-logos.js.
+ */
+(function (root, make) {
+  if (typeof module === 'object' && module.exports) module.exports = make();
+  else root.BzThemes = make();
+})(typeof self !== 'undefined' ? self : this, () => {
+  const LIST = [
+    { id: 'claro', name: 'Claro', bg: '#f8f7f1', light: true },
+    { id: 'escuro', name: 'Escuro', bg: '#18221c' },
+  ];
+  // de e até: [mês, dia], os dois contam. O carnaval muda todo ano: sai da Páscoa. `art` é a roupa da logo.
+  const SEASONS = [
+    { id: 'natal', art: 'natal', name: 'Natal', hi: 'Feliz Natal!', text: 'A neve se junta no fundo da tela. Toque nela pra tirar com a pá.', from: [12, 18], to: [12, 25] },
+    { id: 'anonovo', art: 'anonovo', name: 'Ano Novo', hi: 'Feliz Ano Novo!', text: 'Toque na logo pra soltar os fogos.', from: [12, 26], to: [1, 1] },
+    { id: 'carnaval', art: 'carnaval', name: 'Carnaval', hi: 'É Carnaval!', text: 'Toque na logo e veja se ela samba.' },
+    { id: 'tiradentes', art: 'tiradentes', name: 'Tiradentes', hi: 'Dia de Tiradentes', text: 'A brasilianita nasceu em Minas, e a logo saiu com a bandeira de casa.', from: [4, 21], to: [4, 21] },
+    { id: 'junina', art: 'junina', name: 'Festa Junina', hi: 'Olha a quadrilha!', text: 'Toque na logo pra puxar a dança.', from: [6, 12], to: [6, 30] },
+    { id: 'independencia', art: 'patria', name: 'Independência', hi: 'Independência do Brasil', text: 'Toque na logo pra ver a bandeira tremular.', from: [9, 1], to: [9, 7] },
+    { id: 'halloween', art: 'halloween', name: 'Halloween', hi: 'Doces ou travessuras?', text: 'Toque na logo, se tiver coragem.', from: [10, 23], to: [10, 31] },
+    { id: 'finados', art: 'finados', name: 'Finados', hi: 'Dia de Finados', text: 'Um momento pra lembrar de quem faz falta.', from: [11, 1], to: [11, 2] },
+    { id: 'republica', art: 'patria', name: 'Proclamação da República', hi: 'Proclamação da República', text: 'Toque na logo pra ver as estrelas da bandeira.', from: [11, 15], to: [11, 15] },
+  ];
+  /** Domingo de Páscoa (algoritmo de Meeus). */
+  function easter(y) {
+    const a = y % 19, b = Math.floor(y / 100), c = y % 100;
+    const h = (19 * a + b - Math.floor(b / 4) - Math.floor((b - Math.floor((b + 8) / 25) + 1) / 3) + 15) % 30;
+    const l = (32 + 2 * (b % 4) + 2 * Math.floor(c / 4) - h - (c % 4)) % 7;
+    const m = Math.floor((a + 11 * h + 22 * l) / 451);
+    const n = h + l - 7 * m + 114;
+    return new Date(y, Math.floor(n / 31) - 1, (n % 31) + 1);
+  }
+  /** Primeiro e último dia ([mês, dia]) no ano. Carnaval: do sábado até a sexta, com a terça no meio. */
+  function range(s, year) {
+    if (s.from) return [s.from, s.to];
+    const e = easter(year);
+    return [-50, -44].map((n) => new Date(e.getFullYear(), e.getMonth(), e.getDate() + n)).map((d) => [d.getMonth() + 1, d.getDate()]);
+  }
+  /** A data de agora, ou null. */
+  function season(date = new Date()) {
+    const now = (date.getMonth() + 1) * 100 + date.getDate();
+    return SEASONS.find((s) => {
+      const [from, to] = range(s, date.getFullYear()).map(([m, d]) => m * 100 + d);
+      return from <= to ? now >= from && now <= to : now >= from || now <= to; // o Ano Novo vira o ano
+    }) || null;
+  }
+  const dayText = ([m, d]) => `${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}`;
+  function rangeText(s, date = new Date()) {
+    const [a, b] = range(s, date.getFullYear()).map(dayText);
+    return a === b ? a : `${a} a ${b}`;
+  }
+  const get = (id) => LIST.find((t) => t.id === id) || LIST[0];
+  const logo = (art) => (art ? `logo-${art}.png` : 'logo.png');
+
+  // Mouse da marca: contorno escuro por fora e claro por dentro, pra aparecer em qualquer fundo.
+  const layers = (shape, extra = '') => `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" stroke-linejoin="round" stroke-linecap="round"><defs><linearGradient id="g" x1="0" y1="0" x2=".7" y2="1"><stop stop-color="#A9D943"/><stop offset="1" stop-color="#A1A60A"/></linearGradient></defs><g fill="#26352B" stroke="#26352B" stroke-width="4.6" opacity=".7">${shape}</g><g fill="#F8F7F1" stroke="#F8F7F1" stroke-width="2.6">${shape}</g><g fill="url(#g)">${shape}</g>${extra}</svg>`;
+  const ARROW = '<path d="M5 4V23.5L10.4 18.7L14 26.6L17.8 24.9L14.3 17.2L21.4 16.6Z"/>';
+  const HAND = '<path d="M10 5.2a2.3 2.3 0 0 1 4.6 0V12.4a2.1 2.1 0 0 1 4 .5a2.1 2.1 0 0 1 3.9 1a2 2 0 0 1 3.5 1.4V20.5C26 25.5 23 28.5 18.500 28.500H16.500C13.500 28.500 11.800 27.200 10.300 25L5.700 18.300A2.200 2.200 0 0 1 9.200 15.700L10 16.700Z"/>';
+  const cursor = (svg, x, y, or) => `url("data:image/svg+xml,${encodeURIComponent(svg)}") ${x} ${y}, ${or}`;
+  function mouse(el) {
+    const set = { '--cur-arrow': api.mouse && cursor(layers(ARROW), 4, 3, 'default'), '--cur-hand': api.mouse && cursor(layers(HAND, '<path d="M14.600 13V17.500M18.600 14V17.500M22.500 15.200V18" stroke="#26352B" stroke-width="1.100" opacity=".6"/>'), 12, 3, 'pointer') };
+    for (const [k, v] of Object.entries(set)) if (v) el.style.setProperty(k, v); else el.style.removeProperty(k);
+  }
+  /** `el` é o <html> da página: a chamada pode estar em outra janela. */
+  function apply(look, art = '', el = document.documentElement) {
+    const t = get(look);
+    el.dataset.theme = t.id;
+    el.dataset.season = art;
+    el.toggleAttribute('data-light', !!t.light);
+    mouse(el);
+    for (const x of el.querySelectorAll('[data-logo]')) {
+      const url = '/images/' + logo(art);
+      if (x.getAttribute('src') !== url) x.setAttribute('src', url);
+    }
+    const bar = el.querySelector('meta[name=theme-color]');
+    if (bar) bar.content = t.bg;
+  }
+  const api = { mouse: true, LIST, SEASONS, season, rangeText, get, logo, apply }; // mouse: false volta pro do sistema
+  return api;
+});

@@ -1,0 +1,25 @@
+# Publica o app de computador. Crie a etiqueta da versão e mande pro GitHub:
+#   git tag v1.0.1 && git push origin v1.0.1
+# O instalador e o latest.yml entram na página de versões, e é de lá que os apps instalados ficam sabendo.
+name: App de computador
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run: { working-directory: desktop }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: desktop/package-lock.json }
+      - run: npm ci
+      - run: npm version --no-git-tag-version --allow-same-version "$env:TAG"
+        env:
+          TAG: ${{ github.ref_name }}
+      - run: npm run release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

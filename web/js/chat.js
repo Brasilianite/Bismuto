@@ -1,0 +1,1668 @@
+/* Tela das conversas. Usa $, esc, S, bytes, saveChip, ask, swal, pickPhoto e currentTab de ui.js, e as chaves ficam em chat-client.js. */
+const BzChat = (() => {
+  const QUICK = ['👍', '❤️', '🤣', '😮', '😰', '🙏', '💔']; // vão dando lugar às que a pessoa mais usa
+  const RUN_MS = 5 * 60000; // mensagens seguidas da mesma pessoa ficam juntas
+  const IC = {
+    smile: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0M9 9.5h.01M15 9.5h.01"/></svg>',
+    reply: '<svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 6 6v4"/></svg>',
+    copy: '<svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></svg>',
+    edit: '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>',
+    trash: '<svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>',
+    down: '<svg viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>',
+    end: '<svg viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></svg>',
+    file: '<svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>',
+    play: '<svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z" fill="currentColor"/></svg>',
+    pause: '<svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="4"/></svg>',
+    bell: '<svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10 21h4"/></svg>',
+    bellOff: '<svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10 21h4M3 3l18 18"/></svg>',
+    check: '<svg class="tk" viewBox="0 0 18 12"><path d="M2 6.6l3.6 3.6L13 2"/></svg>',
+    checks: '<svg class="tk" viewBox="0 0 18 12"><path d="M1.2 6.6l3.6 3.6L12.2 2"/><path class="t2" d="M8.4 9.4l.9.8L16.8 2"/></svg>',
+    photo: '<svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
+    gear: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M10.200 3h3.600l.5 2.500 1.900 1.100 2.400-.9 1.800 3.100-1.900 1.700v2.200l1.900 1.700-1.800 3.100-2.400-.9-1.900 1.100-.5 2.500h-3.600l-.5-2.500-1.900-1.100-2.400.9-1.800-3.100 1.900-1.700v-2.200L3.600 8.800l1.800-3.100 2.400.9 1.900-1.100z"/></svg>',
+    phone: '<svg viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.500 1.500a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></svg>',
+    cam: '<svg viewBox="0 0 24 24"><rect x="3" y="6" width="12" height="12" rx="2.500"/><path d="M15 10.500l6-3.500v10l-6-3.500"/></svg>',
+    lock: '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
+    chat: '<svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-8 8H4l1.800-3.200A8 8 0 1 1 21 12z"/></svg>',
+    ban: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M5.700 5.700l12.600 12.600"/></svg>',
+    out: '<svg viewBox="0 0 24 24"><path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"/></svg>',
+    dots: '<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>',
+    people: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 5a3.5 3.5 0 0 1 0 6.5M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/></svg>',
+    send: '<svg viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-3-6z"/></svg>',
+    mic: '<svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
+    gif: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 10H7.500a1.500 1.500 0 0 0-1.500 1.500v1A1.500 1.500 0 0 0 7.500 14H10v-2H8.800M12.500 10v4M15 14v-4h3M15 12h2.400"/></svg>',
+    link: '<svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 6 .5l3-3a4 4 0 0 0-5.700-5.700l-1 1M14 10a4 4 0 0 0-6-.5l-3 3a4 4 0 0 0 5.700 5.700l1-1"/></svg>',
+    clock: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.500 2"/></svg>',
+    warn: '<svg viewBox="0 0 24 24"><path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17h.01"/></svg>',
+    hand: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.500"/><path d="M2.500 20a6.500 6.500 0 0 1 13 0M19 8v6M16 11h6"/></svg>',
+    x: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+    back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
+    user: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.500 21a7.500 7.500 0 0 1 15 0"/></svg>',
+  };
+
+  let data = null; // { me, maxFile, people, convs }
+  let people = {};
+  let colors = {};
+  let cur = null; // conversa aberta
+  let msgs = [];
+  let older = false;
+  let newer = false; // aberto no meio do histórico (veio da busca)
+  let newFrom = 0; // última lida ao abrir: a linha "novas mensagens" fica depois dela
+  let live = false; // recebendo em tempo real
+  let connecting = false;
+  let loading = false;
+  let found = null; // resultado da busca
+  const drafts = {};
+  const typing = {}; // conversa -> { dev: até quando }
+  const draft = (id = cur) => (drafts[id] ||= { text: '', files: [], reply: null, edit: null });
+  let muted = [];
+  try { muted = JSON.parse(localStorage.getItem('bz.chatMute')) || []; } catch {}
+  let loud = []; // grupos que já começam sem aviso e que a pessoa ligou
+  try { loud = JSON.parse(localStorage.getItem('bz.chatLoud')) || []; } catch {}
+
+  // ---------- ligação com as chaves (bridge.js e chat-client.js) ----------
+  const fileUrl = (id) => '/_chat/f/' + id; // quem abre é o service worker
+  async function op(name, ...args) {
+    const r = await bz.chat(name, ...args);
+    if (!r.ok) throw Object.assign(new Error(r.error), { code: r.code });
+    return r.data;
+  }
+  const oops = (e) => saveChip(e.message, 'err', 5000);
+
+  function off(html) {
+    $('#chOff').classList.toggle('hidden', !html);
+    if ($('#chOff').dataset.html !== html) { $('#chOff').dataset.html = html; $('#chOff').innerHTML = html ? `<div class="empty">${html}</div>` : ''; }
+  }
+  async function connect() {
+    if (connecting || !S.me) return;
+    connecting = true;
+    try {
+      apply(await op('start'));
+      off('');
+    } catch (e) {
+      if (e.code === 'pending') {
+        const { code, vault } = await op('waiting').catch(() => ({}));
+        data = null;
+        off(`<span class="big">${IC.lock}</span><b>Suas conversas estão em outro aparelho</b>
+          <p>Elas são cifradas, então nem o servidor consegue abrir. Escolha um jeito de trazer pra cá:</p>
+          ${vault ? `<form class="ch-way" id="chUnlock"><label>Senha das conversas <span class="pw"><input type="password" name="p" autocomplete="off" required /><button type="button" class="eye" data-eye aria-label="Mostrar senha"></button></span></label><button>Abrir</button></form>` : ''}
+          <div class="ch-way"><span>Abra Conversas no outro aparelho, confira se aparece este código e toque em <b>É meu, liberar</b>:</span><div class="ch-code">${esc(code)}</div></div>
+          <button type="button" class="link" id="chZero">Não tenho mais o outro aparelho${vault ? ' nem a senha' : ''}</button>`);
+        eyes($('#chOff'));
+      } else if (!data) off(`<span class="big">${IC.warn}</span>${esc(e.message)}`);
+    } finally {
+      connecting = false;
+    }
+  }
+  $('#chOff').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const b = $('button:not([type])', e.target);
+    b.disabled = true;
+    try { apply(await op('unlock', e.target.p.value)); off(''); show(); } catch (x) { oops(x); } finally { b.disabled = false; }
+  });
+  $('#chOff').addEventListener('click', async (e) => {
+    if (e.target.id !== 'chZero') return;
+    if (!(await ask({ title: 'Começar do zero?', text: 'O outro aparelho sai das conversas e quem fala com você vai ver que sua chave mudou. As mensagens antigas só voltam se alguém de cada conversa liberar você de novo.', action: 'Começar do zero' }))) return;
+    try { apply(await op('startOver')); off(''); show(); } catch (x) { oops(x); }
+  });
+  setInterval(() => { if (!live && BzLive.up) connect(); }, 5000);
+  setInterval(() => { if (live && currentTab === 'chat') refresh().catch(() => {}); }, 60000);
+
+  function apply(d) {
+    queueMicrotask(() => bz.emit('chat-state', `${!!data}${!!(data && data.vault)}`)); // os Ajustes mostram a senha das conversas
+    data = d;
+    people = Object.fromEntries(d.people.map((p) => [p.id, p]));
+    colors = BzProfile.colors(d.people);
+    if (cur && !conv()) { cur = null; msgs = []; paint(); }
+    renderList();
+    renderHead();
+    renderLater();
+    badge();
+    drawPending();
+    if (window.BzCall) for (const c of d.convs) BzCall.onState(c.id, c.call);
+    // ganhei a chave de uma conversa que estava trancada
+    if (cur && !conv().locked && msgs.some((m) => m.locked)) resync(true).catch(() => {});
+  }
+  const refresh = async () => apply(await op('overview'));
+  async function resync(only) {
+    if (!only) await refresh();
+    if (!cur || newer) return;
+    const id = cur;
+    const p = await op('page', id);
+    if (id !== cur || JSON.stringify(p.items) === JSON.stringify(msgs.slice(-p.items.length))) return;
+    const stick = atEnd();
+    msgs = p.items;
+    older = p.older;
+    paint();
+    if (stick) toEnd();
+  }
+
+  // ---------- quem e o quê ----------
+  const conv = (id = cur) => data && data.convs.find((c) => c.id === id);
+  const other = (c) => c.members.find((m) => m !== data.me) || data.me;
+  const nameOf = (id) => (people[id] ? people[id].name : 'Conta apagada');
+  const titleOf = (c) => (c.type === 'dm' ? nameOf(other(c)) : c.name);
+  const personAv = (id, cls = '') => BzProfile.avatar(people[id] || { name: '?' }, cls, colors[id]);
+  const groupAv = (photo) => `<span class="av grp">${photo ? `<img src="${esc(photo)}" alt="" />` : IC.people}</span>`;
+  const convAv = (c) => (c.type === 'dm'
+    ? `<span class="avwrap">${personAv(other(c))}${BzProfile.dot(people[other(c)])}</span>`
+    : groupAv(c.photo));
+  const kind = (f) => (f.voice ? 'audio' : String(f.type).split('/')[0]);
+  const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+  const hour = (iso) => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  function dayName(iso) {
+    const d = new Date(iso);
+    const n = new Date();
+    const diff = Math.round((new Date(n.getFullYear(), n.getMonth(), n.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 86400000);
+    return diff === 0 ? 'Hoje' : diff === 1 ? 'Ontem' : d.toLocaleDateString('pt-BR', diff < 7 ? { weekday: 'long' } : { day: '2-digit', month: '2-digit', year: 'numeric' });
+  }
+  const fileLabel = (f) => (kind(f) === 'audio' ? 'Áudio' : kind(f) === 'image' ? 'Foto' : kind(f) === 'video' ? 'Vídeo' : f.name);
+  const fileIcon = (f) => ({ audio: IC.mic, image: IC.photo, video: IC.cam })[kind(f)] || IC.file;
+  /** Aviso do sistema. O texto é montado aqui, não vem da mensagem. */
+  const isNote = (m) => !!m.call && !m.deleted && !m.locked;
+  const noteText = (m) => `${m.from === data.me ? 'Você' : nameOf(m.from)} começou uma chamada`;
+  const preview = (m) => (m.deleted ? 'Mensagem apagada' : isNote(m) ? noteText(m) : m.gif ? 'GIF' : m.locked ? 'Mensagem trancada' : m.text || (m.files[0] ? fileLabel(m.files[0]) + (m.files.length > 1 ? ` +${m.files.length - 1}` : '') : ''));
+  /** O mesmo, com o ícone do que é. */
+  const previewHtml = (m) => {
+    const icon = m.deleted ? '' : isNote(m) ? IC.phone : m.gif ? IC.gif : m.locked ? IC.lock : !m.text && m.files[0] ? fileIcon(m.files[0]) : '';
+    return `${icon ? `<i class="ic">${icon}</i>` : ''}${esc(preview(m))}`;
+  };
+
+  // ---------- lista de conversas ----------
+  function renderList() {
+    if (!data) return;
+    const words = BzEmojis.fold($('#chQ').value).split(/\s+/).filter(Boolean);
+    const match = (s) => words.every((w) => BzEmojis.fold(s).includes(w));
+    // conversa direta ainda vazia continua na parte de pessoas
+    const convs = data.convs.filter((c) => (c.type !== 'dm' || c.last || c.id === cur) && match(titleOf(c)))
+      .sort((a, b) => String(b.last?.at || b.at).localeCompare(String(a.last?.at || a.at)));
+    const talking = new Set(data.convs.filter((c) => c.type === 'dm' && (c.last || c.id === cur)).map(other));
+    const rest = data.people.filter((p) => p.id !== data.me && !p.banned && !p.blocked && !talking.has(p.id) && match(p.name)).sort((a, b) => (b.online || 0) - (a.online || 0) || a.name.localeCompare(b.name));
+    const row = (c) => {
+      const m = c.last;
+      const by = !m || m.deleted || isNote(m) ? '' : m.from === data.me ? 'Você: ' : c.type === 'dm' ? '' : nameOf(m.from).split(' ')[0] + ': ';
+      const time = m ? (dayName(m.at) === 'Hoje' ? hour(m.at) : dayName(m.at) === 'Ontem' ? 'Ontem' : new Date(m.at).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })) : '';
+      return `<button type="button" class="ch-row ${c.id === cur ? 'active' : ''} ${c.unread ? 'unread' : ''}" data-conv="${esc(c.id)}" title="${esc(titleOf(c))}">${convAv(c)}
+        <span class="b"><b>${esc(titleOf(c))}</b><span>${m ? esc(by) + previewHtml(m) : 'Nenhuma mensagem ainda'}</span></span>
+        <span class="e"><small>${time}</small><span class="st">${isMuted(c) ? `<i title="Silenciada">${IC.bellOff}</i>` : ''}${c.unread ? `<em class="${isMuted(c) && !c.mentions ? 'quiet' : ''}">${c.mentions ? '@' : ''}${c.unread}</em>` : ''}</span></span></button>`;
+    };
+    const person = (p) => {
+      const s = BzProfile.status(p);
+      return `<button type="button" class="ch-row" data-dm="${esc(p.id)}" title="${esc(p.name)}"><span class="avwrap">${personAv(p.id)}${BzProfile.dot(p)}</span><span class="b"><b>${esc(p.name)}</b>${s.line ? `<span>${esc(s.line)}</span>` : ''}</span></button>`;
+    };
+    const hit = (m) => `<button type="button" class="ch-row" data-hit="${m.id}" data-in="${esc(m.conv)}">${personAv(m.from)}<span class="b"><b>${esc(nameOf(m.from))}</b><span>${esc(snippet(m, words))}</span></span><span class="e"><small>${new Date(m.at).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}</small></span></button>`;
+    $('#chList').innerHTML = (convs.map(row).join('') || (words.length ? '' : `<div class="ch-start"><span class="big">${IC.chat}</span><b>Suas conversas aparecem aqui</b><p>Chame alguém pelo perfil ou monte um grupo. Tudo é cifrado de ponta a ponta.</p></div>`))
+      + (rest.length ? `<h4>Pessoas</h4>${rest.map(person).join('')}` : '')
+      + (found && words.length ? `<h4>Mensagens</h4>${found.map(hit).join('') || '<div class="muted">Nenhuma mensagem com isso</div>'}` : '');
+  }
+  function snippet(m, words) {
+    const text = m.text || m.files.map((f) => f.name).join(', ');
+    const i = BzEmojis.fold(text).indexOf(words[0]);
+    return (i > 30 ? '…' : '') + text.slice(Math.max(0, i - 30), Math.max(0, i - 30) + 120);
+  }
+  let searchTimer = null;
+  $('#chQ').addEventListener('input', () => {
+    found = null;
+    renderList();
+    clearTimeout(searchTimer);
+    const q = $('#chQ').value.trim();
+    if (q.length < 2) return;
+    searchTimer = setTimeout(async () => {
+      try {
+        const items = await op('search', q);
+        if ($('#chQ').value.trim() !== q) return;
+        found = items;
+        renderList();
+      } catch (e) { oops(e); }
+    }, 400);
+  });
+  $('#chList').addEventListener('click', async (e) => {
+    const b = e.target.closest('.ch-row');
+    if (!b) return;
+    if (b.dataset.conv) return open(b.dataset.conv);
+    if (b.dataset.hit) return open(b.dataset.in, Number(b.dataset.hit));
+    startDm(b.dataset.dm);
+  });
+  async function startDm(dev) {
+    try {
+      await op('know', dev).then(apply);
+      const id = await op('create', { type: 'dm', members: [dev] });
+      await refresh();
+      open(id);
+    } catch (e) { oops(e); }
+  }
+
+  const isMuted = (c) => muted.includes(c.id) || (!!c.quiet && !loud.includes(c.id));
+  function badge() {
+    const n = data ? data.convs.reduce((t, c) => t + (isMuted(c) ? c.mentions : c.unread), 0) : 0;
+    setBadge('chat', n);
+  }
+
+  // ---------- topo da conversa ----------
+  const inCall = (c) => !!(window.BzCall && BzCall.current && BzCall.current.conv === c.id);
+  function renderHead() {
+    const c = conv();
+    $('.ch-main').classList.toggle('none', !c);
+    page.classList.toggle('in', !!c);
+    renderWarn();
+    renderInfo();
+    if (!c) { $('#chHead').innerHTML = ''; return; }
+    let sub;
+    if (c.type === 'dm') {
+      const p = people[other(c)];
+      const s = p && BzProfile.status(p);
+      const on = p && BzProfile.presenceLabel(p);
+      sub = p ? (s.line ? `${s.line} (${on})` : on) : 'Essa conta não existe mais';
+    } else sub = `${plural(c.members.length, 'pessoa', 'pessoas')}: ${c.members.map((m) => (m === data.me ? 'você' : nameOf(m).split(' ')[0])).join(', ')}`;
+    if (c.ttl) sub = `Mensagens somem em ${ttlName(c.ttl)}. ${sub}`;
+    // o botão do grupo vem primeiro: assim os outros ficam no mesmo lugar em qualquer conversa
+    $('#chHead').innerHTML = `<button type="button" class="ch-ib ch-back" data-h="back" title="Voltar pras conversas" aria-label="Voltar pras conversas">${IC.back}</button><button type="button" class="ch-who" data-h="info" title="${c.type === 'dm' ? 'Ver perfil e opções' : 'Ver o grupo e opções'}" aria-label="${c.type === 'dm' ? 'Ver perfil e opções' : 'Ver o grupo e opções'}">${convAv(c)}</button><div class="b"><b>${esc(titleOf(c))}</b><span title="${esc(sub)}">${esc(sub)}</span></div>
+      ${c.type !== 'dm' ? `<button type="button" class="ch-ib" data-h="group" title="Configurações do grupo" aria-label="Configurações do grupo">${IC.gear}</button>` : ''}
+      ${c.call ? `<button type="button" class="small${inCall(c) ? ' ghost' : ''}" data-h="call">${inCall(c) ? 'Na chamada' : 'Entrar na chamada'} (${c.call.people.length})</button>` : `<button type="button" class="ch-ib" data-h="call" title="Chamada de voz, câmera e tela"><svg viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></svg></button>`}
+      <button type="button" class="ch-ib" data-h="safe" title="Códigos de segurança"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></button>
+      <button type="button" class="ch-ib" data-h="mute" title="${isMuted(c) ? 'Voltar a avisar' : 'Silenciar os avisos desta conversa'}">${isMuted(c) ? IC.bellOff : IC.bell}</button>`;
+  }
+  $('#chHead').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-h]');
+    if (!b) return;
+    if (b.dataset.h === 'back') return go('/conversas');
+    if (b.dataset.h === 'group' || b.dataset.h === 'info') return toggleInfo();
+    if (b.dataset.h === 'call') return BzCall.join(cur);
+    if (b.dataset.h === 'safe') return safetyDialog(cur);
+    toggleMute(cur);
+  });
+  function toggleMute(id) {
+    const on = isMuted(conv(id)); // estava sem aviso: volta a avisar
+    muted = muted.filter((x) => x !== id);
+    loud = loud.filter((x) => x !== id);
+    if (on) loud.push(id);
+    else muted.push(id);
+    localStorage.setItem('bz.chatLoud', JSON.stringify(loud));
+    localStorage.setItem('bz.chatMute', JSON.stringify(muted));
+    renderHead(); renderList(); badge();
+  }
+
+  // ---------- painel da direita: o grupo ou a pessoa ----------
+  let info = null; // null: fechado | { dev }: uma pessoa | {}: a conversa aberta
+  const infoBox = $('#chInfo');
+  const isBlocked = (dev) => !!data && (data.blocked || []).includes(dev);
+  const dmWith = (dev) => data.convs.find((c) => c.type === 'dm' && c.members.includes(dev));
+  const toggleInfo = () => { info = info && !info.dev ? null : {}; renderInfo(); };
+  const showPerson = (dev) => { info = conv().type === 'dm' && other(conv()) === dev ? {} : { dev }; renderInfo(); };
+  function renderInfo() {
+    const c = conv();
+    if (!c) info = null;
+    const was = !infoBox.classList.contains('hidden');
+    infoBox.classList.toggle('hidden', !info);
+    page.classList.toggle('with-info', !!info);
+    if (was !== !!info) fitSide();
+    if (!info) return;
+    const dev = info.dev || (c.type === 'dm' ? other(c) : '');
+    BzMotion.html(infoBox, dev ? personInfo(dev, c) : groupInfo(c));
+  }
+  const infoAct = (id, icon, label, off = '') => `<button type="button" data-i="${id}" ${off ? `disabled title="${esc(off)}"` : ''}>${icon}<span>${label}</span></button>`;
+  const infoRow = (id, icon, label, cls = '') => `<button type="button" class="ch-ir ${cls}" data-i="${id}">${icon}<span>${label}</span></button>`;
+  const infoTop = (title, back) => `<header>${back ? '<button type="button" class="ch-ib" data-i="back" title="Voltar pro grupo" aria-label="Voltar pro grupo"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>' : ''}<b>${title}</b><button type="button" class="ch-ib" data-i="close" title="Fechar" aria-label="Fechar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>`;
+  const TTL = [[0, 'Nunca'], [3600, '1 hora'], [86400, '24 horas'], [7 * 86400, '7 dias'], [30 * 86400, '30 dias'], [90 * 86400, '90 dias']];
+  const ttlName = (s) => (TTL.find(([v]) => v === s) || [0, plural(Math.max(1, Math.round(s / 3600)), 'hora', 'horas')])[1];
+  /** O que o administrador decide pra todo mundo. Quem não é vê como está. */
+  function groupRules(c) {
+    if (!isBoss(c)) return `${c.quiet ? '<div class="muted">Este grupo começa com os avisos desligados. Ligue os seus em Opções.</div>' : ''}${c.ttl ? `<div class="muted">As mensagens somem depois de ${ttlName(c.ttl)}.</div>` : ''}`;
+    return `<h4>Pra todo mundo do grupo</h4>
+      <label class="inline sw-row"><input type="checkbox" class="sw" data-g="quiet" ${c.quiet ? 'checked' : ''} /> <span>Começar com os avisos desligados<small>quem quiser liga os seus, e menção avisa sempre</small></span></label>
+      <label>Mensagens temporárias <select data-g="ttl">${(TTL.some(([v]) => v === c.ttl) ? TTL : [...TTL, [c.ttl, ttlName(c.ttl)]]).map(([v, n]) => `<option value="${v}" ${v === c.ttl ? 'selected' : ''}>${v ? 'Somem depois de ' + n : 'Não somem'}</option>`).join('')}</select><small class="muted">Vale pras enviadas daqui pra frente. Elas e os anexos se apagam pra todo mundo e no servidor.</small></label>`;
+  }
+  const muteRow = (c) => infoRow('mute', isMuted(c) ? IC.bellOff : IC.bell, isMuted(c) ? 'Voltar a avisar' : 'Silenciar os avisos');
+  function personInfo(dev, c) {
+    const p = people[dev];
+    const mine = dev === data.me;
+    const s = p && BzProfile.status(p);
+    const dm = dmWith(dev);
+    const blocked = isBlocked(dev);
+    const off = blocked ? 'Desbloqueie pra ligar' : !p ? 'Essa conta não existe mais' : p.key === 'none' ? 'Essa pessoa ainda não abriu as conversas' : '';
+    const common = data.convs.filter((x) => x.type === 'group' && x.members.includes(dev));
+    return `${infoTop(mine ? 'Você' : 'Perfil', c.type !== 'dm')}<div class="ch-ibody">
+      <div class="ch-ihero"><span class="avwrap">${personAv(dev, 'xl')}${p ? BzProfile.dot(p) : ''}</span><h2>${esc(nameOf(dev))}</h2><span class="muted">${p ? '@' + esc(p.handle) + ', ' + BzProfile.presenceLabel(p) : 'Essa conta não existe mais'}</span>${s && s.line ? `<div>${esc(s.line)}</div>` : ''}</div>
+      ${mine ? '' : `<div class="ch-iacts">${infoAct('dm', IC.chat, 'Mensagem', p && p.key !== 'none' || dm ? '' : off)}${infoAct('voice', IC.phone, 'Ligar', off)}${infoAct('video', IC.cam, 'Vídeo', off)}</div>`}
+      ${blocked ? '<div class="ch-iblk">Você bloqueou essa pessoa. Ela não vê seu perfil nem suas publicações e não consegue te mandar mensagem nem ligar. Nos grupos, tudo continua igual.</div>' : ''}
+      ${common.length && !mine ? `<h4>Grupos em comum</h4>${common.map((g) => `<button type="button" class="ch-ir" data-i="open" data-id="${esc(g.id)}">${convAv(g)}<span>${esc(titleOf(g))}</span></button>`).join('')}` : ''}
+      ${p ? infoRow('profile', IC.user, 'Ver o perfil') : ''}${mine ? '' : `<h4>Opções</h4>${dm ? muteRow(dm) + infoRow('safe', IC.lock, 'Códigos de segurança') : ''}${p ? infoRow('block', IC.ban, blocked ? 'Desbloquear' : 'Bloquear', blocked ? '' : 'bad') : ''}`}
+    </div>`;
+  }
+  function groupInfo(c) {
+    const who = [...c.members].sort((a, b) => (b === c.by) - (a === c.by) || nameOf(a).localeCompare(nameOf(b)));
+    const edit = canEdit(c);
+    const pic = groupAv(c.photo);
+    return `${infoTop('Grupo')}<div class="ch-ibody">
+      <div class="ch-ihero">${edit ? `<button type="button" class="ch-ipic" data-i="photo" title="Mudar a foto do grupo" aria-label="Mudar a foto do grupo">${pic}<i>${IC.photo}</i></button>` : pic}<h2>${esc(titleOf(c))}</h2><span class="muted">${c.members.length} pessoa(s)</span>${c.desc ? `<div class="tx">${format(c.desc, c)}</div>` : ''}</div>
+      <div class="ch-iacts">${infoAct('voice', IC.phone, 'Ligar')}${infoAct('video', IC.cam, 'Vídeo')}${edit ? infoAct('edit', IC.edit, 'Editar') : ''}</div>
+      ${c.links.length ? `<div class="ch-lk">${c.links.map((l) => `<a href="${esc(l.url)}" target="_blank" rel="noreferrer" title="${esc(l.url)}">${IC.link}${esc(l.label || l.url)}</a>`).join('')}</div>` : ''}
+      <h4>Opções</h4>${edit ? infoRow('photo', IC.photo, 'Mudar a foto') + (c.photo ? infoRow('nophoto', IC.trash, 'Tirar a foto') : '') : ''}${muteRow(c)}${infoRow('safe', IC.lock, 'Códigos de segurança')}${infoRow('leave', IC.out, 'Sair do grupo', 'bad')}
+      ${groupRules(c)}
+      <h4>Pessoas</h4>${who.map((d) => `<button type="button" class="ch-ir" data-i="person" data-id="${esc(d)}"><span class="avwrap">${personAv(d)}${people[d] ? BzProfile.dot(people[d]) : ''}</span><span>${esc(nameOf(d))}${d === data.me ? ' (você)' : ''}</span>${d === c.by ? '<small class="muted">administrador</small>' : ''}</button>`).join('')}
+      ${c.hideOld ? '<div class="muted">Quem entra não vê as mensagens antigas.</div>' : ''}
+    </div>`;
+  }
+  async function groupPhoto(id, photo) {
+    const c = conv(id);
+    try {
+      await op('group', id, { meta: { name: c.name, desc: c.desc, links: c.links, photo } });
+      await refresh();
+      saveChip(photo ? 'Foto do grupo mudada' : 'Foto do grupo tirada');
+    } catch (e) { oops(e); }
+  }
+  infoBox.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-i]');
+    const c = conv();
+    if (!b || !c) return;
+    const dev = (info && info.dev) || (c.type === 'dm' ? other(c) : '');
+    const what = b.dataset.i;
+    if (what === 'close') { info = null; return renderInfo(); }
+    if (what === 'back') { info = {}; return renderInfo(); }
+    if (what === 'person') return showPerson(b.dataset.id);
+    if (what === 'open') { info = {}; return open(b.dataset.id); }
+    if (what === 'profile') return go('/@' + people[dev].handle);
+    if (what === 'edit') return groupDialog(c);
+    if (what === 'photo') return pickPhoto((p) => groupPhoto(c.id, p));
+    if (what === 'nophoto') return groupPhoto(c.id, '');
+    if (what === 'leave') {
+      if (await ask({ title: 'Sair do grupo?', text: 'Pra voltar, alguém de dentro precisa te chamar de novo.', items: [titleOf(c)], action: 'Sair' })) try { await op('group', c.id, { remove: [data.me] }); await refresh(); } catch (x) { oops(x); }
+      return;
+    }
+    if (what === 'block') {
+      const on = !isBlocked(dev);
+      if (on && !(await ask({ title: 'Bloquear essa pessoa?', text: 'Vocês deixam de se seguir, ela não vê mais nada seu e não consegue te mandar mensagem nem ligar. Nos grupos, tudo continua igual. Dá pra desbloquear quando quiser.', items: [nameOf(dev)], action: 'Bloquear' }))) return;
+      try { await op('block', dev, on); await refresh(); saveChip(on ? 'Pessoa bloqueada' : 'Pessoa desbloqueada'); } catch (x) { oops(x); }
+      return;
+    }
+    // o resto é numa conversa: a do grupo ou a direta com a pessoa
+    let id = c.id;
+    if (dev) {
+      const dm = dmWith(dev);
+      if (what === 'mute') return dm && toggleMute(dm.id);
+      if (what === 'safe') return dm && safetyDialog(dm.id);
+      try { id = dm ? dm.id : await op('create', { type: 'dm', members: [dev] }); if (!dm) await refresh(); } catch (x) { return oops(x); }
+      if (info) info = {};
+      if (id !== cur) await open(id);
+      if (what === 'dm') return ta.focus();
+    }
+    if (what === 'mute') return toggleMute(id);
+    if (what === 'safe') return safetyDialog(id);
+    if (what === 'voice' || what === 'video') BzCall.join(id, { cam: what === 'video' });
+  });
+  infoBox.addEventListener('change', async (e) => {
+    const k = e.target.dataset.g;
+    if (!k) return;
+    try {
+      await op('group', cur, k === 'quiet' ? { quiet: e.target.checked } : { ttl: Number(e.target.value) });
+      saveChip('Grupo atualizado');
+    } catch (x) { oops(x); }
+    await refresh().catch(() => {});
+  });
+  infoBox.addEventListener('keydown', (e) => { if (e.key === 'Escape') { info = null; renderInfo(); $('.ch-who')?.focus(); } });
+
+  // ---------- quem ainda não consegue ler ----------
+  function renderWarn() {
+    const c = conv();
+    const list = c ? c.waiting : [];
+    $('#chWarn').classList.toggle('hidden', !c || (!list.length && !c.locked));
+    if (!c) return;
+    $('#chWarn').innerHTML = c.locked ? `<div>${IC.lock}<span>Você ainda não tem a chave desta conversa. Alguém dela precisa abrir as conversas e te deixar entrar.</span></div>`
+      : list.map((w) => `<div class="${w.changed ? 'bad' : ''}">${w.changed ? IC.warn : IC.hand}<span>${w.changed
+        ? `A chave de segurança de <b>${esc(nameOf(w.dev))}</b> mudou. Costuma ser aparelho novo, mas pode ser alguém se passando por essa pessoa. Confirme com ela antes.`
+        : `<b>${esc(nameOf(w.dev))}</b> quer entrar nesta conversa ${w.fresh ? 'e só vai ver as mensagens daqui pra frente' : 'e vai poder ler as mensagens antigas'}.`}</span><button type="button" class="small ${w.changed ? 'danger' : ''}" data-admit="${esc(w.dev)}">${w.changed ? 'Confirmei, liberar' : 'Deixar entrar'}</button></div>`).join('');
+  }
+  $('#chWarn').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-admit]');
+    if (!b) return;
+    b.disabled = true;
+    try { apply(await op('admit', cur, b.dataset.admit)); saveChip('Liberado'); } catch (x) { b.disabled = false; oops(x); }
+  });
+  async function safetyDialog(id) {
+    let list;
+    try { list = await op('safety', id); } catch (e) { return oops(e); }
+    $('#chDlgBody').innerHTML = `<h2>Códigos de segurança</h2>
+      <div class="muted">As mensagens, os arquivos e as chamadas são cifrados no seu aparelho e só abrem no de quem está na conversa. Pra ter certeza de que ninguém está no meio, compare os códigos com a pessoa, de viva voz: têm que ser iguais nas duas telas.</div>
+      <div class="ch-codes">${list.map((p) => `<div>${personAv(p.dev)}<span><b>${esc(nameOf(p.dev))}${p.dev === data.me ? ' (você)' : ''}</b><code>${esc(p.code)}</code>${p.changed ? '<small class="err">Mudou desde a última vez</small>' : ''}</span></div>`).join('')}</div>
+      <div class="foot"><button value="no">Fechar</button></div>`;
+    $('#chDlg').onclick = (e) => { if (e.target === $('#chDlg')) $('#chDlg').close(); };
+    $('#chDlg').showModal();
+  }
+
+  // ---------- mensagens ----------
+  const box = $('#chMsgs');
+  const atEnd = () => box.scrollHeight - box.scrollTop - box.clientHeight < 60;
+  const toEnd = () => { box.scrollTop = box.scrollHeight; };
+
+  const PIECES = /(```[\s\S]+?```|`[^`\n]+`|\bhttps?:\/\/[^\s<>"]+|\bwww\.[^\s<>"]+)/;
+  /** Separa o link da pontuação que vem colada no fim. */
+  function cutLink(t) {
+    const tail = (/[.,;:!?'*_~]+$/.exec(t) || [''])[0] || (t.endsWith(')') && !t.includes('(') ? ')' : '');
+    return [t.slice(0, t.length - tail.length), tail];
+  }
+  const hrefOf = (link) => (link.startsWith('www.') ? 'https://' + link : link);
+  /** Texto com link clicável, *negrito*, _itálico_, ~riscado~, `código` e @menção. */
+  function format(text, c) {
+    const names = ['todos', ...(c ? c.members.map(nameOf) : [])].filter(Boolean).sort((a, b) => b.length - a.length).map((n) => esc(n).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    const ment = new RegExp(`(^|[\\s(])@(${names.join('|')})(?![\\p{L}\\p{N}])`, 'gu');
+    const style = (s) => {
+      let h = esc(s).replace(ment, '$1<span class="ment">@$2</span>');
+      for (const [ch, tag] of [['\\*', 'b'], ['_', 'i'], ['~', 's']]) h = h.replace(new RegExp(`(^|[\\s(>])${ch}(?=\\S)([^\\n]*?\\S)${ch}(?=$|[\\s).,!?:;<])`, 'g'), `$1<${tag}>$2</${tag}>`);
+      return h;
+    };
+    return text.split(PIECES).map((t, i) => {
+      if (!(i % 2)) return style(t);
+      if (t.startsWith('```')) return `<pre>${esc(t.slice(3, -3).replace(/^\n|\n$/g, ''))}</pre>`;
+      if (t[0] === '`') return `<code>${esc(t.slice(1, -1))}</code>`;
+      const [link, tail] = cutLink(t);
+      return `<a href="${esc(hrefOf(link))}" target="_blank" rel="noreferrer">${esc(link)}</a>${esc(tail)}`;
+    }).join('');
+  }
+  const jumbo = (t) => /^(?:\p{Extended_Pictographic}|\p{Emoji_Modifier}|\p{Regional_Indicator}|[\d#*]\ufe0f?\u20e3|\u200d|\ufe0f|\s)+$/u.test(t) && [...new Intl.Segmenter().segment(t.replace(/\s/g, ''))].length <= 6;
+
+  const fileRow = (f) => `<button type="button" class="cf" data-save="${esc(f.id)}" data-name="${esc(f.name)}" title="Baixar ${esc(f.name)}"><i>${IC.file}</i><span><b>${esc(f.name)}</b><small>${bytes(f.size)}</small></span>${IC.down}</button>`;
+  function media(f, many) {
+    const k = kind(f);
+    const src = esc(fileUrl(f.id));
+    if (k === 'image' && !/svg/.test(f.type)) {
+      const fit = f.w && f.h && !many ? ` style="width:${Math.round(f.w * Math.min(1, 340 / f.w, 320 / f.h))}px;aspect-ratio:${f.w}/${f.h}"` : '';
+      return `<button type="button" class="ci" data-img="${esc(f.id)}" data-name="${esc(f.name)}"${fit}><img src="${src}" alt="${esc(f.name)}" data-f="${esc(f.id)}" loading="lazy" /></button>`;
+    }
+    if (k === 'video') return `<video src="${src}" data-f="${esc(f.id)}" controls preload="metadata"></video>`;
+    if (k === 'audio') return `<div class="ca" data-a="${esc(f.id)}" data-dur="${Number(f.dur) || 0}">${audioInner(f)}</div>`;
+    return fileRow(f);
+  }
+  const audioInner = (f) => `<button type="button" class="pp" aria-label="Tocar">${IC.play}</button>
+    <div class="t">${f.voice ? '' : `<b>${esc(f.name)}</b>`}<input type="range" min="0" max="1000" value="0" aria-label="Posição do áudio" /><small>${f.dur ? clock(f.dur) : ''}</small></div>
+    <button type="button" class="sp" title="Velocidade">${player.playbackRate}x</button>${f.voice ? '' : `<button type="button" class="ch-ib" data-save="${esc(f.id)}" data-name="${esc(f.name)}" title="Baixar">${IC.down}</button>`}`;
+
+  const isGif = (m) => !!m.gif && S.cfg.chat.links !== false;
+  // escrito igual ao que o navegador devolve: reagir não redesenha, então o GIF não recomeça
+  function gifHtml(g) {
+    const k = Math.min(1, 320 / g.w, 280 / g.h);
+    return `<img class="gif" src="${esc(g.url)}" alt="${esc(g.title || 'GIF')}" title="${esc(g.title || 'GIF')}" style="width:${Math.round(g.w * k)}px;aspect-ratio:${g.w}/${g.h}">`;
+  }
+  // ---------- prévia do link ----------
+  const cards = new Map(); // link -> prévia, null (não tem) ou undefined (buscando)
+  /** O primeiro link da mensagem. */
+  function linkOf(m) {
+    if (S.cfg.chat.links === false || m.deleted || m.locked || m.call || m.gif || !m.text) return '';
+    const t = m.text.split(PIECES).find((x, i) => i % 2 && x[0] !== '`');
+    return t ? hrefOf(cutLink(t)[0]) : '';
+  }
+  const frame = (src, cls, allow) => `<iframe class="${cls}" src="${esc(src)}" sandbox="allow-scripts allow-same-origin allow-popups allow-presentation" allow="${allow}fullscreen; encrypted-media; picture-in-picture" loading="lazy" title="Prévia do link"></iframe>`;
+  function cardHtml(d) {
+    const plays = d.embed || d.video;
+    const img = d.image ? `<img src="${esc(d.image)}" alt="" referrerpolicy="no-referrer" />` : '';
+    const top = plays ? `<button type="button" class="lp-pic${d.tall ? ' tall' : ''}" data-play aria-label="Assistir ${esc(d.title)}">${img}<i>${IC.play}</i></button>` : img ? `<a class="lp-pic" href="${esc(d.url)}" target="_blank" rel="noreferrer" tabindex="-1">${img}</a>` : '';
+    return `<div class="lp">${top}<a class="lp-t" href="${esc(d.url)}" target="_blank" rel="noreferrer"><small>${esc(d.site)}</small><b>${esc(d.title)}</b>${d.text ? `<span>${esc(d.text)}</span>` : ''}</a></div>`;
+  }
+  const linkInner = (url) => (cards.get(url) ? cardHtml(cards.get(url)) : '');
+  /** Põe a prévia em todo lugar da conversa que tem o link. Não mexe no que já está desenhado, pra não parar um vídeo. */
+  function fillLink(url) {
+    const end = stuck && !newer;
+    for (const el of box.querySelectorAll('[data-s=link]')) if (el.dataset.url === url && !el.firstChild) el.innerHTML = linkInner(url);
+    if (end) toEnd();
+  }
+  function loadLinks() {
+    for (const el of box.querySelectorAll('[data-s=link]')) {
+      const url = el.dataset.url;
+      if (!url || cards.has(url)) continue;
+      cards.set(url, undefined);
+      op('preview', url).catch(() => null).then((d) => {
+        if (d) { cards.set(url, d); fillLink(url); } else { cards.set(url, null); setTimeout(() => cards.delete(url), 5 * 60000); }
+      });
+    }
+  }
+  box.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-play]');
+    const d = b && cards.get(b.closest('[data-s=link]').dataset.url);
+    if (!d) return;
+    const cls = 'lp-pic' + (d.tall ? ' tall' : '');
+    b.outerHTML = d.embed ? frame(d.embed, cls, 'autoplay; ') : `<video class="${cls}" src="${esc(d.video)}" data-lv controls autoplay></video>`;
+  });
+  box.addEventListener('error', (e) => {
+    if (e.target.matches('.gif')) { const t = document.createElement('span'); t.className = 'tx lk'; t.textContent = 'Este GIF não abriu'; e.target.replaceWith(t); return; }
+    if (e.target.matches('.lp-pic img')) { const a = e.target.closest('a'); (a || e.target).remove(); }
+    if (e.target.matches('[data-lv]')) { e.target.remove(); saveChip('Esse vídeo não abre aqui. Clique no link pra ver no site', 'err', 4000); }
+  }, true);
+  const slot = {
+    text: (m) => (isNote(m) ? `<i class="ic">${IC.phone}</i>${esc(noteText(m))}` : isGif(m) && !m.warn && !m.deleted ? gifHtml(m.gif) : m.deleted ? '<div class="tx">Mensagem apagada</div>' : m.locked ? `<div class="tx lk"><i class="ic">${IC.lock}</i>Você ainda não tem a chave desta mensagem</div>` : (m.warn ? `<div class="tx err"><i class="ic">${IC.warn}</i>Não deu pra confirmar quem mandou esta mensagem</div>` : '') + (m.text ? `<div class="tx ${jumbo(m.text) ? 'jumbo' : ''}">${format(m.text, conv(m.conv))}</div>` : '')),
+    meta: (m) => {
+      if (isNote(m)) return `<time title="${new Date(m.at).toLocaleString('pt-BR')}">${hour(m.at)}</time>`;
+      let tick = '';
+      if (m.from === data.me && !m.deleted) {
+        const c = conv(m.conv);
+        const rest = c.members.filter((x) => x !== data.me);
+        const upTo = (o, x) => (o[x] || 0) >= m.id;
+        const seen = rest.filter((x) => upTo(c.reads, x));
+        const got = rest.filter((x) => !seen.includes(x) && upTo(c.got, x)); // chegou, mas ainda não viu
+        const miss = rest.filter((x) => !seen.includes(x) && !got.includes(x));
+        const names = (l) => l.map(nameOf).join(', ');
+        const [cls, icon] = seen.length ? [seen.length === rest.length ? 'all' : 'some', IC.checks] : got.length ? [miss.length ? 'got part' : 'got', IC.checks] : ['sent', IC.check];
+        const tip = c.type === 'dm' ? { sent: 'Enviada, ainda não chegou no aparelho da pessoa', got: 'Recebida, ainda não visualizada', all: 'Visualizada' }[cls]
+          : [seen.length && `Visualizada por ${names(seen)}`, got.length && `Recebida por ${names(got)}`, miss.length && `Ainda não chegou pra ${names(miss)}`].filter(Boolean).join('\n');
+        tick = `<span class="tick ${cls}" role="img" title="${esc(tip)}" aria-label="${esc(tip)}">${icon}</span>`;
+      }
+      return `${m.edited && !m.deleted ? '<i>editada</i>' : ''}<time title="${new Date(m.at).toLocaleString('pt-BR')}">${hour(m.at)}</time>${tick}`;
+    },
+    reacts: (m) => Object.entries(m.reactions).map(([e, l]) => `<button type="button" data-react="${esc(e)}" class="${l.includes(data.me) ? 'on' : ''}" title="${esc(l.map(nameOf).join(', '))}">${esc(e)} ${l.length}</button>`).join(''),
+    tools: (m) => (m.deleted || m.locked ? '' : `<button type="button" class="cm-menu" data-t="menu" title="Responder, reagir, editar…" aria-label="Opções da mensagem" aria-haspopup="menu">${IC.dots}</button>`),
+  };
+  const dayOf = (m) => new Date(m.at).toDateString();
+  const joins = (p, m) => p && !isNote(p) && p.from === m.from && dayOf(p) === dayOf(m) && Date.parse(m.at) - Date.parse(p.at) < RUN_MS && !(p.id <= newFrom && m.id > newFrom);
+  function msgHtml(m, prev) {
+    if (isNote(m)) return `<article class="cm sysmsg" data-id="${m.id}"><div class="bb"><span data-s="text">${slot.text(m)}</span><span class="mt" data-s="meta">${slot.meta(m)}</span></div><div class="rs" data-s="reacts">${slot.reacts(m)}</div></article>`;
+    const mine = m.from === data.me;
+    const link = linkOf(m);
+    const cont = joins(prev, m);
+    const solo = conv(m.conv).type === 'dm';
+    const visual = m.files.filter((f) => kind(f) === 'image');
+    const rest = m.files.filter((f) => kind(f) !== 'image');
+    const q = m.quote;
+    return `<article class="cm ${mine ? 'mine' : ''} ${cont ? 'cont' : ''} ${m.deleted ? 'gone' : ''}" data-id="${m.id}">
+      ${mine || solo ? '' : cont ? '<span class="avgap"></span>' : `<button type="button" class="ch-who" data-who="${esc(m.from)}" title="Ver perfil e opções" aria-label="Perfil de ${esc(nameOf(m.from))}">${personAv(m.from)}</button>`}
+      <div class="bw"><div class="bb">
+        ${mine || solo || cont ? '' : `<b class="nm" style="color:color-mix(in srgb, ${esc(colors[m.from] || 'var(--text)')} 72%, var(--text))">${esc(nameOf(m.from))}</b>`}
+        ${q ? `<button type="button" class="qt" data-go="${q.id}"><b>${esc(q.from === data.me ? 'Você' : nameOf(q.from))}</b><span>${previewHtml({ ...q, files: q.file ? [q.file] : [] })}</span>${q.gif && isGif(q) ? `<img src="${esc(q.gif.url)}" alt="" />` : ''}</button>` : ''}
+        ${visual.length ? `<div class="cis ${visual.length > 1 ? 'many' : ''}">${visual.map((f) => media(f, visual.length > 1)).join('')}</div>` : ''}${rest.map((f) => media(f)).join('')}
+        <div class="tl"><div data-s="text">${slot.text(m)}</div><div data-s="link" data-url="${esc(link)}">${linkInner(link)}</div><div class="mt" data-s="meta">${slot.meta(m)}</div></div>
+        ${slot.tools(m)}
+      </div><div class="rs" data-s="reacts">${slot.reacts(m)}</div></div>
+    </article>`;
+  }
+  function between(p, m) {
+    return (!p || dayOf(p) !== dayOf(m) ? `<div class="sepd"><span>${esc(dayName(m.at))}</span></div>` : '')
+      + (newFrom && m.id > newFrom && (!p || p.id <= newFrom) && m.from !== data.me ? '<div class="sepd new"><span>Novas mensagens</span></div>' : '');
+  }
+  let painted = ''; // os ajustes que mudam o desenho das mensagens
+  const looks = () => `${S.cfg.chat.links}|${!!BzThemes.get(S.look).light}`;
+  function paint() {
+    painted = S ? looks() : '';
+    const c = conv();
+    box.innerHTML = !c ? `<div class="ch-none"><span class="big">${IC.chat}</span>Escolha uma conversa ou uma pessoa</div>`
+      : msgs.length ? msgs.map((m, i) => between(msgs[i - 1], m) + msgHtml(m, msgs[i - 1])).join('')
+        : `<div class="ch-none"><span class="big">${IC.chat}</span>Nenhuma mensagem ainda. Manda um oi!</div>`;
+    syncPlayer();
+    loadLinks();
+    renderDown();
+  }
+  /** Animação de uma vez só. Dá pra desligar nos ajustes. */
+  function anim(el, cls) {
+    if (!el || S.cfg.chat.animations === false) return;
+    el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls);
+    el.addEventListener('animationend', () => el.classList.remove(cls), { once: true });
+  }
+  const nodeOf = (id) => $(`.cm[data-id="${id}"]`, box);
+  /** Mensagem nova ou mudada. Só mexe no pedaço que mudou, pra não parar um vídeo tocando. */
+  function upsert(m) {
+    if (m.conv !== cur) return;
+    const i = msgs.findIndex((x) => x.id === m.id);
+    if (i >= 0) {
+      const el = nodeOf(m.id);
+      const old = msgs[i];
+      const end = atEnd();
+      msgs[i] = m;
+      if (m.deleted !== old.deleted) {
+        el.outerHTML = msgHtml(m, msgs[i - 1]);
+        if (end) toEnd();
+        return anim(nodeOf(m.id), 'gone-in');
+      }
+      for (const s of ['text', 'meta', 'reacts']) {
+        const html = slot[s](m);
+        const box2 = $(`[data-s=${s}]`, el);
+        if (box2.innerHTML !== html) box2.innerHTML = html;
+      }
+      const lk = $('[data-s=link]', el);
+      if (lk && lk.dataset.url !== linkOf(m)) {
+        lk.dataset.url = linkOf(m);
+        lk.innerHTML = linkInner(lk.dataset.url);
+        loadLinks();
+      }
+      if (end) toEnd(); // a primeira reação abre uma linha embaixo do balão
+      if (m.ver !== old.ver) anim($('.bb', el), 'edited');
+      for (const b of el.querySelectorAll('[data-react]')) if (m.reactions[b.dataset.react].length > (old.reactions[b.dataset.react] || []).length) anim(b, 'boing');
+      return;
+    }
+    if (newer) return;
+    const last = msgs.at(-1);
+    const stick = atEnd() || (m.from === data.me && !m.sched);
+    if (last && last.id > m.id) {
+      msgs.push(m);
+      msgs.sort((a, b) => a.id - b.id);
+      paint();
+    } else {
+      if (!last) box.innerHTML = '';
+      msgs.push(m);
+      box.insertAdjacentHTML('beforeend', between(last, m) + msgHtml(m, last));
+      loadLinks();
+      anim(nodeOf(m.id), 'enter');
+      if (m.quote && nodeOf(m.quote.id)) anim($('.bb', nodeOf(m.quote.id)), 'nudge'); // a respondida dá um toque
+    }
+    if (stick) toEnd();
+    renderDown();
+  }
+  function renderDown() {
+    const c = conv();
+    const show = c && msgs.length && (newer || !atEnd());
+    $('#chDown').classList.toggle('hidden', !show);
+    $('#chDown').innerHTML = `${IC.end}${c && c.unread ? plural(c.unread, 'nova', 'novas') : 'Ir pro fim'}`;
+  }
+
+  async function open(id, at) {
+    if (cur && cur !== id) draft().text = $('#chText').value;
+    const c = conv(id);
+    if (!c) return;
+    if (cur !== id) { cur = id; msgs = []; loadDraft(); }
+    if (currentTab !== 'chat') return go('/conversas/' + id);
+    mark('/conversas/' + id);
+    if (window.BzCall) BzCall.place();
+    loading = true;
+    renderList(); renderHead(); renderTyping(); renderLater();
+    try {
+      const p = await op('page', id, at ? '?around=' + at : '');
+      if (cur !== id) return;
+      ({ older, newer } = p);
+      msgs = p.items;
+      newFrom = c.unread ? c.reads[data.me] || 0 : 0;
+      if (c.unread && !newFrom) newFrom = 0.5; // nunca abriu: tudo é novo
+      paint();
+      const line = $('.sepd.new', box);
+      if (at) flash(at);
+      else if (line) line.scrollIntoView({ block: 'start' });
+      else toEnd();
+      renderDown();
+      markRead();
+      if (matchMedia('(hover: hover)').matches) ta.focus(); // no celular o teclado cobriria a conversa
+    } catch (e) { oops(e); } finally { if (cur === id) loading = false; }
+  }
+  function flash(id) {
+    const el = nodeOf(id);
+    if (!el) return;
+    el.scrollIntoView({ block: 'center' });
+    el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
+  }
+  async function more(dir) {
+    if (loading || !msgs.length) return;
+    loading = true;
+    const id = cur;
+    try {
+      const p = await op('page', id, `?${dir}=${dir === 'before' ? msgs[0].id : msgs.at(-1).id}`);
+      if (cur !== id) return;
+      const h = box.scrollHeight;
+      const top = box.scrollTop;
+      if (dir === 'before') { msgs = [...p.items, ...msgs]; older = p.older; }
+      else { msgs = [...msgs, ...p.items]; newer = p.newer; }
+      paint();
+      box.scrollTop = dir === 'before' ? top + box.scrollHeight - h : top;
+    } catch (e) { oops(e); } finally { loading = false; }
+  }
+  box.addEventListener('scroll', () => {
+    if (!cur) return;
+    if (older && box.scrollTop < 120) more('before');
+    else if (newer && atEnd()) more('after');
+    renderDown();
+    markRead();
+  }, { passive: true });
+  // foto e vídeo só ganham tamanho depois de carregar
+  let stuck = true;
+  box.addEventListener('scroll', () => { stuck = atEnd(); }, { passive: true });
+  // o campo cresceu, apareceu anexo ou resposta: a conversa encolhe, mas quem estava no fim continua vendo o fim
+  new ResizeObserver(() => { if (stuck && !newer) toEnd(); }).observe(box);
+  for (const ev of ['load', 'loadedmetadata']) box.addEventListener(ev, () => { if (stuck && !newer) toEnd(); }, true);
+  // formato que o app não sabe abrir (ex.: vídeo HEVC de iPhone): vira arquivo pra baixar
+  box.addEventListener('error', (e) => {
+    const f = e.target.dataset && e.target.dataset.f && msgs.flatMap((m) => m.files).find((x) => x.id === e.target.dataset.f);
+    if (f) (e.target.closest('.ci') || e.target).outerHTML = fileRow(f);
+  }, true);
+  $('#chDown').onclick = () => (newer ? open(cur) : toEnd());
+
+  function markRead() {
+    const c = conv();
+    if (!c || !c.unread || newer || currentTab !== 'chat' || !document.hasFocus() || !atEnd() || !msgs.length) return;
+    c.unread = c.mentions = 0;
+    c.reads[data.me] = msgs.at(-1).id;
+    op('read', c.id, msgs.at(-1).id).catch(() => {});
+    renderList(); badge(); renderDown();
+  }
+  window.addEventListener('focus', markRead);
+
+  // ---------- tempo real ----------
+  function onEvent(ev) {
+    if (ev.t === 'closed') { live = false; return; }
+    if (ev.t === 'out') { live = false; data = null; msgs = []; cur = null; paint(); renderHead(); return void connect(); }
+    if (!data) { if (ev.t === 'open') live = true; return; }
+    if (ev.t === 'open') { live = true; return void resync().catch(() => {}); } // pega o que chegou enquanto estava sem conexão
+    if (ev.t === 'over') return apply(ev.over);
+    if (ev.t === 'people') {
+      data.people = ev.people;
+      people = Object.fromEntries(ev.people.map((p) => [p.id, p]));
+      colors = BzProfile.colors(ev.people);
+      renderList(); renderHead();
+      return;
+    }
+    if (ev.t === 'progress') return saveChip(`Cifrando e enviando ${ev.name}… ${ev.pct}%`, 'busy', 60000);
+    if (ev.t === 'signal') return BzCall.onSignal(ev);
+    const c = conv(ev.conv || (ev.m && ev.m.conv));
+    if (!c) return void refresh().catch(() => {});
+    if (ev.t === 'call') {
+      c.call = ev.call;
+      if (c.id === cur) renderHead();
+      return BzCall.onState(c.id, ev.call, true);
+    }
+    if (ev.t === 'gone') {
+      if (c.id === cur && msgs.some((m) => ev.ids.includes(m.id) || (m.quote && ev.ids.includes(m.quote.id)))) {
+        const [end, top] = [atEnd(), box.scrollTop];
+        msgs = msgs.filter((m) => !ev.ids.includes(m.id)).map((m) => (m.quote && ev.ids.includes(m.quote.id) ? { ...m, quote: null } : m));
+        const d = draft();
+        if (d.reply && ev.ids.includes(d.reply.id)) { d.reply = null; renderCtx(); }
+        paint();
+        if (end) toEnd(); else box.scrollTop = top;
+      }
+      return void refresh().catch(() => {});
+    }
+    if (ev.t === 'typing') {
+      if (ev.dev === data.me) return;
+      (typing[c.id] ||= {})[ev.dev] = Date.now() + 5000;
+      return renderTyping();
+    }
+    if (ev.t === 'read' || ev.t === 'got') {
+      const upTo = ev.t === 'read' ? c.reads : c.got;
+      upTo[ev.dev] = Math.max(upTo[ev.dev] || 0, ev.id);
+      if (ev.t === 'read' && ev.dev === data.me && c.unread) return void refresh().catch(() => {});
+      if (c.id === cur) for (const m of msgs) if (m.from === data.me && !m.deleted) $('[data-s=meta]', nodeOf(m.id)).innerHTML = slot.meta(m);
+      return;
+    }
+    const m = ev.m;
+    if (ev.t === 'upd') {
+      if (c.last && c.last.id === m.id) c.last = m;
+      upsert(m);
+      if (m.deleted && c.unread) return void refresh().catch(() => {});
+      return renderList();
+    }
+    if (c.last && c.last.id >= m.id) return upsert(m); // já veio na resposta do envio
+    c.last = m;
+    if (!m.sched) c.reads[m.from] = m.id; // agendada sai sozinha: não quer dizer que a pessoa leu a conversa
+    if (typing[c.id]) { delete typing[c.id][m.from]; renderTyping(); }
+    const forMe = m.mentions.includes(data.me);
+    if (m.from === data.me) {
+      if (!m.sched) c.unread = c.mentions = 0;
+    } else {
+      c.unread++;
+      if (forMe) c.mentions++;
+    }
+    upsert(m);
+    markRead();
+    renderList(); badge(); renderDown();
+    if (m.from !== data.me && c.unread && (forMe || !isMuted(c)) && !(currentTab === 'chat' && cur === c.id && document.hasFocus())) {
+      if (!m.call) BzSounds.play('msg');
+      bz.chatNotify({ title: `${nameOf(m.from)}${c.type === 'dm' ? '' : ' em ' + c.name}`, body: preview(m), conv: c.id, silent: BzSounds.enabled('msg') });
+    }
+  }
+  bz.on('chat-ev', onEvent);
+  function renderTyping() {
+    const now = Date.now();
+    const list = Object.entries(typing[cur] || {}).filter(([, t]) => t > now).map(([d]) => nameOf(d).split(' ')[0]);
+    $('#chTyping').textContent = list.length ? `${list.join(', ')} ${list.length > 1 ? 'estão' : 'está'} digitando…` : '';
+  }
+  setInterval(renderTyping, 2000);
+
+  // ---------- cliques nas mensagens ----------
+  box.addEventListener('click', async (e) => {
+    const save = e.target.closest('[data-save]');
+    if (save) return download(save.dataset.save, save.dataset.name);
+    const img = e.target.closest('[data-img]');
+    if (img) return viewImage(img.dataset.img, img.dataset.name);
+    const face = e.target.closest('[data-who]');
+    if (face) return showPerson(face.dataset.who);
+    const go = e.target.closest('[data-go]');
+    if (go) return nodeOf(go.dataset.go) ? flash(go.dataset.go) : open(cur, Number(go.dataset.go));
+    const art = e.target.closest('.cm');
+    const m = art && msgs.find((x) => x.id === Number(art.dataset.id));
+    if (!m) return;
+    const r = e.target.closest('[data-react]');
+    if (r) return react(m.id, r.dataset.react);
+    const t = e.target.closest('[data-t=menu]');
+    if (t) { const r2 = t.getBoundingClientRect(); const mine = m.from === data.me; msgMenu(m, mine ? r2.right : r2.left, r2.bottom + 4, mine); }
+  });
+  box.addEventListener('contextmenu', (e) => {
+    const art = e.target.closest('.cm');
+    const m = art && msgs.find((x) => x.id === Number(art.dataset.id));
+    if (!m || m.deleted || m.locked || isNote(m)) return;
+    e.preventDefault();
+    msgMenu(m, e.clientX, e.clientY);
+  });
+  box.addEventListener('dblclick', (e) => {
+    const art = e.target.closest('.cm');
+    const m = art && !e.target.closest('button, a, video, input') && !e.target.closest('.bw') && msgs.find((x) => x.id === Number(art.dataset.id));
+    if (m && !m.deleted && !m.locked && !isNote(m)) reply(m); // dois cliques ao lado da mensagem respondem
+  });
+  function reply(m) {
+    const d = draft();
+    if (d.edit) cancelCtx();
+    d.reply = m;
+    renderCtx();
+    ta.focus();
+  }
+  async function act(what, m) {
+    if (what === 'copy') { await navigator.clipboard.writeText(m.text); return saveChip('Copiado'); }
+    if (what === 'reply') return reply(m);
+    if (what === 'edit') return startEdit(m);
+    if (what === 'save') { for (const f of m.files) await download(f.id, f.name); return; }
+    if (what === 'del' && await ask({ title: 'Apagar mensagem?', text: 'Ela some pra todo mundo da conversa e não dá pra desfazer.', items: [preview(m).slice(0, 120)], action: 'Apagar' })) {
+      try { upsert(await op('del', m.id)); } catch (err) { oops(err); }
+    }
+  }
+  async function react(id, emoji) {
+    const m = msgs.find((x) => x.id === id);
+    if (!m || !(m.reactions[emoji] || []).includes(data.me)) countUse(emoji);
+    try { upsert(await op('react', id, cur, emoji)); } catch (e) { oops(e); }
+  }
+  async function download(id, name) {
+    const r = await bz.chatSave({ id, name });
+    if (r.ok) saveChip('Arquivo salvo');
+    else if (!r.canceled) saveChip(r.error, 'err', 5000);
+  }
+  // ---------- foto grande, com zoom ----------
+  const view = { s: 1, x: 0, y: 0 };
+  const stage = $('#chStage');
+  const pic = $('#chViewImg');
+  const zoomOf = () => stage.currentCSSZoom || 1; // o tamanho do texto do app também amplia as medidas
+  function drawView() {
+    const limit = (img, area) => Math.max(0, (img * view.s - area) / 2); // não deixa a foto sair da tela
+    const [mx, my] = [limit(pic.offsetWidth, stage.clientWidth), limit(pic.offsetHeight, stage.clientHeight)];
+    view.x = Math.min(mx, Math.max(-mx, view.x));
+    view.y = Math.min(my, Math.max(-my, view.y));
+    pic.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.s})`;
+    stage.classList.toggle('zoomed', view.s > 1);
+    $('#chZoomN').textContent = Math.round(view.s * 100) + '%';
+  }
+  /** Aproxima no ponto do mouse; sem ponto, no meio. */
+  function zoomView(to, cx, cy) {
+    to = Math.min(8, Math.max(1, to));
+    const r = stage.getBoundingClientRect();
+    const z = zoomOf();
+    const px = cx === undefined ? 0 : (cx - r.left - r.width / 2) / z;
+    const py = cy === undefined ? 0 : (cy - r.top - r.height / 2) / z;
+    view.x = px - ((px - view.x) * to) / view.s;
+    view.y = py - ((py - view.y) * to) / view.s;
+    view.s = to;
+    drawView();
+  }
+  function viewImage(id, name) {
+    pic.src = fileUrl(id);
+    $('#chViewName').textContent = name;
+    $('#chViewSave').onclick = () => download(id, name);
+    Object.assign(view, { s: 1, x: 0, y: 0 });
+    $('#chView').showModal();
+    drawView();
+  }
+  $('#chViewX').onclick = () => $('#chView').close();
+  $('#chZoomIn').onclick = () => zoomView(view.s * 1.4);
+  $('#chZoomOut').onclick = () => zoomView(view.s / 1.4);
+  $('#chZoomN').onclick = () => zoomView(1);
+  // sem o stop, Ctrl + rodinha mudaria também o tamanho do texto do app
+  $('#chView').addEventListener('wheel', (e) => { e.preventDefault(); e.stopPropagation(); zoomView(view.s * Math.exp(-e.deltaY / 400), e.clientX, e.clientY); }, { passive: false });
+  $('#chView').addEventListener('keydown', (e) => {
+    const step = { ArrowLeft: [60, 0], ArrowRight: [-60, 0], ArrowUp: [0, 60], ArrowDown: [0, -60] }[e.key];
+    if (step) { view.x += step[0]; view.y += step[1]; drawView(); }
+    else if (e.key === '+' || e.key === '=') zoomView(view.s * 1.4);
+    else if (e.key === '-') zoomView(view.s / 1.4);
+    else if (e.key === '0') zoomView(1);
+    else return;
+    e.preventDefault();
+  });
+  let grab = null; // { x, y, moved }
+  stage.addEventListener('pointerdown', (e) => { if (e.button) return; grab = { x: e.clientX, y: e.clientY, moved: false }; try { stage.setPointerCapture(e.pointerId); } catch {} });
+  stage.addEventListener('pointermove', (e) => {
+    if (!grab) return;
+    const [dx, dy] = [e.clientX - grab.x, e.clientY - grab.y];
+    if (!grab.moved && Math.hypot(dx, dy) < 4) return;
+    view.x += dx / zoomOf();
+    view.y += dy / zoomOf();
+    grab = { x: e.clientX, y: e.clientY, moved: true };
+    drawView();
+  });
+  stage.addEventListener('pointerup', (e) => {
+    const g = grab;
+    grab = null;
+    if (!g || g.moved) return;
+    // clique na foto aproxima ou volta; fora dela fecha
+    const r = pic.getBoundingClientRect();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return $('#chView').close();
+    zoomView(view.s > 1 ? 1 : 2.5, e.clientX, e.clientY);
+  });
+  stage.addEventListener('pointercancel', () => { grab = null; });
+
+  // ---------- menu da mensagem: reações rápidas e ações ----------
+  const pop = $('#chReact');
+  const anchor = document.createElement('button'); // o painel de emojis abre em volta dele
+  anchor.className = 'ch-anchor';
+  anchor.tabIndex = -1;
+  document.body.append(anchor);
+  let menuFor = null;
+  let uses = {};
+  try { uses = JSON.parse(localStorage.getItem('bz.reactions')) || {}; } catch {}
+  function countUse(emoji) {
+    uses[emoji] = (uses[emoji] || 0) + 1;
+    localStorage.setItem('bz.reactions', JSON.stringify(uses));
+  }
+  /** As mais usadas primeiro; o que faltar vem das prontas. */
+  const quick = () => [...new Set([...Object.keys(uses).sort((a, b) => uses[b] - uses[a]), ...QUICK])].slice(0, QUICK.length);
+  BzEmojis.attach(anchor, (e) => e && menuFor && react(menuFor.id, e));
+  function msgMenu(m, x, y, right) {
+    menuFor = m;
+    const mine = (e) => (m.reactions[e] || []).includes(data.me);
+    const item = (t, icon, label, cls = '') => `<button type="button" role="menuitem" class="mi ${cls}" data-t="${t}">${icon}${label}</button>`;
+    pop.innerHTML = `<div class="qr">${quick().map((e) => `<button type="button" data-q="${esc(e)}" class="${mine(e) ? 'on' : ''}" title="Reagir com ${esc(e)}">${esc(e)}</button>`).join('')}<button type="button" data-q="" title="Escolher outro emoji" aria-label="Escolher outro emoji"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div>
+      ${item('reply', IC.reply, 'Responder')}${m.text ? item('copy', IC.copy, 'Copiar texto') : ''}${m.files.length ? item('save', IC.down, m.files.length > 1 ? 'Baixar arquivos' : 'Baixar arquivo') : ''}${m.from === data.me ? (m.gif ? '' : item('edit', IC.edit, 'Editar')) + item('del', IC.trash, 'Apagar pra todos', 'bad') : ''}`;
+    pop.showPopover();
+    const zoom = pop.currentCSSZoom || 1;
+    const p = pop.getBoundingClientRect();
+    const left = Math.max(8, Math.min(right ? x - p.width : x, innerWidth - p.width - 8)) / zoom;
+    const top = Math.max(8, Math.min(y, innerHeight - p.height - 8)) / zoom;
+    for (const el of [pop, anchor]) { el.style.left = left + 'px'; el.style.top = top + 'px'; }
+  }
+  pop.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    pop.hidePopover();
+    if (b.dataset.t) return act(b.dataset.t, menuFor);
+    if (b.dataset.q) react(menuFor.id, b.dataset.q);
+    else anchor.click();
+  });
+
+
+  // ---------- áudio: um tocador só, assim nada para quando a tela redesenha ----------
+  const player = new Audio();
+  let playing = null; // id do arquivo
+  const total = (el) => (Number.isFinite(player.duration) && player.duration) || Number(el.dataset.dur) || 0;
+  function syncPlayer() {
+    document.querySelectorAll('.ca').forEach((el) => {
+      const on = el.dataset.a === playing;
+      $('.pp', el).innerHTML = on && !player.paused ? IC.pause : IC.play;
+      $('.pp', el).setAttribute('aria-label', on && !player.paused ? 'Pausar' : 'Tocar');
+      $('.sp', el).textContent = player.playbackRate + 'x';
+      const t = on ? total(el) : Number(el.dataset.dur);
+      $('input', el).value = on && t ? (player.currentTime / t) * 1000 : 0;
+      $('small', el).textContent = on ? `${clock(player.currentTime)}${t ? ' / ' + clock(t) : ''}` : t ? clock(t) : '';
+    });
+  }
+  function playFile(id, from) {
+    if (playing !== id) {
+      const rate = player.playbackRate;
+      playing = id;
+      player.src = fileUrl(id);
+      player.playbackRate = player.defaultPlaybackRate = rate;
+    }
+    if (from !== undefined) player.currentTime = from;
+    return player.play().catch((e) => { if (e.name !== 'AbortError') saveChip('Não consegui tocar esse áudio', 'err', 4000); });
+  }
+  for (const ev of ['play', 'pause', 'timeupdate', 'ratechange', 'durationchange']) player.addEventListener(ev, syncPlayer);
+  player.addEventListener('ended', () => {
+    const id = playing;
+    playing = null;
+    syncPlayer();
+    // emenda no próximo áudio da mesma pessoa, como num áudio dividido em dois
+    const i = msgs.findIndex((m) => m.files.some((f) => f.id === id));
+    const n = i >= 0 && msgs[i + 1];
+    if (n && n.from === msgs[i].from && n.files[0] && n.files[0].voice) playFile(n.files[0].id);
+  });
+  box.addEventListener('click', (e) => {
+    const el = e.target.closest('.ca');
+    if (!el) return;
+    if (e.target.closest('.sp')) { player.playbackRate = player.defaultPlaybackRate = { 1: 1.5, 1.5: 2, 2: 1 }[player.playbackRate] || 1; syncPlayer(); }
+    if (e.target.closest('.pp')) { if (playing === el.dataset.a && !player.paused) player.pause(); else playFile(el.dataset.a); }
+  });
+  box.addEventListener('change', (e) => {
+    const el = e.target.matches('.ca input') && e.target.closest('.ca');
+    if (el && (playing === el.dataset.a ? total(el) : Number(el.dataset.dur))) playFile(el.dataset.a, (e.target.value / 1000) * (playing === el.dataset.a ? total(el) : Number(el.dataset.dur)));
+  });
+
+  // ---------- escrever ----------
+  const ta = $('#chText');
+  function loadDraft() {
+    ta.value = draft().text; // a altura acompanha o texto pelo CSS (field-sizing)
+    renderCtx(); renderAtts(); $('#chSug').classList.add('hidden');
+  }
+  function renderCtx() {
+    const d = draft();
+    const m = d.edit || d.reply;
+    $('#chCtx').classList.toggle('hidden', !m);
+    if (m) $('#chCtx').innerHTML = `<div><b>${d.edit ? 'Editando' : 'Respondendo ' + esc(m.from === data.me ? 'você' : nameOf(m.from))}</b><span>${previewHtml(m)}</span></div><button type="button" class="ch-ib" title="Cancelar (Esc)" aria-label="Cancelar">${IC.x}</button>`;
+  }
+  function cancelCtx() {
+    const d = draft();
+    if (d.edit) { ta.value = d.text = d.kept || ''; }
+    d.edit = d.reply = null;
+    renderCtx();
+  }
+  $('#chCtx').addEventListener('click', (e) => { if (e.target.closest('button')) cancelCtx(); });
+  function startEdit(m) {
+    const d = draft();
+    if (!d.edit) d.kept = ta.value;
+    Object.assign(d, { edit: m, reply: null });
+    ta.value = m.text;
+    renderCtx();
+    ta.focus();
+  }
+
+  function renderAtts() {
+    const list = draft().files;
+    $('#chAtts').classList.toggle('hidden', !list.length);
+    $('#chAtts').innerHTML = list.map((a, i) => `<div class="at">${kind(a) === 'image' ? `<img src="${a.url}" alt="" />` : `<i>${fileIcon(a)}</i>`}<span><b title="${esc(a.file.name)}">${esc(a.file.name)}</b><small>${bytes(a.file.size)}</small></span><button type="button" data-rm="${i}" title="Tirar" aria-label="Tirar">${IC.x}</button></div>`).join('');
+  }
+  $('#chAtts').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-rm]');
+    if (!b) return;
+    const [a] = draft().files.splice(Number(b.dataset.rm), 1);
+    if (a.url) URL.revokeObjectURL(a.url);
+    renderAtts();
+  });
+  /** Tamanho da imagem e duração do áudio, pra tela não pular quando carregar. */
+  async function measure(a) {
+    try {
+      if (kind(a) === 'image') {
+        const b = await createImageBitmap(a.file);
+        a.w = b.width; a.h = b.height;
+        b.close();
+      } else if (kind(a) === 'audio' && !a.dur) {
+        const u = URL.createObjectURL(a.file);
+        const el = new Audio(u);
+        await new Promise((r) => { el.onloadedmetadata = el.onerror = r; setTimeout(r, 3000); });
+        if (Number.isFinite(el.duration)) a.dur = el.duration;
+        URL.revokeObjectURL(u);
+      }
+    } catch {} // formato desconhecido: vai sem a medida
+  }
+  function attach(files) {
+    if (!cur) return;
+    const d = draft();
+    if (d.edit) return saveChip('Termine a edição antes de anexar', 'err', 3000);
+    for (const file of files) {
+      if (d.files.length >= 20) { saveChip('Máximo de 20 anexos por mensagem', 'err', 4000); break; }
+      if (file.size > data.maxFile) { saveChip(`${file.name} passa do limite de ${bytes(data.maxFile)}`, 'err', 5000); continue; }
+      if (!file.size) { saveChip(`${file.name} está vazio (pasta não dá pra anexar)`, 'err', 5000); continue; }
+      const a = { file, type: file.type || '' };
+      if (kind(a) === 'image') a.url = URL.createObjectURL(file);
+      a.ready = measure(a);
+      d.files.push(a);
+    }
+    renderAtts();
+    ta.focus();
+  }
+  $('#chClip').onclick = () => $('#chFile').click();
+  $('#chFile').onchange = (e) => { attach([...e.target.files]); e.target.value = ''; };
+  ta.addEventListener('paste', (e) => {
+    const files = [...e.clipboardData.files];
+    if (!files.length || e.clipboardData.getData('text/plain')) return; // Excel e Word mandam texto e imagem: vale o texto
+    e.preventDefault();
+    attach(files);
+  });
+  // soltar arquivo fora do lugar faria a janela abrir o arquivo no lugar do app
+  const hasFiles = (e) => e.dataTransfer && [...e.dataTransfer.types].includes('Files');
+  // imagem arrastada de dentro do próprio app também chega como arquivo: essa não vira anexo
+  let inside = false;
+  window.addEventListener('dragstart', () => { inside = true; }, true);
+  window.addEventListener('dragend', () => { inside = false; }, true);
+  let leaving = null;
+  window.addEventListener('dragover', (e) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    if (currentTab !== 'chat' || !cur || inside) { e.dataTransfer.dropEffect = 'none'; return; }
+    $('#chDrop').classList.add('on');
+    clearTimeout(leaving);
+    leaving = setTimeout(() => $('#chDrop').classList.remove('on'), 200);
+  });
+  window.addEventListener('drop', (e) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    $('#chDrop').classList.remove('on');
+    if (inside) { inside = false; return; }
+    if (currentTab === 'chat') attach([...e.dataTransfer.files]);
+  });
+
+  const mentionsIn = (text, c) => c.members.filter((id) => id !== data.me && (/(^|[\s(])@todos(?![\p{L}\p{N}])/u.test(text) || text.includes('@' + nameOf(id))));
+  let queue = Promise.resolve(); // uma de cada vez, na ordem em que a pessoa mandou
+  async function deliver(id, d) {
+    try {
+      const files = [];
+      for (const a of d.files) {
+        await a.ready;
+        files.push({ blob: a.file, name: a.file.name, size: a.file.size, type: a.type, w: a.w, h: a.h, dur: a.dur, voice: a.voice });
+      }
+      const m = await op('send', id, { text: d.text, files, reply: d.reply && d.reply.id, mentions: mentionsIn(d.text, conv(id)), call: d.call, gif: d.gif, when: d.when });
+      if (d.when) {
+        for (const a of d.files) if (a.url) URL.revokeObjectURL(a.url);
+        saveChip(`Agendada pra ${whenText(d.when)}`, '', 3500);
+        return void refresh().catch(() => {});
+      }
+      if (files.length) saveChip('Enviado');
+      for (const a of d.files) if (a.url) URL.revokeObjectURL(a.url);
+      onEvent({ t: 'msg', m });
+    } catch (e) {
+      if (d.gif) return saveChip(`O GIF não foi: ${e.message}`, 'err', 6000);
+      // volta tudo pro campo, sem perder o que já estiver sendo escrito
+      const n = draft(id);
+      if (id === cur && !n.edit) n.text = ta.value;
+      const slotText = n.edit ? 'kept' : 'text';
+      n[slotText] = [d.text, n[slotText]].filter(Boolean).join('\n');
+      n.files = [...d.files, ...n.files];
+      n.reply ||= n.edit ? null : d.reply;
+      if (id === cur) { if (!n.edit) ta.value = n.text; renderCtx(); renderAtts(); }
+      saveChip(`${d.when ? 'Não agendou' : 'Não enviou'}: ${e.message}`, 'err', 6000);
+    }
+  }
+  /** Com `when`, agenda em vez de enviar. */
+  async function submit(when) {
+    const d = draft();
+    const text = ta.value.trim();
+    if (!cur) return;
+    if (d.edit) {
+      if (!text && !d.edit.files.length) return saveChip('Pra apagar a mensagem, use a lixeira', 'err', 3000);
+      try {
+        const m = await op('edit', d.edit.id, d.edit.conv, { text, mentions: mentionsIn(text, conv(d.edit.conv)) });
+        onEvent({ t: 'upd', m });
+        cancelCtx();
+      } catch (e) { oops(e); }
+      return;
+    }
+    if (!text && !d.files.length) return;
+    const id = cur;
+    const out = { text, files: d.files, reply: d.reply, when };
+    drafts[id] = null;
+    loadDraft();
+    queue = queue.then(() => deliver(id, out));
+    if (when) return;
+    BzSounds.play('sent');
+    anim($('#chSend'), 'fly');
+  }
+  $('#chForm').addEventListener('submit', (e) => { e.preventDefault(); submit(); });
+
+  let lastTyping = 0;
+  ta.addEventListener('input', () => {
+    suggest();
+    if (!ta.value.trim() || draft().edit || Date.now() - lastTyping < 3000) return;
+    lastTyping = Date.now();
+    op('typing', cur).catch(() => {});
+  });
+  ta.addEventListener('keydown', (e) => {
+    if (e.isComposing) return;
+    const sug = !$('#chSug').classList.contains('hidden');
+    if (sug && ['ArrowDown', 'ArrowUp', 'Enter', 'Tab', 'Escape'].includes(e.key)) {
+      e.preventDefault();
+      const all = [...$('#chSug').children];
+      const i = all.findIndex((b) => b.classList.contains('on'));
+      if (e.key === 'Escape') return $('#chSug').classList.add('hidden');
+      if (e.key === 'Enter' || e.key === 'Tab') return pickMention(all[i].dataset.m);
+      all[i].classList.remove('on');
+      all[(i + (e.key === 'ArrowDown' ? 1 : -1) + all.length) % all.length].classList.add('on');
+      return;
+    }
+    if (e.key === 'Enter' && (e.ctrlKey || (!e.shiftKey && S.cfg.chat.enterSends !== false && matchMedia('(hover: hover)').matches))) { e.preventDefault(); return submit(); }
+    if (e.key === 'Escape') return cancelCtx();
+    if (e.key === 'ArrowUp' && !ta.value) {
+      const m = [...msgs].reverse().find((x) => x.from === data.me && !x.deleted && !isNote(x) && !x.gif && x.text);
+      if (m) { e.preventDefault(); startEdit(m); }
+    }
+  });
+  function insert(text, from = ta.selectionStart) {
+    ta.setRangeText(text, from, ta.selectionEnd, 'end');
+    ta.focus();
+  }
+  // fica aberto pra pôr quantos quiser; ao fechar, volta pro texto (se a pessoa não clicou em outro campo)
+  BzEmojis.attach($('#chEmoji'), (e) => ta.setRangeText(e, ta.selectionStart, ta.selectionEnd, 'end'), {
+    keep: true,
+    onClose: () => { if (!document.activeElement || document.activeElement === document.body || document.activeElement === $('#chEmoji')) ta.focus(); },
+  });
+
+  // ---------- GIFs ----------
+  const gif = { pop: $('#gifPop'), list: $('#gifList'), q: $('#gifQ'), items: [], page: 0, next: false, run: null, timer: null, cols: [0, 0] };
+  const gifNote = (html) => { gif.list.innerHTML = `<div class="muted gif-note">${html}</div>`; };
+  async function loadGifs(first) {
+    if (first) { Object.assign(gif, { items: [], page: 0, next: true, run: null, cols: [0, 0] }); gifNote('Procurando…'); }
+    if (gif.run || !gif.next || !gif.pop.matches(':popover-open')) return; // esvaziar a lista ao fechar também conta como rolagem
+    const run = (gif.run = {}); // digitou outra coisa: larga esta
+    const q = gif.q.value.trim();
+    try {
+      const r = await op('gifs', q, gif.page + 1);
+      if (gif.run !== run) return;
+      if (first) {
+        if (!r.items.length) { gif.next = false; return gifNote('Nenhum GIF com isso. Tenta outra palavra'); }
+        gif.list.innerHTML = '<div class="gif-cols"><div></div><div></div></div>';
+        gif.list.scrollTop = 0;
+      }
+      gif.page++;
+      gif.next = r.next;
+      const cols = gif.list.querySelectorAll('.gif-cols > div');
+      for (const g of r.items) {
+        const n = gif.cols[0] <= gif.cols[1] ? 0 : 1; // na ordem que vieram, sempre na coluna mais curta
+        gif.cols[n] += g.h / g.w;
+        cols[n].insertAdjacentHTML('beforeend', `<button type="button" data-gif="${gif.items.push({ ...g, q }) - 1}" title="${esc(g.title || 'GIF')}" aria-label="Enviar GIF ${esc(g.title)}" style="aspect-ratio:${g.w}/${g.h}"><img src="${esc(g.thumb)}" alt="" loading="lazy"></button>`);
+      }
+    } catch (e) {
+      if (gif.run !== run) return;
+      gif.next = false;
+      if (first) gifNote(esc(e.message)); else oops(e);
+    } finally { if (gif.run === run) gif.run = null; }
+  }
+  function openGifs() {
+    clearTimeout(gif.timer);
+    gif.q.value = '';
+    const on = data && S.me.gifs;
+    gif.q.disabled = !on;
+    if (!on) gifNote(S.me.admin ? 'Falta ligar a busca de GIFs.<br><button type="button" class="small" id="gifGo">Abrir a administração</button>' : 'A busca de GIFs ainda não foi ligada por quem administra.');
+    BzEmojis.place(gif.pop, $('#chGif'));
+    if (on) { loadGifs(true); gif.q.focus(); }
+  }
+  let gifWas = false; // o clique fora fecha antes do click: sem isso, o botão reabriria na hora
+  $('#chGif').addEventListener('pointerdown', () => { gifWas = gif.pop.matches(':popover-open'); });
+  $('#chGif').addEventListener('click', () => { if (!gifWas && cur) openGifs(); gifWas = false; });
+  window.addEventListener('resize', () => { if (gif.pop.matches(':popover-open')) gif.pop.hidePopover(); });
+  gif.pop.addEventListener('toggle', (e) => { if (e.newState === 'closed') { clearTimeout(gif.timer); gif.run = null; gif.next = false; gif.list.innerHTML = ''; } }); // fechado não fica animando
+  gif.q.addEventListener('input', () => { clearTimeout(gif.timer); gif.timer = setTimeout(() => loadGifs(true), 450); });
+  gif.list.addEventListener('scroll', () => { if (gif.list.scrollHeight - gif.list.scrollTop - gif.list.clientHeight < 300) loadGifs(); }, { passive: true });
+  gif.list.addEventListener('click', (e) => {
+    if (e.target.closest('#gifGo')) { gif.pop.hidePopover(); return go('/admin'); }
+    const b = e.target.closest('[data-gif]');
+    if (!b) return;
+    const d = draft();
+    if (d.edit) return saveChip('Termine a edição antes de mandar um GIF', 'err', 3000);
+    const { url, w, h, title, slug, q } = gif.items[b.dataset.gif];
+    const [id, reply2] = [cur, d.reply];
+    d.reply = null; // o que estiver escrito no campo continua lá
+    renderCtx();
+    gif.pop.hidePopover();
+    ta.focus();
+    queue = queue.then(() => deliver(id, { text: url, files: [], reply: reply2, gif: { url, w, h, title } }));
+    op('gifShared', slug, q).catch(() => {});
+  });
+
+  // @menção
+  let sugFrom = 0;
+  function suggest() {
+    const m = /(^|[\s(])@([^\s@]*)$/.exec(ta.value.slice(0, ta.selectionStart));
+    const c = conv();
+    const list = m && c && c.type !== 'dm'
+      ? [...c.members.filter((id) => id !== data.me).map(nameOf), 'todos'].filter((n) => BzEmojis.fold(n).split(' ').some((w) => w.startsWith(BzEmojis.fold(m[2])))).slice(0, 7) : [];
+    if (m) sugFrom = ta.selectionStart - m[2].length - 1;
+    $('#chSug').classList.toggle('hidden', !list.length);
+    $('#chSug').innerHTML = list.map((n, i) => `<button type="button" role="option" class="${i ? '' : 'on'}" data-m="${esc(n)}">@${esc(n)}</button>`).join('');
+  }
+  function pickMention(name) {
+    insert(`@${name} `, sugFrom);
+    $('#chSug').classList.add('hidden');
+  }
+  $('#chSug').addEventListener('mousedown', (e) => {
+    const b = e.target.closest('[data-m]');
+    if (b) { e.preventDefault(); pickMention(b.dataset.m); }
+  });
+
+  // ---------- gravar áudio ----------
+  let rec = null;
+  const recType = ['audio/webm;codecs=opus', 'audio/mp4'].find((t) => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) || ''; // o iPhone só grava em mp4
+  async function record() {
+    if (rec || !cur) return;
+    rec = { conv: cur, parts: [] };
+    let mic;
+    try {
+      mic = await BzDevices.openMic();
+    } catch (e) {
+      rec = null;
+      return saveChip(e.name === 'NotFoundError' ? 'Não achei nenhum microfone' : 'Não consegui usar o microfone. Confira se o navegador tem permissão', 'err', 7000);
+    }
+    const parts = rec.parts;
+    let mr;
+    try {
+      mr = new MediaRecorder(mic.stream, { mimeType: recType, audioBitsPerSecond: 48000 });
+      mr.ondataavailable = (e) => parts.push(e.data);
+      mr.start();
+    } catch (e) { // sem isto o microfone ficaria preso e o botão não responderia mais
+      mic.close();
+      rec = null;
+      return saveChip('Não consegui gravar: ' + e.message, 'err', 5000);
+    }
+    Object.assign(rec, { mr, mic, t0: Date.now() });
+    const to = 'pra ' + titleOf(conv(rec.conv));
+    const tick = () => {
+      const secs = (Date.now() - rec.t0) / 1000;
+      $('#chRecT').textContent = clock(secs);
+      $('#chRecLv i').style.width = mic.level + '%';
+      const mute = secs > 2.5 && !mic.heard;
+      $('#chRecTo').textContent = mute ? `Nenhum som chegando de ${mic.name}` : to;
+      $('#chRecTo').classList.toggle('err', mute);
+    };
+    tick();
+    rec.timer = setInterval(tick, 100);
+    $('#chRec').classList.remove('hidden');
+    $('#chForm').classList.add('hidden');
+  }
+  function stopRec(send) {
+    const r = rec;
+    if (!r || !r.mr) return;
+    clearInterval(r.timer);
+    r.mr.onstop = async () => {
+      const { heard, name } = r.mic;
+      r.mic.close();
+      rec = null;
+      $('#chRec').classList.add('hidden');
+      $('#chForm').classList.remove('hidden');
+      const dur = (Date.now() - r.t0) / 1000;
+      if (!send) return;
+      if (dur < 0.7) return saveChip('Áudio curto demais', 'err', 2500);
+      const file = new File(r.parts, `audio-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.${recType.includes('mp4') ? 'm4a' : 'webm'}`, { type: recType.split(';')[0] });
+      // o medidor pode perder som com a janela minimizada, então confere na gravação
+      if (!heard && (await BzDevices.silent(file))) {
+        const a = await swal({ icon: 'warning', title: 'O áudio saiu sem som', html: `<b>${esc(name)}</b> não captou nada, então não enviei. Veja se o microfone não está mudo no botão do próprio aparelho ou escolha outro.`, confirm: 'Trocar microfone', cancel: 'Fechar' });
+        if (a.ok) BzDevices.open();
+        return;
+      }
+      const d = draft(r.conv);
+      const reply = d.edit ? null : d.reply;
+      if (reply) { d.reply = null; if (r.conv === cur) renderCtx(); }
+      queue = queue.then(() => deliver(r.conv, { text: '', reply, files: [{ file, type: file.type, voice: true, dur }] }));
+    };
+    r.mr.stop();
+  }
+  $('#chMic').onclick = record;
+  $('#chRecNo').onclick = () => stopRec(false);
+  $('#chRecOk').onclick = () => stopRec(true);
+
+  /** 'call' em chamada ou gravando, 'write' escrevendo, '' livre. */
+  const busy = () => ((window.BzCall && BzCall.current) || rec ? 'call' : ta.value.trim() || Object.values(drafts).some((d) => d && (d.text || d.files.length)) || draft().files.length || document.querySelector('dialog[open]') ? 'write' : '');
+  /** A página vai fechar ou recarregar: o texto que estava sendo escrito volta depois. */
+  function keepDraft() {
+    const text = draft().edit ? draft().kept : ta.value;
+    if (cur && text) localStorage.setItem('bz.draft', JSON.stringify({ conv: cur, text }));
+  }
+  window.addEventListener('pagehide', keepDraft);
+  try {
+    const d = JSON.parse(localStorage.getItem('bz.draft'));
+    localStorage.removeItem('bz.draft');
+    if (d) draft(d.conv).text = String(d.text);
+  } catch {}
+
+  // ---------- agendar ----------
+  // Quem guarda e envia é o servidor: sai na hora marcada mesmo com este aparelho desligado.
+  const laterHere = () => ((data && data.sched) || []).filter((s) => s.conv === cur);
+  function renderLater() {
+    const n = laterHere().length;
+    $('#chLaterN').textContent = n || '';
+    $('#chLater').title = n ? `Agendar mensagem (${n} nesta conversa)` : 'Agendar mensagem';
+    if ($('#chDlg').open && $('#laList')) drawLater();
+  }
+  const pad = (n) => String(n).padStart(2, '0');
+  const local = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  function whenText(iso) {
+    const d = new Date(iso);
+    const days = Math.round((new Date(d).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 86400000);
+    const day = days === 0 ? 'hoje' : days === 1 ? 'amanhã' : d.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', ...(d.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) });
+    return `${day} às ${hour(iso)}`;
+  }
+  function laterPicks() {
+    const at = (days, h, m = 0) => { const d = new Date(); d.setDate(d.getDate() + days); d.setHours(h, m, 0, 0); return d; };
+    const now = Date.now();
+    const saturday = (6 - new Date().getDay() + 7) % 7;
+    return [
+      ['Daqui a 1 hora', new Date(Math.ceil((now + 3600000) / 60000) * 60000)],
+      ...(at(0, 20) - now > 600000 ? [['Hoje às 20:00', at(0, 20)]] : []),
+      ['Amanhã às 09:00', at(1, 9)],
+      ...(saturday > 1 ? [['Sábado às 10:00', at(saturday, 10)]] : []),
+    ];
+  }
+  let laterEdit = null; // agendada sendo mudada
+  function drawLater() {
+    const all = laterHere();
+    $('#laList').innerHTML = all.length ? `<h3>Agendadas nesta conversa</h3>${all.map((s) => `<div class="la ${laterEdit && laterEdit.id === s.id ? 'on' : ''}" data-id="${esc(s.id)}">
+        <span><b>${esc(whenText(s.when))}</b><small>${previewHtml(s)}</small></span>
+        <button type="button" class="ch-ib" data-la="now" title="Enviar agora" aria-label="Enviar agora"><svg viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-3-6z"/></svg></button>
+        <button type="button" class="ch-ib" data-la="edit" title="Mudar texto ou horário" aria-label="Mudar texto ou horário">${IC.edit}</button>
+        <button type="button" class="ch-ib" data-la="del" title="Apagar" aria-label="Apagar">${IC.trash}</button></div>`).join('')}` : '';
+  }
+  function laterDialog() {
+    if (!cur || !data) return;
+    const dlg = $('#chDlg');
+    const d = draft();
+    if (d.edit) return saveChip('Termine a edição antes de agendar', 'err', 3000);
+    const s = laterEdit;
+    const text = s ? s.text : ta.value.trim();
+    const ready = !!s || !!text || d.files.length > 0;
+    if (!ready && !laterHere().length) { ta.focus(); return saveChip('Escreva a mensagem primeiro e depois escolha o horário', '', 4000); }
+    const first = s ? new Date(s.when) : laterPicks()[0][1];
+    $('#chDlgBody').innerHTML = `<h2>${s ? 'Mudar agendada' : 'Agendar mensagem'}</h2>
+      ${ready ? `${s ? `<label>Mensagem <textarea id="laText" rows="3" maxlength="8000">${esc(s.text)}</textarea></label>` : `<div class="la-tx">${esc(preview({ text, files: d.files.map((a) => ({ ...a, name: a.file.name })) }))}</div>`}
+        <div class="la-picks">${laterPicks().map(([t, at]) => `<button type="button" class="chip" data-at="${local(at)}">${t}</button>`).join('')}</div>
+        <label>Dia e hora <input type="datetime-local" id="laWhen" value="${local(first)}" min="${local(new Date())}" required /></label>
+        <div class="muted">Quem envia é o servidor, mesmo com o seu aparelho desligado. Se ele estiver desligado na hora, envia assim que voltar.</div>`
+    : '<div class="muted">Pra agendar outra, escreva no campo da conversa e clique no relógio.</div>'}
+      <div id="laList" class="la-list"></div>
+      <div class="foot"><button value="no" class="ghost" formnovalidate>${s ? 'Voltar' : 'Fechar'}</button>${ready ? `<button type="button" id="laOk">${s ? 'Salvar' : 'Agendar'}</button>` : ''}</div>`;
+    drawLater();
+    dlg.onclick = (e) => { if (e.target === dlg) dlg.close(); };
+    if (ready) {
+      for (const b of $('#chDlgBody').querySelectorAll('[data-at]')) b.onclick = () => { $('#laWhen').value = b.dataset.at; };
+      $('#laWhen').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); $('#laOk').click(); } };
+      $('#laOk').onclick = async () => {
+        const at = new Date($('#laWhen').value);
+        if (!(at > Date.now())) { $('#laWhen').focus(); return saveChip('Escolha um horário que ainda não passou', 'err', 3500); }
+        if (!s) { dlg.close(); return submit(at.toISOString()); }
+        const t = $('#laText').value.trim();
+        if (!t && !s.files.length) return saveChip('A mensagem ficou vazia. Pra desistir, apague a agendada', 'err', 3500);
+        try {
+          await op('schedEdit', s.id, { text: t, mentions: mentionsIn(t, conv(s.conv)), when: at.toISOString() });
+          laterEdit = null;
+          await refresh();
+          dlg.close();
+          saveChip(`Agendada pra ${whenText(at)}`, '', 3500);
+        } catch (e) { oops(e); }
+      };
+    }
+    if (!dlg.open) dlg.showModal();
+  }
+  $('#chLater').onclick = () => { laterEdit = null; laterDialog(); };
+  $('#chDlgBody').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-la]');
+    if (!b) return;
+    const s = laterHere().find((x) => x.id === b.closest('.la').dataset.id);
+    if (!s) return;
+    if (b.dataset.la === 'edit') {
+      if (s.locked) return saveChip('Não consegui abrir essa mensagem', 'err', 3000);
+      laterEdit = s;
+      return laterDialog();
+    }
+    if (b.dataset.la === 'del' && !(await ask({ title: 'Apagar a agendada?', text: 'Ela sai da agenda e não vai pra ninguém.', items: [preview(s).slice(0, 120)], action: 'Apagar' }))) return;
+    b.disabled = true;
+    try {
+      await op(b.dataset.la === 'now' ? 'schedNow' : 'schedDel', s.id);
+      await refresh();
+      const was = laterEdit && laterEdit.id === s.id;
+      laterEdit = was ? null : laterEdit;
+      if (was || !laterHere().length) $('#chDlg').close();
+    } catch (x) { b.disabled = false; oops(x); }
+  });
+
+  // ---------- grupos ----------
+  const isBoss = (c) => c.by === data.me;
+  const canEdit = (c) => c.type === 'group';
+  function openDlg(html) {
+    const dlg = $('#chDlg');
+    $('#chDlgBody').innerHTML = html;
+    dlg.onclick = (e) => { if (e.target === dlg) dlg.close(); };
+    return dlg;
+  }
+  async function runDlg(fn) {
+    try { const r = await fn(); $('#chDlg').close(); await refresh(); if (typeof r === 'string') open(r); } catch (e) { oops(e); }
+  }
+  /** Cria um grupo ou, com `c`, muda o que ele tem e quem está nele. */
+  function groupDialog(c) {
+    const boss = !c || isBoss(c);
+    const list = data.people.filter((p) => p.id !== data.me && !p.banned && !p.blocked).sort((a, b) => a.name.localeCompare(b.name));
+    const old = { name: c ? c.name : '', photo: (c && c.photo) || '', desc: (c && c.desc) || '', links: (c && c.links) || [] };
+    let photo = old.photo;
+    const linkRow = (l = {}) => `<div class="ch-lkr"><input data-l="label" maxlength="60" placeholder="Nome do link" aria-label="Nome do link" value="${esc(l.label || '')}" /><input data-l="url" maxlength="500" placeholder="https://" aria-label="Endereço do link" value="${esc(l.url || '')}" /><button type="button" class="ch-ib" data-l="del" title="Tirar o link" aria-label="Tirar o link">${IC.x}</button></div>`;
+    const dlg = openDlg(`<h2>${c ? 'Editar grupo' : 'Novo grupo'}</h2>
+      <div class="ch-gph"><button type="button" id="chGPic" title="Escolher a foto do grupo" aria-label="Escolher a foto do grupo"></button><div><button type="button" class="small ghost" id="chGPut">Escolher foto</button><button type="button" class="small ghost" id="chGDel">Tirar foto</button></div></div>
+      <label>Nome <input id="chGName" maxlength="60" value="${esc(old.name)}" placeholder="Ex.: Churrasco de sábado" /></label>
+      <label>Descrição <textarea id="chGDesc" maxlength="500" rows="2" placeholder="Pra que serve o grupo">${esc(old.desc)}</textarea></label>
+      <div class="ch-lks"><span>Links</span><div id="chGLinks">${old.links.map(linkRow).join('')}</div><button type="button" class="small ghost" id="chGLink">Adicionar link</button></div>
+      <div class="ch-pick">${list.map((p) => {
+    const inn = !!c && c.members.includes(p.id);
+    const cant = inn ? !boss : p.key !== 'ok';
+    return `<label class="inline"><input type="checkbox" value="${esc(p.id)}" ${inn ? 'checked' : ''} ${cant ? 'disabled' : ''} />${personAv(p.id)}<span>${esc(p.name)}${p.key === 'none' ? ' <small class="muted">ainda não abriu as conversas</small>' : p.key === 'changed' ? ' <small class="err">a chave mudou, confirme na conversa com ela</small>' : ''}</span></label>`;
+  }).join('') || '<div class="muted">Siga alguém primeiro pra poder montar um grupo</div>'}</div>
+      <label class="inline sw-row"><input type="checkbox" class="sw" id="chGHide" ${c && c.hideOld ? 'checked' : ''} ${boss ? '' : 'disabled'} /> <span>Esconder as mensagens antigas<small>quem entrar daqui pra frente só vê o que vier depois${boss ? '' : `. Só ${esc(nameOf(c.by))} muda isso e tira pessoas`}</small></span></label>
+      <div class="foot"><button value="no" class="ghost" formnovalidate>Cancelar</button><button type="button" id="chGOk">${c ? 'Salvar' : 'Criar'}</button></div>`);
+    const drawPhoto = () => {
+      $('#chGPic').innerHTML = `${groupAv(photo)}<i>${IC.photo}</i>`;
+      $('#chGDel').classList.toggle('hidden', !photo);
+    };
+    drawPhoto();
+    $('#chGPic').onclick = $('#chGPut').onclick = () => pickPhoto((p) => { photo = p; drawPhoto(); });
+    $('#chGDel').onclick = () => { photo = ''; drawPhoto(); };
+    const links = $('#chGLinks');
+    const full = () => $('#chGLink').classList.toggle('hidden', links.children.length >= 10);
+    full();
+    $('#chGLink').onclick = () => { links.insertAdjacentHTML('beforeend', linkRow()); full(); $('input', links.lastElementChild).focus(); };
+    links.onkeydown = (e) => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); ok(); } };
+    links.onclick = (e) => { if (e.target.closest('[data-l=del]')) { e.target.closest('.ch-lkr').remove(); full(); } };
+    const ok = () => {
+      const meta = { name: $('#chGName').value.trim(), photo, desc: $('#chGDesc').value.trim(), links: [] };
+      if (!meta.name) { $('#chGName').focus(); return saveChip('Dê um nome pro grupo', 'err', 3000); }
+      for (const row of links.children) {
+        const [label, url] = [...row.querySelectorAll('input')].map((i) => i.value.trim());
+        if (!label && !url) continue;
+        const full = /^https?:\/\//i.test(url) ? url : 'https://' + url;
+        if (!URL.canParse(full) || !new URL(full).hostname.includes('.') && new URL(full).hostname !== 'localhost') { row.querySelector('[data-l=url]').focus(); return saveChip('Confira o endereço do link', 'err', 3000); }
+        meta.links.push({ label, url: new URL(full).href });
+      }
+      const picked = [...document.querySelectorAll('.ch-pick input:checked')].map((i) => i.value);
+      const hideOld = $('#chGHide') ? $('#chGHide').checked : undefined;
+      if (!c && !picked.length) return saveChip('Escolha pelo menos uma pessoa', 'err', 3000);
+      if (!c) return runDlg(() => op('create', { type: 'group', meta, hideOld, members: picked }));
+      return runDlg(() => op('group', c.id, {
+        ...(JSON.stringify(meta) === JSON.stringify(old) ? {} : { meta }),
+        ...(boss && hideOld !== c.hideOld ? { hideOld } : {}),
+        add: picked.filter((p) => !c.members.includes(p)),
+        remove: c.members.filter((m) => m !== data.me && !picked.includes(m) && people[m]),
+      }));
+    };
+    $('#chGOk').onclick = ok;
+    $('#chGName').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); ok(); } };
+    if (!dlg.open) dlg.showModal();
+  }
+  $('#chNew').onclick = () => data && groupDialog(null);
+
+  // ---------- divisória entre a lista e a conversa ----------
+  // A lista encolhe até sobrar só os ícones. A conversa guarda espaço pra dar pra ver de que lado veio cada mensagem.
+  const SIDE = { icons: 76, snap: 175, min: 210, normal: 288, main: 396 };
+  const split = $('#chSplit');
+  const page = $('#page-chat');
+  let side = Number(localStorage.getItem('bz.chatSide')) || SIDE.normal;
+  const INFO = 310; // painel da direita: ao lado da conversa se couber, senão por cima dela
+  const docked = () => page.classList.contains('with-info') && page.clientWidth >= SIDE.icons + SIDE.main + INFO;
+  const sideMax = () => page.clientWidth - SIDE.main - (docked() ? INFO : 0);
+  // sem espaço pra lista e pra conversa juntas (janela pequena ou letra grande), a lista fica só com os ícones
+  const fitSide = () => { if (!page.clientWidth) return; const phone = matchMedia('(max-width: 760px)').matches; page.classList.toggle('info-in', !phone && docked()); page.classList.toggle('icons', !phone && (side === SIDE.icons || sideMax() < SIDE.min)); };
+  new ResizeObserver(fitSide).observe(page);
+  function setSide(w, save = true) {
+    side = Math.round(w < SIDE.snap ? SIDE.icons : Math.max(SIDE.min, Math.min(w, Math.max(SIDE.min, page.clientWidth ? sideMax() : w))));
+    page.style.setProperty('--side-w', side + 'px');
+    fitSide();
+    split.setAttribute('aria-valuenow', side);
+    if (save) localStorage.setItem('bz.chatSide', side);
+  }
+  setSide(side, false);
+  split.addEventListener('pointerdown', (e) => {
+    if (e.button) return;
+    e.preventDefault();
+    try { split.setPointerCapture(e.pointerId); } catch {}
+    page.classList.add('sizing');
+    const left = page.getBoundingClientRect().left;
+    const move = (x) => setSide((x.clientX - left) / (page.currentCSSZoom || 1), false);
+    const end = () => {
+      page.classList.remove('sizing');
+      split.removeEventListener('pointermove', move);
+      setSide(side);
+    };
+    split.addEventListener('pointermove', move);
+    split.addEventListener('lostpointercapture', end, { once: true });
+  });
+  split.addEventListener('dblclick', () => setSide(SIDE.normal));
+  split.addEventListener('keydown', (e) => {
+    const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+    if (!d) return;
+    e.preventDefault();
+    setSide(side === SIDE.icons ? (d > 0 ? SIDE.min : side) : side === SIDE.min && d < 0 ? SIDE.icons : side + d * 24);
+  });
+  $('#chWide').onclick = () => { setSide(SIDE.normal); $('#chQ').focus(); };
+
+  // ---------- outro aparelho querendo entrar, e a senha das conversas ----------
+  function drawPending() {
+    const l = data && data.link;
+    const tip = data && !data.vault && !l && !localStorage.getItem('bz.vaultLater');
+    $('#chPend').classList.toggle('hidden', !l && !tip);
+    BzMotion.html($('#chPend'), l ? `<div><span>Outro aparelho quer entrar nas <b>suas</b> conversas. Só libere se for seu e se o código na tela dele for este:</span><code>${esc(l.code)}</code><span class="bt"><button type="button" class="small" data-link="${esc(l.sign)}">É meu, liberar</button><button type="button" class="small ghost" data-nolink="${esc(l.sign)}">Não é meu</button></span></div>`
+      : tip ? `<div class="tip">${IC.lock}<span><b>Crie a senha das conversas.</b> Com ela, suas mensagens voltam se você trocar ou perder o aparelho.</span><span class="bt"><button type="button" class="small" data-vault>Criar senha</button><button type="button" class="small ghost" data-later>Agora não</button></span></div>` : '');
+  }
+  $('#chPend').addEventListener('click', async (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if ('vault' in b.dataset) return passwordDialog();
+    if ('later' in b.dataset) { localStorage.setItem('bz.vaultLater', '1'); return drawPending(); }
+    try {
+      await op('link', b.dataset.link || b.dataset.nolink, !!b.dataset.link);
+      if (b.dataset.link) saveChip('Liberado. O outro aparelho entra em alguns segundos', '', 4000);
+      await refresh();
+    } catch (x) { oops(x); }
+  });
+  function passwordDialog() {
+    if (!data) return go('/conversas');
+    const dlg = openDlg(`<h2>${data.vault ? 'Trocar a senha das conversas' : 'Senha das conversas'}</h2>
+      <div class="muted">Ela abre suas mensagens em um aparelho novo. É diferente da senha da conta, e ninguém consegue recuperar pra você: anote em um lugar seguro.</div>
+      <label>Senha nova <span class="pw"><input type="password" id="chPw" minlength="8" autocomplete="new-password" /><button type="button" class="eye" data-eye aria-label="Mostrar senha"></button></span></label>
+      <label>Repita a senha <span class="pw"><input type="password" id="chPw2" autocomplete="new-password" /><button type="button" class="eye" data-eye aria-label="Mostrar senha"></button></span></label>
+      <div class="foot"><button value="no" class="ghost" formnovalidate>Cancelar</button><button type="button" id="chPwOk">Salvar</button></div>`);
+    eyes(dlg);
+    $('#chPwOk').onclick = async (e) => {
+      const p = $('#chPw').value;
+      if (p.length < 8) { $('#chPw').focus(); return saveChip('Use pelo menos 8 letras ou números', 'err', 3500); }
+      if (p !== $('#chPw2').value) { $('#chPw2').focus(); return saveChip('As duas senhas estão diferentes', 'err', 3500); }
+      e.target.disabled = true;
+      try { await op('setPassword', p); await refresh(); dlg.close(); saveChip('Senha das conversas salva', '', 3500); } catch (x) { oops(x); } finally { e.target.disabled = false; }
+    };
+    dlg.showModal();
+  }
+
+  let want = ''; // conversa pedida pelo endereço antes de as chaves chegarem
+  /** A tela das conversas apareceu. `id`: a conversa do endereço. */
+  function show(id) {
+    if (id !== undefined) want = id;
+    if (!data) { if ($('#chOff').classList.contains('hidden')) off('Conectando...'); return connect(); }
+    drawPending();
+    if (want && want !== cur && conv(want)) return open(want);
+    if (!want && cur && matchMedia('(max-width: 760px)').matches) return leave();
+    if (cur) { if (painted !== looks()) paint(); markRead(); renderHead(); }
+  }
+  /** Volta pra lista (no celular a conversa ocupa a tela toda). */
+  function leave() {
+    if (cur) draft().text = ta.value;
+    cur = null; msgs = [];
+    paint(); renderHead(); renderList(); renderTyping();
+    if (window.BzCall) BzCall.place();
+  }
+  // conectou com a tela já aberta
+  setInterval(() => { if (data && want && !cur && currentTab === 'chat') show(); }, 500);
+  paint();
+  renderHead();
+  return {
+    show, open, format, op, busy, connect, talk: startDm, passwordDialog, get ready() { return !!data; },
+    get vault() { return !!data && data.vault; },
+    resetReactions() { uses = {}; localStorage.removeItem('bz.reactions'); },
+    get current() { return cur; },
+    conv, nameOf, titleOf, personAv,
+    get me() { return data && data.me; },
+    get sid() { return data && data.sid; },
+    isMuted: (id) => !!conv(id) && isMuted(conv(id)),
+    /** Registro na conversa, sem mexer no que a pessoa está escrevendo. */
+    say: (id, text) => { queue = queue.then(() => deliver(id, { text, files: [], reply: null, call: true })); },
+  };
+})();

@@ -1,2 +1,122 @@
-# bismuto
+<img src="web/images/logoBrasilianite.png" alt="" width="96" />
+
+# Bismuto
+
 Uma rede social fácil e "secreta" que permite comunicação rápida, compartilhamento de tela e arquivos sem envolver grandes empresas, completamente open-source.
+
+Você liga o Bismuto no seu computador, chama as pessoas por convite, e as publicações, fotos e conversas ficam com você.
+
+## O que tem
+
+- **Feed** com texto, fotos, vídeos, GIFs, enquetes e links. Dá pra publicar pra todo mundo ou só pra amigos (quem você segue e te segue de volta).
+- **Seis reações**, comentários com respostas, republicar, citar, salvar, `@menções` e `#assuntos` em alta.
+- **Momentos** que somem em 24 horas.
+- **Perfis** com capa, foto, cor, recado e conquistas.
+- **Conversas cifradas de ponta a ponta**, em dupla ou em grupo, com áudio, arquivos, reações, mensagens temporárias e agendadas.
+- **Chamadas** de voz e vídeo com compartilhamento de tela.
+- **Logo vestida pra cada data**, com neve no Natal que junta no fundo da tela.
+- Tema claro e escuro, no computador e no celular, e um app pro Windows.
+
+## Ligar pela primeira vez
+
+Precisa do [Node.js](https://nodejs.org) 22.13 ou mais novo.
+
+```
+git clone https://github.com/Brasilianite/Bismuto.git
+cd Bismuto
+npm ci --omit=dev
+```
+
+Copie `bismuto.config.example.json` pra `bismuto.config.json` e preencha com o Firebase (abaixo). Depois:
+
+```
+npm start
+```
+
+No Windows, o arquivo `Iniciar Bismuto.bat` faz tudo isso com dois cliques.
+
+Na primeira vez aparece um link de convite no terminal. **A conta criada por ele administra o Bismuto**, então abra você. O resto das pessoas entra pelos convites que vocês criarem.
+
+## Login com o Firebase
+
+O Firebase só confere quem está entrando. Publicações e conversas nunca passam por ele.
+
+1. Crie um projeto em [console.firebase.google.com](https://console.firebase.google.com). O plano grátis serve.
+2. Em **Authentication**, aba **Método de login**, ative **Google** e **E-mail/senha**.
+3. Em **Configurações do projeto**, crie um **app da Web** e copie `apiKey`, `authDomain`, `projectId` e `appId` pro `bismuto.config.json`. Esses quatro não são segredo: toda página com Firebase mostra os seus.
+4. Em **Authentication**, **Configurações**, **Domínios autorizados**, coloque o endereço do seu Bismuto (ex.: `bismuto.seudominio.com`). Sem isso o botão do Google não funciona por ele.
+
+## Colocar na internet com o Cloudflare Tunnel
+
+O servidor só escuta no próprio computador. Quem leva pra internet é o `cloudflared`, com https e sem abrir porta no roteador.
+
+```
+winget install --id Cloudflare.cloudflared
+```
+
+**Endereço fixo (recomendado).** Precisa de um domínio na sua conta da Cloudflare.
+
+1. No painel da Cloudflare, crie um túnel do tipo **Cloudflared** e copie o token (o texto comprido do comando de instalação).
+2. Aponte um endereço público dele, como `bismuto.seudominio.com`, pro serviço `http://localhost:8790`.
+3. No `bismuto.config.json`:
+
+```json
+"url": "https://bismuto.seudominio.com",
+"tunnel": { "token": "o token do túnel" }
+```
+
+O `npm start` liga o servidor e o túnel juntos. O token é segredo: o `bismuto.config.json` já fica fora do git.
+
+**Endereço de teste.** Troque por `"tunnel": "quick"` e o endereço aparece no terminal. Ele muda toda vez que liga, e pra entrar com o Google precisa ir pros domínios autorizados do Firebase. Entrar com e-mail e senha funciona direto.
+
+O plano grátis da Cloudflare aceita até 100 MB por envio. O Bismuto manda os arquivos em pedaços, então isso não atrapalha.
+
+## Chamadas em qualquer rede
+
+A voz e o vídeo vão direto de um aparelho pro outro. Em algumas redes de celular ou empresa isso não passa, e é preciso um servidor TURN. A Cloudflare tem um: crie uma chave TURN em **Realtime** e coloque em `"turn": { "keyId": "", "token": "" }`.
+
+## Atualizações
+
+Tudo vem deste repositório, e nada é instalado sem você mandar.
+
+- **Servidor:** em Administração aparece quando saiu coisa nova, com o que mudou e o botão de atualizar.
+- **App do Windows:** avisa quando sai uma versão em [Releases](https://github.com/Brasilianite/Bismuto/releases) e pergunta se quer atualizar. Dá pra deixar pra depois.
+
+Pra publicar uma versão do app, crie a etiqueta e o GitHub monta o instalador:
+
+```
+git tag v1.0.1
+git push origin v1.0.1
+```
+
+## O que é secreto e o que não é
+
+- **Conversas** (texto, arquivos, nome e foto dos grupos) são cifradas no aparelho. Quem cuida do servidor não consegue ler. Ele ainda sabe quem fala com quem e quando.
+- **Publicações, momentos e perfis** ficam no servidor sem essa cifra: quem cuida dele consegue ver. Só quem tem conta vê o resto.
+- **Senha das conversas:** crie a sua em Conversas. Sem ela, quem perde o aparelho perde as mensagens, e ninguém consegue recuperar.
+- O túnel passa pela Cloudflare, que vê o tráfego das publicações, mas não o conteúdo das conversas.
+- Os avisos chegam com o Bismuto aberto em alguma aba ou no app. Fechado, não.
+
+## Guardar uma cópia
+
+Tudo fica na pasta `data`. Com `"backupDir": "D:/copias/bismuto"`, o servidor guarda sozinho uma segunda cópia em outro disco, com os últimos 14 dias.
+
+## Mexer no código
+
+```
+npm ci
+npm run dev
+npm test
+```
+
+O `npm run dev` liga o emulador de login do Firebase, então não precisa de projeto nem de senha de verdade.
+
+| Pasta | O que tem |
+| --- | --- |
+| `iniciar.js` | liga o servidor e o túnel, e religa depois de atualizar |
+| `server` | servidor em Node, com SQLite e WebSocket |
+| `web` | o site, sem etapa de build |
+| `desktop` | o app do Windows, em Electron |
+| `tools` | desenvolvimento, bibliotecas e as logos das datas |
+
+feito pela [Brasilianite](https://brasilianite.brasilianite-br.workers.dev/), [@brasilianite.br](https://www.instagram.com/brasilianite.br/)

@@ -1,0 +1,27 @@
+@font-face { font-family: "Glacial Indifference"; src: url(GlacialIndifference-Regular.woff2); }
+@font-face { font-family: "Glacial Indifference"; font-weight: 700; src: url(GlacialIndifference-Bold.woff2); }
+* { box-sizing: border-box; margin: 0; }
+html { color-scheme: dark; scrollbar-width: thin; scrollbar-color: #4B6054 transparent; }
+body { min-height: 100vh; font: 17px/1.45 "Glacial Indifference", "Trebuchet MS", sans-serif; background: #18221C; color: #F8F7F1; }
+h1 { font-size: 44px; font-weight: 400; letter-spacing: -.01em; }
+h2 { font-size: 24px; font-weight: 400; }
+p { color: #B9C2AE; }
+button { min-height: 46px; padding: 8px 24px; border: 0; border-radius: 99px; background: #A9D943; color: #26352B; font: inherit; font-weight: 700; cursor: pointer; transition: filter .16s; }
+button:hover { filter: brightness(1.08); }
+button:disabled { opacity: .5; }
+button.ghost { background: none; border: 1px solid #4B6054; color: #F8F7F1; font-weight: 400; }
+input { width: 100%; min-height: 48px; padding: 10px 16px; border: 1px solid #4B6054; border-radius: 14px; background: #202C24; color: inherit; font: inherit; }
+:focus-visible { outline: 3px solid #A1A60A; outline-offset: 2px; }
+.inicio { display: grid; place-items: center; padding: 32px; }
+.inicio form { width: min(400px, 100%); display: flex; flex-direction: column; gap: 14px; }
+.inicio img { width: 112px; margin-left: -6px; }
+label { display: flex; flex-direction: column; gap: 6px; font-size: 15px; }
+#erro { color: #FF9C8F; }
+#erro:empty { display: none; }
+.escolher { height: 100vh; display: flex; flex-direction: column; gap: 16px; padding: 22px; }
+#lista { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; align-content: start; }
+#lista button { min-width: 0; padding: 8px 8px 10px; border: 2px solid transparent; border-radius: 16px; background: #26352B; color: inherit; font-weight: 400; font-size: 14.5px; }
+#lista button.on { border-color: #A9D943; }
+#lista img { display: block; width: 100%; aspect-ratio: 16 / 9; margin-bottom: 8px; border-radius: 9px; object-fit: contain; background: #131C16; }
+#lista span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fim { display: flex; justify-content: flex-end; gap: 10px; }

@@ -1,0 +1,26 @@
+{
+  "name": "bismuto-app",
+  "productName": "Bismuto",
+  "version": "1.0.0",
+  "description": "Bismuto no computador",
+  "author": "Brasilianite",
+  "private": true,
+  "main": "main.js",
+  "repository": { "type": "git", "url": "https://github.com/Brasilianite/Bismuto.git" },
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis --publish never",
+    "release": "electron-builder --win nsis --publish always"
+  },
+  "dependencies": { "electron-updater": "^6.8.11" },
+  "devDependencies": { "electron": "45.8.2", "electron-builder": "^26.18.0" },
+  "build": {
+    "appId": "br.brasilianite.bismuto",
+    "productName": "Bismuto",
+    "files": ["main.js", "janela.js", "tela/**", "icon.png", "icon.ico"],
+    "directories": { "output": "dist" },
+    "win": { "target": "nsis", "icon": "icon.ico" },
+    "nsis": { "oneClick": true, "perMachine": false, "artifactName": "Bismuto-Setup-${version}.${ext}", "createDesktopShortcut": true },
+    "publish": { "provider": "github", "owner": "Brasilianite", "repo": "Bismuto", "releaseType": "release" }
+  }
+}

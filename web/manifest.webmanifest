@@ -1,0 +1,22 @@
+{
+  "name": "Bismuto",
+  "short_name": "Bismuto",
+  "description": "A rede social da Brasilianite",
+  "lang": "pt-BR",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#26352B",
+  "theme_color": "#26352B",
+  "categories": ["social"],
+  "icons": [
+    { "src": "/images/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/images/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/images/icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Publicar", "url": "/?publicar" },
+    { "name": "Conversas", "url": "/conversas" }
+  ]
+}
