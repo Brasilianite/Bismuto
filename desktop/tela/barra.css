@@ -1,0 +1,14 @@
+* { box-sizing: border-box; margin: 0; }
+/* o mouse da marca, com os desenhos de web/js/themes.js */
+html:not(.sem-mouse) { --cur-arrow: url(seta.svg) 4 3, default; --cur-hand: url(mao.svg) 12 3, pointer; }
+html { background: transparent; color: #26352B; cursor: var(--cur-arrow, default); user-select: none; }
+html.escuro { color: #F8F7F1; }
+body { height: 100vh; padding: 40px 40px 0; display: flex; align-items: flex-start; overflow: hidden; } /* 40: o EDGE do main.js */
+body > * { height: 36px; }
+#pega { flex: 1; touch-action: none; }
+button { width: 46px; padding: 0; border: 0; display: grid; place-items: center; background: none; color: inherit; cursor: var(--cur-hand, default); transition: background .12s; }
+button:hover { background: rgba(38, 53, 43, .1); }
+.escuro button:hover { background: rgba(240, 242, 172, .14); }
+button[data-do=fechar]:hover { background: #B3352F; color: #F8F7F1; }
+svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.1; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+html:not(.cheia) .dois, .cheia .um { display: none; }

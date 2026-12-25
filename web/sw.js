@@ -83,8 +83,10 @@ const SHELF = 'bz-off';
 async function keep(as, from) {
   try { const r = await fetch(from, { cache: 'no-cache' }); if (r.ok) await (await caches.open(SHELF)).put(as, r); } catch { /* fica pra próxima */ }
 }
+importScripts('/js/themes.js'); // o mouse da marca
 const OFF = `<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sem internet | Bismuto</title>
 <style>@font-face{font-family:'Glacial Indifference';src:url(/_off/letra)}
+html{cursor:${BzThemes.cursors.arrow}}html .logo,a{cursor:${BzThemes.cursors.hand}}
 body{margin:0;min-height:100vh;display:grid;place-items:center;background:#26352B;color:#F8F7F1;font:18px/1.5 'Glacial Indifference','Trebuchet MS',sans-serif;text-align:center}main{padding:24px;max-width:26em}h1{font-weight:400;font-size:36px;margin:22px 0 8px}p{margin:0;color:#DDE3CE}a{display:inline-block;margin-top:22px;padding:12px 26px;border-radius:99px;background:#A9D943;color:#26352B;font-weight:700;text-decoration:none}
 .logo { margin: 0 auto; }
 .logo { position: relative; width: 132px; height: 132px; display: grid; place-items: center; cursor: pointer; }

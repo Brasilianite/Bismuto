@@ -1,16 +1,18 @@
 @font-face { font-family: "Glacial Indifference"; src: url(GlacialIndifference-Regular.woff2); }
 @font-face { font-family: "Glacial Indifference"; font-weight: 700; src: url(GlacialIndifference-Bold.woff2); }
 * { box-sizing: border-box; margin: 0; }
-html { color-scheme: dark; scrollbar-width: thin; scrollbar-color: #4B6054 transparent; }
+/* o mouse da marca, com os desenhos de web/js/themes.js */
+html:not(.sem-mouse) { --cur-arrow: url(seta.svg) 4 3, default; --cur-hand: url(mao.svg) 12 3, pointer; --cur-text: url(texto.svg) 16 16, text; }
+html { cursor: var(--cur-arrow, default); color-scheme: dark; scrollbar-width: thin; scrollbar-color: #4B6054 transparent; }
 body { min-height: 100vh; font: 17px/1.45 "Glacial Indifference", "Trebuchet MS", sans-serif; background: #18221C; color: #F8F7F1; }
 h1 { font-size: 44px; font-weight: 400; letter-spacing: -.01em; }
 h2 { font-size: 24px; font-weight: 400; }
 p { color: #B9C2AE; }
-button { min-height: 46px; padding: 8px 24px; border: 0; border-radius: 99px; background: #A9D943; color: #26352B; font: inherit; font-weight: 700; cursor: pointer; transition: filter .16s; }
+button { min-height: 46px; padding: 8px 24px; border: 0; border-radius: 99px; background: #A9D943; color: #26352B; font: inherit; font-weight: 700; cursor: var(--cur-hand, pointer); transition: filter .16s; }
 button:hover { filter: brightness(1.08); }
-button:disabled { opacity: .5; }
+button:disabled { opacity: .5; cursor: var(--cur-arrow, default); }
 button.ghost { background: none; border: 1px solid #4B6054; color: #F8F7F1; font-weight: 400; }
-input { width: 100%; min-height: 48px; padding: 10px 16px; border: 1px solid #4B6054; border-radius: 14px; background: #202C24; color: inherit; font: inherit; }
+input { width: 100%; min-height: 48px; padding: 10px 16px; border: 1px solid #4B6054; border-radius: 14px; background: #202C24; color: inherit; font: inherit; cursor: var(--cur-text, text); }
 :focus-visible { outline: 3px solid #A1A60A; outline-offset: 2px; }
 .inicio { display: grid; place-items: center; padding: 32px; }
 .inicio form { width: min(400px, 100%); display: flex; flex-direction: column; gap: 14px; }
@@ -23,7 +25,7 @@ input { width: 100%; min-height: 48px; padding: 10px 16px; border: 1px solid #4B
 .falha .logo, .abrindo .logo { margin: 0 auto 18px; }
 .abrindo form > :not(.logo) { display: none; }
 body:not(.falha, .abrindo) .logo i { display: none; }
-.logo { position: relative; width: 132px; height: 132px; display: grid; place-items: center; cursor: pointer; }
+.logo { position: relative; width: 132px; height: 132px; display: grid; place-items: center; cursor: var(--cur-hand, pointer); }
 .logo img { position: relative; width: 116px; height: 116px; margin: 0; object-fit: contain; animation: boia 3.2s ease-in-out infinite; }
 .logo img.pulo { animation: pulo .9s cubic-bezier(.3, .7, .3, 1); }
 .logo i { position: absolute; inset: 14px; border: 2px solid #A9D943; border-radius: 50%; opacity: 0; animation: sinal 3.2s ease-out infinite; }
@@ -43,8 +45,8 @@ body:not(.falha, .abrindo) .logo i { display: none; }
 #ponto.no-ar { background: #7CCF6A; animation: none; }
 #ponto.parado { background: #6F7F73; animation: none; }
 @keyframes pisca { 50% { opacity: .35; } }
-label.auto { flex-direction: row; align-items: center; justify-content: space-between; gap: 14px; min-height: 50px; border-top: 1px solid #35483C; font-size: 16px; cursor: pointer; }
-.auto input { appearance: none; position: relative; flex-shrink: 0; width: 46px; min-height: 0; height: 27px; padding: 0; border: 0; border-radius: 99px; background: #4B6054; cursor: pointer; transition: background .18s; }
+label.auto { flex-direction: row; align-items: center; justify-content: space-between; gap: 14px; min-height: 50px; border-top: 1px solid #35483C; font-size: 16px; cursor: var(--cur-hand, pointer); }
+.auto input { appearance: none; position: relative; flex-shrink: 0; width: 46px; min-height: 0; height: 27px; padding: 0; border: 0; border-radius: 99px; background: #4B6054; cursor: var(--cur-hand, pointer); transition: background .18s; }
 .auto input::after { content: ""; position: absolute; left: 3px; top: 3px; width: 21px; height: 21px; border-radius: 50%; background: #F8F7F1; transition: transform .18s cubic-bezier(.2, .8, .2, 1); }
 .auto input:checked { background: #A9D943; }
 .auto input:checked::after { transform: translateX(19px); background: #26352B; }

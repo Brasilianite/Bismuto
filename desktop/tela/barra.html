@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'" />
+  <title>Janela do Bismuto</title>
+  <link rel="stylesheet" href="barra.css" />
+</head>
+<body>
+  <div id="pega"></div>
+  <button type="button" tabindex="-1" data-do="minimizar" aria-label="Minimizar"><svg viewBox="0 0 12 12"><path d="M1.5 6h9" /></svg></button>
+  <button type="button" tabindex="-1" data-do="maximizar" id="max" aria-label="Maximizar"><svg viewBox="0 0 12 12"><rect class="um" x="1.500" y="1.500" width="9" height="9" rx="1.500" /><path class="dois" d="M3.500 3.500V2.500a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-1M2.500 3.500h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1z" /></svg></button>
+  <button type="button" tabindex="-1" data-do="fechar" aria-label="Fechar"><svg viewBox="0 0 12 12"><path d="M1.800 1.800l8.400 8.400M10.200 1.800l-8.400 8.400" /></svg></button>
+  <script src="barra.js"></script>
+</body>
+</html>

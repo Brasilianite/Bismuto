@@ -3,7 +3,7 @@
  * O app não guarda conta nem conversa por conta própria: tudo é do site, na sessão desta janela.
  * As atualizações vêm só das versões publicadas no GitHub, e só entram quando a pessoa aceita.
  */
-const { app, BrowserWindow, Menu, Notification, Tray, clipboard, desktopCapturer, dialog, ipcMain, nativeImage, session, shell } = require('electron');
+const { app, BrowserWindow, Menu, Notification, Tray, WebContentsView, clipboard, desktopCapturer, dialog, ipcMain, nativeImage, screen, session, shell } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const { createHost } = require('./servidor');
@@ -96,18 +96,86 @@ const open = (quiet = false) => (opening ||= (async () => {
 const load = () => (cfg.url ? open() : win.loadFile(TELA).catch(() => {}));
 const lost = () => { if (!opening) win?.loadFile(TELA, { query: { falha: '1', url: cfg.url } }).catch(() => {}); };
 
-/** Os botões da janela ficam por cima da página, sem barra. A cor deles segue a tela. */
+// ---------- a faixa de cima ----------
+/*
+ * Fica por cima da página, transparente, e é do app: em barra do Windows o mouse é sempre o do sistema. Por isso arrastar,
+ * encostar nas bordas e os botões são feitos aqui. No Mac continua a do sistema.
+ * O Chromium só mostra um mouse próprio se o desenho couber inteiro na página. Por isso a faixa passa das bordas da janela
+ * (EDGE, igual em barra.css) e, com o mouse nela, ganha folga embaixo. Sem ele encolhe, pra não tomar os cliques da página.
+ */
 const BAR = 36;
-const buttons = (dark) => ({ color: '#00000000', symbolColor: dark ? '#F8F7F1' : '#26352B', height: BAR });
+const EDGE = 40;
+const MAC = process.platform === 'darwin';
+let bar = null;
+let dark = true;
+let over = false; // o mouse está na faixa
+const paint = () => { if (win && bar) bar.webContents.send('estado', { dark, mouse: cfg.mouse !== false, max: win.isMaximized() }); };
+const place = () => { if (win && bar) bar.setBounds({ x: -EDGE, y: -EDGE, width: win.contentView.getBounds().width + 2 * EDGE, height: EDGE + BAR + (over ? EDGE : 0) }); };
+function addBar() {
+  over = false;
+  bar = new WebContentsView({ webPreferences: { preload: path.join(__dirname, 'barra.js'), partition: 'barra', contextIsolation: true, sandbox: true, nodeIntegration: false } });
+  bar.setBackgroundColor('#00000000');
+  win.contentView.addChildView(bar);
+  place();
+  bar.webContents.on('did-finish-load', paint);
+  bar.webContents.loadFile(path.join(__dirname, 'tela', 'barra.html')).catch(() => {});
+  win.contentView.on('bounds-changed', place);
+  for (const ev of ['maximize', 'unmaximize']) win.on(ev, () => { place(); paint(); });
+}
+let grab = null; // arrastando: { at: onde pegou, box: a janela nessa hora, moved }
+let loose = null; // o tamanho de antes de encostar numa borda
+const moves = {
+  entrar() { over = true; place(); },
+  sair() { over = false; place(); },
+  pegar() { grab = { at: screen.getCursorScreenPoint(), box: win.getBounds(), moved: false }; },
+  mover() {
+    if (!grab) return;
+    const c = screen.getCursorScreenPoint();
+    if (!grab.moved) {
+      if (Math.hypot(c.x - grab.at.x, c.y - grab.at.y) < 5) return;
+      grab.moved = true;
+      const size = win.isMaximized() ? win.getNormalBounds() : loose;
+      if (size) { // volta pro tamanho solto, com o mouse no mesmo ponto da faixa
+        const x = Math.round(grab.at.x - ((grab.at.x - grab.box.x) / grab.box.width) * size.width);
+        if (win.isMaximized()) win.unmaximize();
+        grab.box = { x, y: grab.box.y, width: size.width, height: size.height };
+      }
+      loose = null;
+    }
+    // o tamanho vai junto: só com a posição a janela cresce sozinha em tela com escala
+    win.setBounds({ ...grab.box, x: grab.box.x + c.x - grab.at.x, y: grab.box.y + c.y - grab.at.y });
+  },
+  soltar() {
+    const g = grab;
+    grab = null;
+    win.webContents.focus();
+    if (!g?.moved) return;
+    const c = screen.getCursorScreenPoint();
+    const { bounds: b, workArea: w } = screen.getDisplayNearestPoint(c);
+    const left = c.x <= b.x + 1;
+    if (c.y <= b.y + 1) win.maximize();
+    else if (left || c.x >= b.x + b.width - 2) {
+      const half = Math.round(w.width / 2);
+      win.setBounds({ x: left ? w.x : w.x + half, y: w.y, width: left ? half : w.width - half, height: w.height });
+      loose = { width: g.box.width, height: g.box.height };
+    }
+  },
+  minimizar() { win.minimize(); },
+  maximizar() { if (win.isMaximized()) win.unmaximize(); else win.maximize(); win.webContents.focus(); },
+  fechar() { win.close(); },
+};
+ipcMain.on('janela', (e, what) => { if (win && bar && e.sender === bar.webContents && Object.hasOwn(moves, what)) moves[what](); });
+ipcMain.on('mouse', (e) => { e.returnValue = cfg.mouse !== false; });
 const ICON = path.join(__dirname, process.platform === 'win32' ? 'icon.ico' : 'icon.png');
 function createWindow() {
   const b = cfg.bounds || {};
   win = new BrowserWindow({
     width: b.width || 1280, height: b.height || 840, minWidth: 380, minHeight: 560, title: 'Bismuto', icon: ICON,
-    titleBarStyle: 'hidden', titleBarOverlay: buttons(true),
+    titleBarStyle: 'hidden', titleBarOverlay: MAC,
     backgroundColor: '#18221C', autoHideMenuBar: true, show: !process.argv.includes('--escondido'),
     webPreferences: { preload: path.join(__dirname, 'janela.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: false },
   });
+  if (!MAC) addBar();
   if (cfg.max) win.maximize();
   win.on('close', (e) => {
     save({ max: win.isMaximized(), bounds: win.getNormalBounds() });
@@ -116,7 +184,7 @@ function createWindow() {
     win.hide();
     if (!cfg.told) { save({ told: true }); tray.displayBalloon?.({ title: 'O Bismuto continua aberto', content: 'Ele fica aqui na bandeja pra avisar de mensagens e chamadas.', icon: nativeImage.createFromPath(path.join(__dirname, 'icon.png')) }); }
   });
-  win.on('closed', () => { win = null; });
+  win.on('closed', () => { win = bar = null; });
   const wc = win.webContents;
   wc.setWindowOpenHandler(({ url }) => {
     if (url === 'about:blank') return { action: 'allow' }; // janelinha da chamada
@@ -131,7 +199,7 @@ function createWindow() {
     if (code === 503) lost();
     else if (code < 400) { told = false; save({ seen: Date.now() }); } // a tela de sem conexão conta quando foi a última vez
   });
-  for (const [ev, on] of [['enter-full-screen', true], ['leave-full-screen', false]]) win.on(ev, () => wc.send('cheia', on));
+  for (const [ev, on] of [['enter-full-screen', true], ['leave-full-screen', false]]) win.on(ev, () => { wc.send('cheia', on); bar?.setVisible(!on); });
   wc.on('context-menu', (_e, p) => {
     const items = [];
     if (p.isEditable) items.push({ role: 'cut', label: 'Recortar' }, { role: 'copy', label: 'Copiar' }, { role: 'paste', label: 'Colar' });
@@ -236,7 +304,13 @@ ipcMain.on('versao', (e) => { e.returnValue = app.getVersion(); });
 ipcMain.on('contador', (e, n) => { if (fromHome(e)) setBadge(n); });
 ipcMain.on('mostrar', (e) => { if (fromHome(e)) show(); });
 ipcMain.on('atualizar', (e) => { if (fromHome(e) || fromTela(e)) look(true); });
-ipcMain.on('barra', (e, dark) => { if (win && e.sender === win.webContents && process.platform !== 'darwin') win.setTitleBarOverlay(buttons(!!dark)); });
+/** A página diz se o fundo é escuro e, quando é o site, se a pessoa quer o mouse da marca. */
+ipcMain.on('barra', (e, isDark, mouse) => {
+  if (!win || e.sender !== win.webContents) return;
+  dark = !!isDark;
+  if (typeof mouse === 'boolean' && fromHome(e) && mouse !== (cfg.mouse !== false)) save({ mouse });
+  paint();
+});
 /** O último Bismuto em que a pessoa entrou, pra tela de sem conexão. */
 ipcMain.handle('ultimo', (e) => (fromTela(e) && cfg.url ? { host: new URL(cfg.url).host, here: cfg.url === local(), seen: cfg.seen || 0, auto: cfg.auto !== false } : null));
 ipcMain.handle('casa', (e) => (fromTela(e) ? { set: !!cfg.casa, version: app.getVersion() } : null));
