@@ -7,6 +7,9 @@ if (location.protocol === 'file:') {
     list: () => ipcRenderer.invoke('telas'),
     pick: (id) => ipcRenderer.send('tela', id),
     retry: (enter) => ipcRenderer.invoke('tentar', !!enter),
+    host: () => ipcRenderer.invoke('casa'),
+    hostOn: () => ipcRenderer.invoke('ligar'),
+    update: () => ipcRenderer.send('atualizar'),
     last: () => ipcRenderer.invoke('ultimo'),
     auto: (on) => ipcRenderer.send('sozinho', !!on),
   });

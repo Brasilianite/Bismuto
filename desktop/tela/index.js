@@ -59,6 +59,20 @@ async function enter() {
   draw();
   $('erro').textContent = 'Ainda não deu. Confira se o Bismuto está ligado';
 }
+// ---------- o Bismuto hospedado neste computador ----------
+let label = '';
+window.tela.host().then((h) => { $('versao').textContent = 'Versão ' + h.version; $('ligar').textContent = label = h.set ? 'Ligar o Bismuto deste computador' : 'Hospedar neste computador'; });
+$('ligar').onclick = async () => {
+  $('erro').textContent = '';
+  $('ligar').disabled = $('ok').disabled = true;
+  $('ligar').textContent = 'Ligando...';
+  const r = await window.tela.hostOn();
+  if (r.ok) return; // a página já vai trocar
+  $('ligar').disabled = $('ok').disabled = false;
+  $('ligar').textContent = label;
+  $('erro').textContent = r.error || '';
+};
+$('atualizar').onclick = () => window.tela.update();
 $('trocar').onclick = () => {
   $('erro').textContent = '';
   if (typing && !lost) return enter();

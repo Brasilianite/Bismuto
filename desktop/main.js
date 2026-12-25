@@ -3,9 +3,10 @@
  * O app não guarda conta nem conversa por conta própria: tudo é do site, na sessão desta janela.
  * As atualizações vêm só das versões publicadas no GitHub, e só entram quando a pessoa aceita.
  */
-const { app, BrowserWindow, Menu, Notification, Tray, desktopCapturer, dialog, ipcMain, nativeImage, session, shell } = require('electron');
+const { app, BrowserWindow, Menu, Notification, Tray, clipboard, desktopCapturer, dialog, ipcMain, nativeImage, session, shell } = require('electron');
 const fs = require('fs');
 const path = require('path');
+const { createHost } = require('./servidor');
 
 const TELA = path.join(__dirname, 'tela', 'index.html');
 const CFG = path.join(app.getPath('userData'), 'bismuto.json');
@@ -31,7 +32,7 @@ function show() {
   win.focus();
 }
 // ---------- achar o Bismuto ----------
-const LOCAL = 'http://localhost:8790/'; // quando ele é hospedado neste mesmo computador
+const local = () => `http://localhost:${cfg.porta || 8790}/`; // quando ele é hospedado neste mesmo computador
 /** As configurações públicas do Bismuto em `base`, ou null se não tiver um lá. */
 async function ask(base, ms = 12000) {
   try {
@@ -42,20 +43,50 @@ async function ask(base, ms = 12000) {
 const projectOf = (j) => j?.firebase?.projectId || '';
 /** O endereço guardado, se ainda responde. O do túnel de teste muda toda vez: se o Bismuto está neste computador, fica com o daqui. */
 async function find() {
-  const here = home() === new URL(LOCAL).origin ? Promise.resolve(null) : ask(LOCAL, 2500);
+  const here = home() === new URL(local()).origin ? Promise.resolve(null) : ask(local(), 2500);
   const j = await ask(cfg.url);
   if (j) { if (projectOf(j) !== cfg.project) save({ project: projectOf(j) }); return cfg.url; }
   const near = await here;
   if (!near || (cfg.project && cfg.project !== projectOf(near))) return '';
-  save({ url: LOCAL, project: projectOf(near) });
-  return LOCAL;
+  save({ url: local(), project: projectOf(near) });
+  return local();
 }
 let finding = null;
 const locate = () => (finding ||= find().finally(() => { finding = null; }));
+// ---------- hospedar neste computador ----------
+const LOG = path.join(app.getPath('userData'), 'servidor.log');
+const host = createHost({ log: LOG, answers: () => ask(local(), 2500), changed: () => { if (tray) drawTray(); } });
+/** A pasta do Bismuto. Pergunta só na primeira vez, ou se ela sumiu. */
+async function house(again = false) {
+  if (!again && cfg.casa && host.isHouse(cfg.casa)) return true;
+  const { canceled, filePaths } = await dialog.showOpenDialog(win, { title: 'Onde está a pasta do Bismuto?', buttonLabel: 'Usar esta pasta', defaultPath: cfg.casa, properties: ['openDirectory'] });
+  if (canceled || !filePaths[0]) return false;
+  if (!host.isHouse(filePaths[0])) throw new Error('Não achei o Bismuto nessa pasta. Escolha a que tem o arquivo iniciar.js');
+  save({ casa: filePaths[0], porta: host.portOf(filePaths[0]), ligar: cfg.ligar ?? true });
+  return true;
+}
+async function hostOn() {
+  if (!(await house())) return false;
+  save({ porta: host.portOf(cfg.casa) });
+  await host.start(cfg.casa);
+  return true;
+}
+const hostAlone = () => hostOn().catch((e) => dialog.showMessageBox({ type: 'warning', title: 'Bismuto', message: 'Não consegui ligar o Bismuto', detail: e.message }));
+/** Só sai depois de confirmar: desligar tira o Bismuto do ar pra todo mundo. */
+async function leave() {
+  if (host.running) {
+    const { response } = await dialog.showMessageBox({ type: 'question', title: 'Bismuto', message: 'Sair e desligar o Bismuto?', detail: 'Ele está hospedado por este app. Se você sair, ele fica fora do ar pra todo mundo até você ligar de novo. Fechar só a janela não desliga nada.', buttons: ['Sair e desligar', 'Cancelar'], defaultId: 1, cancelId: 1 });
+    if (response !== 0) return;
+  }
+  quitting = true;
+  app.quit();
+}
+
 let opening = null;
 /** Abre o Bismuto, ou a tela de sem conexão, que fica tentando. Só uma tentativa por vez. */
 const open = (quiet = false) => (opening ||= (async () => {
   if (!quiet) await win?.loadFile(TELA, { query: { abrindo: '1' } }).catch(() => {});
+  if (host.starting && cfg.url === local()) await host.starting.catch(() => {}); // ligou junto com o app
   const url = await locate();
   if (!win) return false;
   if (url) win.loadURL(url).catch(() => {}); // a falha chega em did-fail-load
@@ -137,7 +168,16 @@ function drawTray() {
     { label: 'Procurar atualização', click: () => look(true) },
     { label: 'Trocar o endereço', click: () => { show(); win.loadFile(TELA, { query: { url: cfg.url || '' } }); } },
     { type: 'separator' },
-    { label: 'Sair', click: () => { quitting = true; app.quit(); } },
+    ...(cfg.casa ? [
+      { label: { desligado: 'Bismuto deste computador', ligando: 'Ligando o Bismuto...', ligado: 'Bismuto ligado por este app', desligando: 'Desligando o Bismuto...' }[host.state], enabled: false },
+      host.running ? { label: 'Desligar', enabled: host.state === 'ligado', click: () => host.stop() } : { label: 'Ligar', enabled: host.state === 'desligado', click: hostAlone },
+      { label: 'Copiar o endereço da internet', visible: /^https:/.test(host.site), click: () => clipboard.writeText(host.site) },
+      { label: 'Ligar junto com o app', type: 'checkbox', checked: !!cfg.ligar, click: (i) => save({ ligar: i.checked }) },
+      { label: 'Ver o registro', enabled: fs.existsSync(LOG), click: () => shell.openPath(LOG) },
+      { label: 'Trocar a pasta', enabled: host.state === 'desligado', click: () => house(true).then(() => drawTray(), (e) => dialog.showMessageBox({ type: 'warning', title: 'Bismuto', message: e.message })) },
+    ] : [{ label: 'Hospedar neste computador', click: hostAlone }]),
+    { type: 'separator' },
+    { label: 'Sair', click: leave },
   ]));
 }
 
@@ -156,11 +196,12 @@ async function look(asked = false) {
     if (!r || !r.isUpdateAvailable) { if (asked) await dialog.showMessageBox({ type: 'info', title: 'Bismuto', message: `Você já está na versão mais nova (${app.getVersion()}).` }); return; }
     const v = r.updateInfo.version;
     if (!asked && cfg.later === v) return; // já disse depois pra esta versão
-    const { response } = await dialog.showMessageBox({ type: 'info', title: 'Bismuto', message: `Saiu o Bismuto ${v}`, detail: `Você está na ${app.getVersion()}. Quer atualizar agora? O app fecha e abre de novo.`, buttons: ['Atualizar agora', 'Depois', 'Ver o que mudou'], defaultId: 0, cancelId: 1 });
+    const { response } = await dialog.showMessageBox({ type: 'info', title: 'Bismuto', message: `Saiu o Bismuto ${v}`, detail: `Você está na ${app.getVersion()}. Quer atualizar agora? O app fecha e abre de novo.${host.running ? ' O Bismuto hospedado aqui fica fora do ar nesse meio tempo e volta junto.' : ''}`, buttons: ['Atualizar agora', 'Depois', 'Ver o que mudou'], defaultId: 0, cancelId: 1 });
     if (response === 2) outside(`https://github.com/Brasilianite/Bismuto/releases/tag/v${encodeURIComponent(v)}`);
     if (response !== 0) return save({ later: v });
     await autoUpdater.downloadUpdate();
     quitting = true;
+    if (host.running) { save({ religar: true }); await host.stop(); } // o instalador fecharia ele no meio
     autoUpdater.quitAndInstall(true, true);
   } catch (e) {
     if (asked) dialog.showMessageBox({ type: 'warning', title: 'Bismuto', message: 'Não consegui procurar a atualização', detail: `Confira a internet e tente de novo.\n\n${e.message.split('\n')[0]}` });
@@ -194,10 +235,21 @@ ipcMain.on('tela', (e, id) => { if (picker(e)) picking.done(id); });
 ipcMain.on('versao', (e) => { e.returnValue = app.getVersion(); });
 ipcMain.on('contador', (e, n) => { if (fromHome(e)) setBadge(n); });
 ipcMain.on('mostrar', (e) => { if (fromHome(e)) show(); });
-ipcMain.on('atualizar', (e) => { if (fromHome(e)) look(true); });
+ipcMain.on('atualizar', (e) => { if (fromHome(e) || fromTela(e)) look(true); });
 ipcMain.on('barra', (e, dark) => { if (win && e.sender === win.webContents && process.platform !== 'darwin') win.setTitleBarOverlay(buttons(!!dark)); });
 /** O último Bismuto em que a pessoa entrou, pra tela de sem conexão. */
-ipcMain.handle('ultimo', (e) => (fromTela(e) && cfg.url ? { host: new URL(cfg.url).host, here: cfg.url === LOCAL, seen: cfg.seen || 0, auto: cfg.auto !== false } : null));
+ipcMain.handle('ultimo', (e) => (fromTela(e) && cfg.url ? { host: new URL(cfg.url).host, here: cfg.url === local(), seen: cfg.seen || 0, auto: cfg.auto !== false } : null));
+ipcMain.handle('casa', (e) => (fromTela(e) ? { set: !!cfg.casa, version: app.getVersion() } : null));
+/** Liga o Bismuto daqui e entra nele. Quem hospeda usa o endereço deste computador, que não muda. */
+ipcMain.handle('ligar', async (e) => {
+  if (!fromTela(e)) return { error: 'Não permitido' };
+  try {
+    if (!(await hostOn())) return {}; // desistiu de escolher a pasta
+    save({ url: local(), project: projectOf(await ask(local())) });
+    win?.loadURL(cfg.url + (host.invite ? 'convite/' + host.invite : '')).catch(() => {});
+    return { ok: true };
+  } catch (x) { return { error: x.message }; }
+});
 ipcMain.on('sozinho', (e, on) => { if (fromTela(e)) save({ auto: !!on }); });
 let told = false; // já avisei que ele voltou
 /** Procura o Bismuto. Com `enter`, já abre; sem, só diz se ele voltou, e avisa quem está em outra janela. */
@@ -218,11 +270,11 @@ ipcMain.handle('endereco', async (e, text) => {
   let url;
   try { url = new URL(/^https?:\/\//i.test(text) ? text : (/^(localhost|127\.0\.0\.1)([:/]|$)/i.test(text) ? 'http://' : 'https://') + text); } catch { return { error: 'Confira o endereço' }; }
   if (url.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(url.hostname)) url.protocol = 'https:';
-  const local = url.origin === new URL(LOCAL).origin;
-  const [j, near] = await Promise.all([ask(url.origin + '/'), local ? null : ask(LOCAL, 2500)]);
+  const here = url.origin === new URL(local()).origin;
+  const [j, near] = await Promise.all([ask(url.origin + '/'), here ? null : ask(local(), 2500)]);
   if (!j) return { error: 'Não achei um Bismuto nesse endereço. Se ele foi ligado de novo, o endereço mudou: peça o novo' };
   // o mesmo Bismuto hospedado aqui: o endereço local não muda nunca
-  save({ url: near && projectOf(near) === projectOf(j) ? LOCAL : url.origin + '/', project: projectOf(j) });
+  save({ url: near && projectOf(near) === projectOf(j) ? local() : url.origin + '/', project: projectOf(j) });
   win.loadURL(cfg.url + (/^\/convite\/[\w-]+$/.test(url.pathname) ? url.pathname.slice(1) : '')).catch(() => {});
   return {};
 });
@@ -232,7 +284,7 @@ else {
   app.setAppUserModelId('br.brasilianite.bismuto');
   app.on('second-instance', show);
   app.on('activate', show);
-  app.on('before-quit', () => { quitting = true; });
+  app.on('before-quit', (e) => { quitting = true; if (host.running) { e.preventDefault(); host.stop().then(() => app.quit()); } });
   app.on('window-all-closed', () => {}); // continua na bandeja
   app.whenReady().then(() => {
     Menu.setApplicationMenu(Menu.buildFromTemplate([
@@ -245,6 +297,7 @@ else {
     session.defaultSession.setDisplayMediaRequestHandler((r, cb) => { if (r.frame && isHome(r.frame.url)) pickScreen(cb).catch(() => cb(null)); else cb(null); }, { useSystemPicker: true });
     tray = new Tray(process.platform === 'win32' ? ICON : nativeImage.createFromPath(ICON).resize({ width: 32, height: 32 }));
     tray.on('click', show);
+    if (cfg.casa && (cfg.ligar || cfg.religar)) { save({ religar: false }); hostAlone(); }
     drawTray();
     setBadge(0);
     createWindow();

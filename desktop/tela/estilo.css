@@ -51,6 +51,11 @@ label.auto { flex-direction: row; align-items: center; justify-content: space-be
 @media (max-height: 760px) { .falha .logo { width: 92px; height: 92px; margin-bottom: 4px; } .falha .logo img { width: 80px; height: 80px; } .falha h1 { font-size: 34px; } }
 @media (prefers-reduced-motion: reduce) { #ponto { animation: none; } .auto input, .auto input::after { transition: none; } }
 label { display: flex; flex-direction: column; gap: 6px; font-size: 15px; }
+#trocar { align-self: center; }
+.casa { width: 100%; padding-top: 14px; border-top: 1px solid #2B3A31; }
+.casa button { width: 100%; }
+.versao { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 12px; font-size: 14.5px; }
+.versao .link { padding: 0 4px; font-size: inherit; }
 #erro { color: #FF9C8F; }
 #erro:empty { display: none; }
 .escolher { height: 100vh; display: flex; flex-direction: column; gap: 16px; padding: 22px; }

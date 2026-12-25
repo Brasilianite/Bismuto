@@ -1,0 +1,85 @@
+/*
+ * Liga o Bismuto hospedado neste computador, sem terminal: roda o iniciar.js da pasta dele, que cuida do servidor e do
+ * túnel. Usa o Node que já vem dentro do app. Se o app fechar, ou cair, o servidor desliga junto.
+ */
+const { spawn, execFile } = require('child_process');
+const fs = require('fs');
+const path = require('path');
+
+/** A pasta é mesmo a do Bismuto? */
+function isHouse(dir) {
+  try { return JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')).name === 'bismuto' && fs.existsSync(path.join(dir, 'iniciar.js')); } catch { return false; }
+}
+function portOf(dir) {
+  let c = {};
+  try { c = JSON.parse(fs.readFileSync(process.env.BISMUTO_CONFIG || path.join(dir, 'bismuto.config.json'), 'utf8').replace(/^\uFEFF/, '')); } catch { /* vale a porta de sempre */ }
+  return Number(process.env.BISMUTO_PORT || c.port) || 8790;
+}
+
+/** answers(): o Bismuto daqui já responde? changed(): a situação mudou. */
+function createHost({ log, answers, changed }) {
+  let kid = null;
+  let state = 'desligado'; // desligado | ligando | ligado | desligando
+  let site = ''; // endereço na internet, quando o túnel liga
+  let invite = ''; // convite da primeira conta, se ninguém entrou ainda
+  let tail = [];
+  let starting = null;
+  const set = (s) => { state = s; changed(); };
+  const write = (chunk) => {
+    const text = String(chunk);
+    try { fs.appendFileSync(log, text); } catch { /* sem registro, mas ligado */ }
+    tail = [...tail, ...text.split('\n').map((l) => l.trim()).filter(Boolean)].slice(-30);
+    invite = /\/convite\/([\w-]+)/.exec(text)?.[1] || invite;
+  };
+  const prepare = (dir) => new Promise((ok, no) => {
+    if (fs.existsSync(path.join(dir, 'node_modules', 'ws'))) return ok();
+    const win = process.platform === 'win32';
+    execFile(win ? 'npm.cmd' : 'npm', ['ci', '--omit=dev'], { cwd: dir, shell: win, windowsHide: true, timeout: 600000 }, (e, out, err) => {
+      write(out + err);
+      if (e) no(new Error('Não consegui preparar a pasta do Bismuto. Confira se o Node.js está instalado e se tem internet')); else ok();
+    });
+  });
+  async function run(dir) {
+    if (!isHouse(dir)) throw new Error('Não achei o Bismuto nessa pasta');
+    if (!process.env.BISMUTO_CONFIG && !fs.existsSync(path.join(dir, 'bismuto.config.json'))) throw new Error('Falta o bismuto.config.json na pasta do Bismuto. O README mostra como preencher');
+    if (await answers()) return false; // já estava ligado por fora do app
+    fs.writeFileSync(log, '');
+    tail = [];
+    site = invite = '';
+    await prepare(dir);
+    const k = (kid = spawn(process.execPath, [path.join(dir, 'iniciar.js')], { cwd: dir, env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' }, stdio: ['ignore', 'pipe', 'pipe', 'ipc'], windowsHide: true }));
+    k.stdout.on('data', write);
+    k.stderr.on('data', write);
+    k.on('message', (m) => { if (m && m.publicUrl) { site = String(m.publicUrl); changed(); } });
+    k.on('error', (e) => write(e.message + '\n'));
+    const gone = new Promise((ok) => { k.once('exit', () => ok(true)); k.once('error', () => ok(true)); });
+    gone.then(() => { if (kid === k) { kid = null; site = ''; set('desligado'); } });
+    for (let i = 0; i < 120; i++) {
+      if (await Promise.race([gone, new Promise((ok) => setTimeout(ok, 500))])) throw new Error(tail.filter((l) => !/^O servidor (parou|caiu)/.test(l)).at(-1) || 'O Bismuto não ligou');
+      if (await answers()) return true;
+    }
+    await stop();
+    throw new Error('O Bismuto demorou demais pra ligar. Veja o registro no ícone perto do relógio');
+  }
+  /** Liga e espera responder. Devolve false se ele já estava ligado por fora do app. */
+  function start(dir) {
+    if (kid && !starting) return Promise.resolve(true);
+    return (starting ||= (async () => {
+      set('ligando');
+      try { const mine = await run(dir); set(mine ? 'ligado' : 'desligado'); return mine; } catch (e) { set('desligado'); throw e; }
+    })().finally(() => { starting = null; }));
+  }
+  function stop() {
+    const k = kid;
+    if (!k) return Promise.resolve();
+    set('desligando');
+    return new Promise((ok) => {
+      k.once('exit', () => ok());
+      try { k.send('parar'); } catch { /* já caiu */ }
+      // uma cópia antiga do Bismuto não entende o pedido: encerra ela e o que ela ligou
+      setTimeout(() => { if (k.exitCode === null) { if (process.platform === 'win32') execFile('taskkill', ['/pid', String(k.pid), '/T', '/F'], { windowsHide: true }, () => {}); else k.kill(); } }, 10000).unref();
+    });
+  }
+  return { start, stop, isHouse, portOf, get state() { return state; }, get site() { return site; }, get invite() { return invite; }, get running() { return !!kid; }, get starting() { return starting; } };
+}
+module.exports = { createHost };

@@ -33,7 +33,7 @@ Copie `bismuto.config.example.json` pra `bismuto.config.json` e preencha com o F
 npm start
 ```
 
-No Windows, o arquivo `Iniciar Bismuto.bat` faz tudo isso com dois cliques.
+No Windows, dá pra ligar pelo app: em **Hospedar neste computador**, escolha a pasta do Bismuto uma vez. Daí em diante ele liga junto com o app, sem terminal, e o ícone perto do relógio desliga, copia o endereço da internet e mostra o registro. Fechar a janela não desliga nada. Sair do app desliga. O arquivo `Iniciar Bismuto.bat` continua funcionando pra quem prefere.
 
 Na primeira vez aparece um link de convite no terminal. **A conta criada por ele administra o Bismuto**, então abra você. O resto das pessoas entra pelos convites que vocês criarem.
 

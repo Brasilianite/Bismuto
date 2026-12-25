@@ -2,6 +2,7 @@
  * Liga o Bismuto e o túnel da Cloudflare, e deixa os dois de pé.
  *   node iniciar.js
  * O servidor só escuta nesta máquina; quem leva pra internet é o cloudflared, sem abrir porta no roteador.
+ * O app de computador também liga por aqui: ele recebe o endereço do túnel e, quando fecha ou pede, tudo desliga junto.
  * Depois de uma atualização pelo GitHub o servidor sai com o código 75 e volta já na versão nova.
  */
 const { spawn } = require('child_process');
@@ -17,7 +18,7 @@ let tunnel = null;
 let fails = 0;
 let publicUrl = '';
 /** O servidor precisa do endereço do túnel pra montar os convites. */
-const tell = () => { if (server?.connected && publicUrl.startsWith('https://')) server.send({ publicUrl }, () => {}); };
+const tell = () => { if (process.connected && publicUrl.startsWith('https://')) process.send({ publicUrl }, () => {}); if (server?.connected && publicUrl.startsWith('https://')) server.send({ publicUrl }, () => {}); };
 
 function startServer() {
   const at = Date.now();
@@ -76,10 +77,12 @@ function stop(code = 0) {
   if (tunnel) tunnel.kill();
   if (!server) process.exit(code);
   server.once('exit', () => process.exit(code));
-  server.kill('SIGTERM');
-  setTimeout(() => process.exit(code), 8000).unref();
+  // no Windows o kill derruba na hora: pedindo, o servidor guarda tudo antes de sair
+  if (server.connected) server.send({ stop: true }, () => {}); else server.kill('SIGTERM');
+  setTimeout(() => { server?.kill(); process.exit(code); }, 8000).unref();
 }
 for (const sig of ['SIGINT', 'SIGTERM', 'SIGBREAK', 'SIGHUP']) process.on(sig, () => stop());
+if (process.send) { process.on('message', (m) => { if (m === 'parar') stop(); }); process.on('disconnect', () => stop()); }
 
 startServer();
 if (cfg.tunnel.token || cfg.tunnel.quick) startTunnel();

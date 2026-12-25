@@ -390,6 +390,8 @@ if (require.main === module) {
     console.error(e.code === 'EADDRINUSE' ? `A porta ${app.cfg.port} já está em uso. O Bismuto já está aberto?` : e.message);
     process.exit(1);
   });
-  process.on('message', (m) => { if (m && m.publicUrl) app.setPublicUrl(String(m.publicUrl)); });
-  for (const sig of ['SIGINT', 'SIGTERM', 'SIGBREAK']) process.on(sig, () => app.close().then(() => process.exit(0)));
+  const bye = () => app.close().then(() => process.exit(0));
+  process.on('message', (m) => { if (m && m.publicUrl) app.setPublicUrl(String(m.publicUrl)); if (m && m.stop) bye(); });
+  process.on('disconnect', bye); // quem ligou este servidor caiu
+  for (const sig of ['SIGINT', 'SIGTERM', 'SIGBREAK']) process.on(sig, bye);
 }
