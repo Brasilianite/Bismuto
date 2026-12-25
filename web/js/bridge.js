@@ -60,6 +60,7 @@ const bz = (() => {
     create: (c, x) => c.create(x),
     group: (c, id, x) => c.group(id, x),
     admit: (c, id, dev) => c.admit(id, dev),
+    accept: (c, dev) => c.accept(dev),
     safety: (c, id) => c.safety(id),
     search: (c, q) => c.search(q),
     typing: (c, conv) => c.api('POST', `convs/${conv}/typing`),

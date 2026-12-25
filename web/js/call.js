@@ -75,7 +75,12 @@ window.BzCall = (() => {
         render();
       };
       pc.onconnectionstatechange = () => {
-        if (pc.connectionState === 'failed') pc.restartIce();
+        if (pc.connectionState === 'connected') this.stuck = false;
+        if (pc.connectionState === 'failed') {
+          if (!this.stuck) note(`Não consegui ligar direto com ${Chat.nameOf(dev)}. A internet de um de vocês está bloqueando. Tente em outra rede${ice.turn ? '' : ' ou peça pra quem administra ligar o TURN'}`, 'err', 9000);
+          this.stuck = true; // continua tentando, mas a pessoa já sabe por quê
+          pc.restartIce();
+        }
         render();
       };
       for (const s of [call.mic && call.mic.stream, call.cam, call.screen]) if (s) this.add(s);
@@ -456,7 +461,7 @@ window.BzCall = (() => {
       const st = p.pc.connectionState;
       const scr = p.st.scr && p.streams.get(p.st.scr);
       if (scr) { keep.add(tile(`${p.dev}:scr`, p.dev, scr, { scr: true })); main = `${p.dev}:scr`; }
-      keep.add(tile(`${p.dev}:cam`, p.dev, (p.st.cam && p.streams.get(p.st.cam)) || null, { muted: !p.st.mic, deaf: p.st.deaf, note: st === 'connected' ? '' : st === 'failed' || st === 'disconnected' ? 'reconectando' : 'conectando' }));
+      keep.add(tile(`${p.dev}:cam`, p.dev, (p.st.cam && p.streams.get(p.st.cam)) || null, { muted: !p.st.mic, deaf: p.st.deaf, note: st === 'connected' ? '' : p.stuck ? 'a rede não deixou conectar' : st === 'failed' || st === 'disconnected' ? 'reconectando' : 'conectando' }));
     }
     for (const [k, t] of tiles) if (!keep.has(k)) { t.remove(); tiles.delete(k); }
     if (focus && !keep.has(focus)) focus = null;

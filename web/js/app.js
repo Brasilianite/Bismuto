@@ -81,6 +81,7 @@ const BzApp = (() => {
       if (id !== 'page-view') drawn = '';
       title(t);
       nav();
+      if (!$('#right').childElementCount) right(); // o app abriu nas conversas, onde essa coluna não aparece
       if (window.BzCall) BzCall.place();
       was = tab;
     };
@@ -182,7 +183,6 @@ const BzApp = (() => {
     setBadge('notifs', me.unseen);
     BzLive.start();
     route();
-    right();
     BzChat.connect();
   }
   function leave(msg = '') {

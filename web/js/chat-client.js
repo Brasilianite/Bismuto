@@ -219,6 +219,7 @@ class ChatClient {
         const key = this.keyOf(conv, last.e);
         if (key && last.holders.every((d) => c.members.includes(d))) return { e: last.e, key };
         const orphan = !last.holders.some((d) => members.includes(d));
+        if (!key && !orphan && members.some((d) => d !== this.over.me && this.trust(d) === 'changed')) throw err('A chave de segurança de alguém daqui mudou. Confirme no aviso em cima da conversa', 'no-conv-key');
         if (!key && !orphan) throw err('Você ainda não tem a chave desta conversa. Peça pra alguém dela te liberar', 'no-conv-key');
         // quem já tinha acesso e continua na conversa; ninguém entra aqui sem ter sido liberado
         const keep = key ? members.filter((d) => last.holders.includes(d) && this.trust(d) === 'ok') : [];
@@ -269,10 +270,17 @@ class ChatClient {
     }
     return out;
   }
-  /** "Deixar entrar": aceita a chave atual da pessoa e dá acesso à conversa. */
-  async admit(conv, dev) {
+  /** A pessoa confirmou a chave nova de alguém. O que veio embrulhado com ela agora abre. */
+  async accept(dev) {
     await this.overview();
     this.acceptKey(dev);
+    return this.overview();
+  }
+  /** "Deixar entrar": aceita a chave atual da pessoa e dá acesso à conversa. */
+  async admit(conv, dev) {
+    const out = await this.accept(dev);
+    const last = this.conv(conv).keys.at(-1);
+    if (!last || !this.keyOf(conv, last.e) || last.holders.includes(dev)) return out; // só faltava aceitar
     const only = (this.conv(conv).fresh || []).includes(dev); // gente nova onde as antigas ficam escondidas
     if (only) await this.rotate(conv);
     await this.api('POST', `convs/${conv}/wraps`, { dev, wraps: this.wrapsFor(this.conv(conv), dev, only) });
@@ -393,8 +401,9 @@ class ChatClient {
         id: c.id, type: c.type, ...meta, name, by: c.by, hideOld: c.hideOld, quiet: c.quiet, ttl: c.ttl, at: c.at, members: c.members, reads: c.reads, got: c.got || {}, unread: c.unread, mentions, call: c.call,
         last: c.last && this.message(c.last, false),
         locked: !!last && !mine,
-        // quem é da conversa mas ainda não consegue ler: alguém precisa deixar entrar
-        waiting: mine ? c.members.filter((d) => d !== o.me && o.ids[d] && !last.holders.includes(d)).map((dev) => ({ dev, changed: this.trust(dev) === 'changed', fresh: (c.fresh || []).includes(dev) })) : [],
+        // quem é da conversa mas ainda não consegue ler: alguém precisa deixar entrar. E quem trocou de chave, mesmo que já
+        // leia: até eu confirmar, o que essa pessoa me manda (até a chave da conversa) não é aceito aqui
+        waiting: c.members.filter((d) => d !== o.me && o.ids[d] && (this.trust(d) === 'changed' || (mine && !last.holders.includes(d)))).map((dev) => ({ dev, changed: this.trust(dev) === 'changed', fresh: (c.fresh || []).includes(dev) })),
       };
     }));
     return {
@@ -597,7 +606,13 @@ class ChatClient {
   }
 
   // ---------- chamada ----------
-  callJoin(conv) { return this.api('POST', `convs/${conv}/call`, { sid: this.sid }); }
+  async callJoin(conv) {
+    // sem a chave, ou sem confiar na da outra pessoa, os sinais não abrem e a chamada ficaria "conectando" pra sempre
+    await this.sendKey(conv);
+    const c = this.conv(conv);
+    if (c.type === 'dm' && c.members.some((d) => d !== this.over.me && this.trust(d) === 'changed')) throw err('A chave de segurança dessa pessoa mudou. Confirme no aviso em cima da conversa antes de ligar');
+    return this.api('POST', `convs/${conv}/call`, { sid: this.sid });
+  }
   callLeave(conv) { return this.api('POST', `convs/${conv}/call`, { sid: this.sid, leave: true }); }
   /** Sinal da chamada (inclui a impressão digital do canal de voz e vídeo): cifrado e assinado, pra ninguém entrar no meio. */
   async signal(conv, to, data) {

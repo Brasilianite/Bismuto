@@ -109,6 +109,7 @@ const BzChat = (() => {
 
   function apply(d) {
     queueMicrotask(() => bz.emit('chat-state', `${!!data}${!!(data && data.vault)}`)); // os Ajustes mostram a senha das conversas
+    const opened = !data;
     data = d;
     people = Object.fromEntries(d.people.map((p) => [p.id, p]));
     colors = BzProfile.colors(d.people);
@@ -118,6 +119,7 @@ const BzChat = (() => {
     renderLater();
     badge();
     drawPending();
+    if (opened && $('#chQ').value) runSearch(); // o que foi digitado enquanto não dava pra buscar
     if (window.BzCall) for (const c of d.convs) BzCall.onState(c.id, c.call);
     // ganhei a chave de uma conversa que estava trancada
     if (cur && !conv().locked && msgs.some((m) => m.locked)) resync(true).catch(() => {});
@@ -200,13 +202,14 @@ const BzChat = (() => {
     return (i > 30 ? '…' : '') + text.slice(Math.max(0, i - 30), Math.max(0, i - 30) + 120);
   }
   let searchTimer = null;
-  $('#chQ').addEventListener('input', () => {
+  function runSearch() {
     found = null;
     renderList();
     clearTimeout(searchTimer);
     const q = $('#chQ').value.trim();
     if (q.length < 2) return;
     searchTimer = setTimeout(async () => {
+      if (!data) return; // as conversas ainda não abriram neste aparelho: apply() busca quando abrirem
       try {
         const items = await op('search', q);
         if ($('#chQ').value.trim() !== q) return;
@@ -214,7 +217,8 @@ const BzChat = (() => {
         renderList();
       } catch (e) { oops(e); }
     }, 400);
-  });
+  }
+  $('#chQ').addEventListener('input', runSearch);
   $('#chList').addEventListener('click', async (e) => {
     const b = e.target.closest('.ch-row');
     if (!b) return;
@@ -222,10 +226,19 @@ const BzChat = (() => {
     if (b.dataset.hit) return open(b.dataset.in, Number(b.dataset.hit));
     startDm(b.dataset.dm);
   });
+  /** Conversa nova com alguém. Se a chave da pessoa mudou, confirma antes: sem conversa ainda, o aviso não teria onde aparecer. */
+  async function newDm(dev) {
+    if (!dmWith(dev) && people[dev] && people[dev].key === 'changed') {
+      if (!(await ask({ title: 'A chave de segurança mudou', text: `Costuma ser aparelho novo, mas pode ser alguém se passando por ${nameOf(dev)}. Confirme com essa pessoa antes de continuar.`, action: 'Confirmei, continuar' }))) return null;
+      apply(await op('accept', dev));
+    }
+    return op('create', { type: 'dm', members: [dev] });
+  }
   async function startDm(dev) {
     try {
       await op('know', dev).then(apply);
-      const id = await op('create', { type: 'dm', members: [dev] });
+      const id = await newDm(dev);
+      if (!id) return;
       await refresh();
       open(id);
     } catch (e) { oops(e); }
@@ -380,7 +393,7 @@ const BzChat = (() => {
       const dm = dmWith(dev);
       if (what === 'mute') return dm && toggleMute(dm.id);
       if (what === 'safe') return dm && safetyDialog(dm.id);
-      try { id = dm ? dm.id : await op('create', { type: 'dm', members: [dev] }); if (!dm) await refresh(); } catch (x) { return oops(x); }
+      try { id = dm ? dm.id : await newDm(dev); if (!id) return; if (!dm) await refresh(); } catch (x) { return oops(x); }
       if (info) info = {};
       if (id !== cur) await open(id);
       if (what === 'dm') return ta.focus();
@@ -406,16 +419,16 @@ const BzChat = (() => {
     const list = c ? c.waiting : [];
     $('#chWarn').classList.toggle('hidden', !c || (!list.length && !c.locked));
     if (!c) return;
-    $('#chWarn').innerHTML = c.locked ? `<div>${IC.lock}<span>Você ainda não tem a chave desta conversa. Alguém dela precisa abrir as conversas e te deixar entrar.</span></div>`
+    $('#chWarn').innerHTML = c.locked && !list.length ? `<div>${IC.lock}<span>Você ainda não tem a chave desta conversa. Alguém dela precisa abrir as conversas e te deixar entrar.</span></div>`
       : list.map((w) => `<div class="${w.changed ? 'bad' : ''}">${w.changed ? IC.warn : IC.hand}<span>${w.changed
-        ? `A chave de segurança de <b>${esc(nameOf(w.dev))}</b> mudou. Costuma ser aparelho novo, mas pode ser alguém se passando por essa pessoa. Confirme com ela antes.`
+        ? `A chave de segurança de <b>${esc(nameOf(w.dev))}</b> mudou. Costuma ser aparelho novo, mas pode ser alguém se passando por essa pessoa. Confirme com ela antes.${c.locked ? ' A conversa só abre depois disso.' : ''}`
         : `<b>${esc(nameOf(w.dev))}</b> quer entrar nesta conversa ${w.fresh ? 'e só vai ver as mensagens daqui pra frente' : 'e vai poder ler as mensagens antigas'}.`}</span><button type="button" class="small ${w.changed ? 'danger' : ''}" data-admit="${esc(w.dev)}">${w.changed ? 'Confirmei, liberar' : 'Deixar entrar'}</button></div>`).join('');
   }
   $('#chWarn').addEventListener('click', async (e) => {
     const b = e.target.closest('[data-admit]');
     if (!b) return;
     b.disabled = true;
-    try { apply(await op('admit', cur, b.dataset.admit)); saveChip('Liberado'); } catch (x) { b.disabled = false; oops(x); }
+    try { apply(await op('admit', cur, b.dataset.admit)); saveChip('Pronto, liberado'); } catch (x) { b.disabled = false; oops(x); }
   });
   async function safetyDialog(id) {
     let list;
