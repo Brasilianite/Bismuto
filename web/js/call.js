@@ -338,7 +338,7 @@ window.BzCall = (() => {
   // ---------- onde a chamada aparece ----------
   // Na conversa dela, em cima das mensagens. Em outra aba vira um quadradinho. Ou numa janela separada do app.
   const host = () => (pop ? pop.document : document);
-  const isFull = () => !!box.ownerDocument.fullscreenElement;
+  const isFull = () => box.ownerDocument.fullscreenElement === box; // só a chamada: vídeo de post em tela cheia não é com ela
   const playAll = () => box.querySelectorAll('video').forEach((v) => v.srcObject && v.play().catch(() => {}));
   function place() {
     if (!call || isFull()) return;
