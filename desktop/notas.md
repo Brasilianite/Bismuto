@@ -1,20 +1,19 @@
-Conversas e chamadas voltam a funcionar quando alguém troca de aparelho, e a tela de conversas usa a janela toda.
+Ficou sem conexão? O app mostra o último Bismuto em que você entrou e volta pra ele sozinho.
 
 ## O que mudou
 
-- **Conversa trancada tem solução:** se a chave de segurança de alguém mudou, aparece um aviso pra você confirmar e a conversa abre
-- **Chamada não fica mais presa em "conectando"** por causa da chave. Se for a internet que está bloqueando, ela diz o motivo
-- Conversas ocupam a janela inteira, e o menu fica no mesmo lugar em toda tela
-- Painel do perfil com os botões no tamanho certo
-- Buscar antes de as conversas abrirem não dá mais erro
+- **Último servidor na tela de sem conexão**, com quando você entrou e se ele está no ar
+- **Entrar sozinho quando voltar:** já vem ligado. O app fica procurando e abre assim que ele responder
+- Se preferir, desligue: o app avisa que ele voltou e você entra quando quiser
+- Enquanto você escreve outro endereço, o app não te puxa de volta. E dá pra desistir e voltar pro último
 
-Estas correções vêm do servidor. Se você hospeda o seu próprio Bismuto, atualize ele também, em Administração.
+Se o endereço for de teste (terminado em trycloudflare.com), ele muda quando o Bismuto é ligado de novo. Nesse caso, peça o novo pra quem hospeda.
 
 ## Como instalar
 
 Quem já tem o app recebe o aviso e atualiza por ele. Pra instalar do zero:
 
-1. Baixe o **Bismuto-Setup-1.0.2.exe**, aqui embaixo em Assets.
+1. Baixe o **Bismuto-Setup-1.0.3.exe**, aqui embaixo em Assets.
 2. Abra o arquivo. O Windows pode mostrar um aviso azul, porque o instalador ainda não tem assinatura digital: clique em **Mais informações** e em **Executar assim mesmo**.
 3. Quando o app abrir, cole o link de convite que te mandaram.
 
