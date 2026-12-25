@@ -6,7 +6,9 @@ if (location.protocol === 'file:') {
     open: (url) => ipcRenderer.invoke('endereco', String(url)),
     list: () => ipcRenderer.invoke('telas'),
     pick: (id) => ipcRenderer.send('tela', id),
-    retry: () => ipcRenderer.invoke('tentar'),
+    retry: (enter) => ipcRenderer.invoke('tentar', !!enter),
+    last: () => ipcRenderer.invoke('ultimo'),
+    auto: (on) => ipcRenderer.send('sozinho', !!on),
   });
 } else if (window.top === window) {
   contextBridge.exposeInMainWorld('bismuto', {

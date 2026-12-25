@@ -3,7 +3,7 @@
  * O app não guarda conta nem conversa por conta própria: tudo é do site, na sessão desta janela.
  * As atualizações vêm só das versões publicadas no GitHub, e só entram quando a pessoa aceita.
  */
-const { app, BrowserWindow, Menu, Tray, desktopCapturer, dialog, ipcMain, nativeImage, session, shell } = require('electron');
+const { app, BrowserWindow, Menu, Notification, Tray, desktopCapturer, dialog, ipcMain, nativeImage, session, shell } = require('electron');
 const fs = require('fs');
 const path = require('path');
 
@@ -50,11 +50,13 @@ async function find() {
   save({ url: LOCAL, project: projectOf(near) });
   return LOCAL;
 }
+let finding = null;
+const locate = () => (finding ||= find().finally(() => { finding = null; }));
 let opening = null;
 /** Abre o Bismuto, ou a tela de sem conexão, que fica tentando. Só uma tentativa por vez. */
 const open = (quiet = false) => (opening ||= (async () => {
   if (!quiet) await win?.loadFile(TELA, { query: { abrindo: '1' } }).catch(() => {});
-  const url = await find();
+  const url = await locate();
   if (!win) return false;
   if (url) win.loadURL(url).catch(() => {}); // a falha chega em did-fail-load
   else if (!quiet) win.loadFile(TELA, { query: { falha: '1', url: cfg.url } }).catch(() => {});
@@ -93,7 +95,11 @@ function createWindow() {
   wc.on('will-navigate', (e) => { if (!isHome(e.url) && !e.url.startsWith('file:')) { e.preventDefault(); outside(e.url); } });
   wc.on('did-fail-load', (_e, code, _d, url, main) => { if (main && code !== -3 && isHome(url)) lost(); });
   // a página de sem internet do próprio site responde 503: aqui quem cuida disso é o app
-  wc.on('did-navigate', (_e, url, code) => { if (code === 503 && isHome(url)) lost(); });
+  wc.on('did-navigate', (_e, url, code) => {
+    if (!isHome(url)) return;
+    if (code === 503) lost();
+    else if (code < 400) { told = false; save({ seen: Date.now() }); } // a tela de sem conexão conta quando foi a última vez
+  });
   for (const [ev, on] of [['enter-full-screen', true], ['leave-full-screen', false]]) win.on(ev, () => wc.send('cheia', on));
   wc.on('context-menu', (_e, p) => {
     const items = [];
@@ -190,7 +196,23 @@ ipcMain.on('contador', (e, n) => { if (fromHome(e)) setBadge(n); });
 ipcMain.on('mostrar', (e) => { if (fromHome(e)) show(); });
 ipcMain.on('atualizar', (e) => { if (fromHome(e)) look(true); });
 ipcMain.on('barra', (e, dark) => { if (win && e.sender === win.webContents && process.platform !== 'darwin') win.setTitleBarOverlay(buttons(!!dark)); });
-ipcMain.handle('tentar', (e) => (fromTela(e) && cfg.url ? open(true) : false));
+/** O último Bismuto em que a pessoa entrou, pra tela de sem conexão. */
+ipcMain.handle('ultimo', (e) => (fromTela(e) && cfg.url ? { host: new URL(cfg.url).host, here: cfg.url === LOCAL, seen: cfg.seen || 0, auto: cfg.auto !== false } : null));
+ipcMain.on('sozinho', (e, on) => { if (fromTela(e)) save({ auto: !!on }); });
+let told = false; // já avisei que ele voltou
+/** Procura o Bismuto. Com `enter`, já abre; sem, só diz se ele voltou, e avisa quem está em outra janela. */
+ipcMain.handle('tentar', async (e, enter) => {
+  if (!fromTela(e) || !cfg.url) return false;
+  if (enter) return open(true);
+  const up = !!(await locate());
+  if (up && !told && cfg.auto === false && win && !win.isFocused() && Notification.isSupported()) {
+    const n = new Notification({ title: 'O Bismuto voltou', body: 'Toque pra abrir e entrar', icon: path.join(__dirname, 'icon.png') });
+    n.on('click', show);
+    n.show();
+  }
+  told = up;
+  return up;
+});
 ipcMain.handle('endereco', async (e, text) => {
   if (!fromTela(e)) return { error: 'Não permitido' };
   let url;
