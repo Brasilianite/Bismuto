@@ -1,16 +1,16 @@
 /*
  * Service worker. Faz três coisas:
  *   1. abre os arquivos das conversas (/_chat/f/<id>), que ficam cifrados no servidor. A chave vem da página, por mensagem;
- *   2. mostra uma página simples quando não tem internet;
+ *   2. mostra uma página com a logo quando não tem internet, e volta sozinha;
  *   3. leva pro lugar certo quem toca num aviso.
- * Nada fica guardado em cache: a versão da página é sempre a do servidor.
+ * Só a logo e a letra dessa página ficam guardadas: a versão do Bismuto é sempre a do servidor.
  */
 const CHUNK = 65536;
 const TAG = 16;
 const SPAN = 64; // blocos por resposta: 4 MB. O navegador pede o resto quando precisar
 const keys = new Map();
 
-self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(Promise.all([keep('/_off/logo', '/images/logo.png'), keep('/_off/letra', '/fonts/GlacialIndifference-Regular.woff2')])); });
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 
 const bytes = (b64) => Uint8Array.from(atob(b64.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
@@ -78,12 +78,33 @@ async function file(e, url) {
     return new Response(stream, { headers: { ...headers, 'Content-Length': String(f.size) } });
   } catch { return new Response('', { status: 502 }); }
 }
+/** A logo e a letra da página de sem internet ficam guardadas aqui, porque na hora não dá pra buscar. */
+const SHELF = 'bz-off';
+async function keep(as, from) {
+  try { const r = await fetch(from, { cache: 'no-cache' }); if (r.ok) await (await caches.open(SHELF)).put(as, r); } catch { /* fica pra próxima */ }
+}
 const OFF = `<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sem internet | Bismuto</title>
-<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#26352B;color:#F8F7F1;font:18px/1.5 'Glacial Indifference','Trebuchet MS',sans-serif;text-align:center}div{padding:24px;max-width:26em}h1{font-weight:400;font-size:34px;margin:0 0 8px}a{display:inline-block;margin-top:18px;padding:12px 26px;border-radius:99px;background:#A9D943;color:#26352B;font-weight:700;text-decoration:none}</style>
-<div><h1>Sem conexão</h1>Não consegui falar com o Bismuto. Confira a internet e tente de novo.<br><a href="">Tentar de novo</a></div></html>`;
+<style>@font-face{font-family:'Glacial Indifference';src:url(/_off/letra)}
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:#26352B;color:#F8F7F1;font:18px/1.5 'Glacial Indifference','Trebuchet MS',sans-serif;text-align:center}main{padding:24px;max-width:26em}h1{font-weight:400;font-size:36px;margin:22px 0 8px}p{margin:0;color:#DDE3CE}a{display:inline-block;margin-top:22px;padding:12px 26px;border-radius:99px;background:#A9D943;color:#26352B;font-weight:700;text-decoration:none}
+.logo { margin: 0 auto; }
+.logo { position: relative; width: 132px; height: 132px; display: grid; place-items: center; cursor: pointer; }
+.logo img { position: relative; width: 116px; height: 116px; margin: 0; object-fit: contain; animation: boia 3.2s ease-in-out infinite; }
+.logo img.pulo { animation: pulo .9s cubic-bezier(.3, .7, .3, 1); }
+.logo i { position: absolute; inset: 14px; border: 2px solid #A9D943; border-radius: 50%; opacity: 0; animation: sinal 3.2s ease-out infinite; }
+.logo i:nth-child(2) { animation-delay: .5s; }
+.logo i:nth-child(3) { animation-delay: 1s; }
+@keyframes boia { 0%, 100% { transform: translateY(4px) rotate(-3deg); } 50% { transform: translateY(-9px) rotate(3deg); } }
+@keyframes sinal { 0% { transform: scale(.55); opacity: 0; } 25% { opacity: .55; } 80%, 100% { transform: scale(1.75); opacity: 0; } }
+@keyframes pulo { 0% { transform: none; } 18% { transform: scale(1.12, .84); } 48% { transform: translateY(-46px) rotate(180deg) scale(.96, 1.06); } 78% { transform: rotate(360deg) scale(1.1, .88); } 100% { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .logo img, .logo i { animation: none; } }</style>
+<main><div class="logo" id="l"><i></i><i></i><i></i><img src="/_off/logo" alt=""></div><h1>Sem conexão</h1><p>Não consegui falar com o Bismuto. Continuo tentando, e a página volta sozinha.</p><a href="">Tentar de novo</a></main>
+<script>const l=document.getElementById('l'),i=l.querySelector('img');l.onclick=()=>{i.classList.remove('pulo');void i.offsetWidth;i.classList.add('pulo')};i.onanimationend=()=>i.classList.remove('pulo');
+setInterval(()=>fetch('/api/config',{cache:'no-store'}).then((r)=>{if(r.ok)location.reload()}).catch(()=>{}),5000)</script></html>`;
+self.addEventListener('message', (e) => { if (e.data && e.data.t === 'logo' && /^\/images\/logo[\w-]*\.png$/.test(e.data.src)) e.waitUntil(keep('/_off/logo', e.data.src)); });
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (url.origin !== location.origin || e.request.method !== 'GET') return;
+  if (url.pathname.startsWith('/_off/')) return e.respondWith(caches.match(url.pathname).then((r) => r || new Response('', { status: 404 })));
   if (url.pathname.startsWith('/_chat/f/')) return e.respondWith(file(e, url));
   if (e.request.mode === 'navigate') e.respondWith(fetch(e.request).catch(() => new Response(OFF, { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } })));
 });

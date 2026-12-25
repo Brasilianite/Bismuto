@@ -237,6 +237,7 @@ menuBox.setAttribute('role', 'menu');
 /** Menu preso a `anchor`. items: [{ icon, label, hint, bad, on, run }] */
 let menuAt = 0;
 function menu(anchor, items) {
+  if (BzEmojis.again(menuBox, anchor)) return;
   menuAt = scrollY;
   const host = anchor.closest('dialog[open]') || document.body;
   if (menuBox.parentNode !== host) host.append(menuBox);
@@ -395,6 +396,7 @@ gifPick.className = 'gifpop';
 gifPick.popover = 'auto';
 gifPick.innerHTML = '<div class="ehead"><input type="search" placeholder="Buscar no KLIPY" aria-label="Buscar GIF no KLIPY" maxlength="100" /></div><div class="elist"></div><a class="gif-by" href="https://klipy.com" target="_blank" rel="noreferrer">GIFs do KLIPY</a>';
 function pickGif(anchor, cb) {
+  if (BzEmojis.again(gifPick, anchor)) return;
   const host = anchor.closest('dialog[open]') || document.body;
   host.append(gifPick);
   const [q, list] = [$('input', gifPick), $('.elist', gifPick)];
@@ -453,6 +455,7 @@ function applyLook() {
   S.season = c.try || (now ? now.art : ''); // `try`: experimentando uma data fora de época
   BzThemes.mouse = c.mouse !== false && matchMedia('(pointer: fine)').matches;
   BzThemes.apply(S.look, S.season);
+  navigator.serviceWorker?.controller?.postMessage({ t: 'logo', src: '/images/' + BzThemes.logo(S.season) }); // a da página de sem internet
   if (window.BzSnow) BzSnow.sync();
   if (window.BzCall) BzCall.look();
 }
@@ -465,6 +468,7 @@ emojiPop.className = 'emojipop';
 emojiPop.popover = 'auto';
 emojiPop.innerHTML = '<div class="ehead"><input type="search" placeholder="Buscar emoji" aria-label="Buscar emoji" maxlength="40" /></div><div class="elist"></div>';
 function pickEmoji(anchor, cb) {
+  if (BzEmojis.again(emojiPop, anchor)) return;
   (anchor.closest('dialog[open]') || document.body).append(emojiPop);
   const [q, list] = [$('input', emojiPop), $('.elist', emojiPop)];
   const grid = (l) => `<div class="egrid">${l.map((e) => `<button type="button" data-e="${esc(e.emoji)}" title="${esc(e.title)}" aria-label="${esc(e.title)}">${esc(e.emoji)}</button>`).join('')}</div>`;

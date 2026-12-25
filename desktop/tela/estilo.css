@@ -14,7 +14,25 @@ input { width: 100%; min-height: 48px; padding: 10px 16px; border: 1px solid #4B
 :focus-visible { outline: 3px solid #A1A60A; outline-offset: 2px; }
 .inicio { display: grid; place-items: center; padding: 32px; }
 .inicio form { width: min(400px, 100%); display: flex; flex-direction: column; gap: 14px; }
-.inicio img { width: 112px; margin-left: -6px; }
+[hidden] { display: none !important; }
+.link { min-height: 40px; background: none; color: #C9E58A; font-weight: 400; }
+.inicio .logo { margin-left: -12px; }
+.falha form { align-items: center; text-align: center; }
+.falha form > :is(label, button:not(.link)) { width: 100%; }
+.falha form > label { text-align: left; }
+.falha .logo, .abrindo .logo { margin: 0 auto 18px; }
+.abrindo form > :not(.logo) { display: none; }
+body:not(.falha, .abrindo) .logo i { display: none; }
+.logo { position: relative; width: 132px; height: 132px; display: grid; place-items: center; cursor: pointer; }
+.logo img { position: relative; width: 116px; height: 116px; margin: 0; object-fit: contain; animation: boia 3.2s ease-in-out infinite; }
+.logo img.pulo { animation: pulo .9s cubic-bezier(.3, .7, .3, 1); }
+.logo i { position: absolute; inset: 14px; border: 2px solid #A9D943; border-radius: 50%; opacity: 0; animation: sinal 3.2s ease-out infinite; }
+.logo i:nth-child(2) { animation-delay: .5s; }
+.logo i:nth-child(3) { animation-delay: 1s; }
+@keyframes boia { 0%, 100% { transform: translateY(4px) rotate(-3deg); } 50% { transform: translateY(-9px) rotate(3deg); } }
+@keyframes sinal { 0% { transform: scale(.55); opacity: 0; } 25% { opacity: .55; } 80%, 100% { transform: scale(1.75); opacity: 0; } }
+@keyframes pulo { 0% { transform: none; } 18% { transform: scale(1.12, .84); } 48% { transform: translateY(-46px) rotate(180deg) scale(.96, 1.06); } 78% { transform: rotate(360deg) scale(1.1, .88); } 100% { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .logo img, .logo i { animation: none; } }
 label { display: flex; flex-direction: column; gap: 6px; font-size: 15px; }
 #erro { color: #FF9C8F; }
 #erro:empty { display: none; }

@@ -30,11 +30,48 @@ function show() {
   win.show();
   win.focus();
 }
-const load = () => (cfg.url ? win.loadURL(cfg.url) : win.loadFile(TELA)).catch(() => {}); // a falha chega em did-fail-load
+// ---------- achar o Bismuto ----------
+const LOCAL = 'http://localhost:8790/'; // quando ele é hospedado neste mesmo computador
+/** As configurações públicas do Bismuto em `base`, ou null se não tiver um lá. */
+async function ask(base, ms = 12000) {
+  try {
+    const j = await (await fetch(base + 'api/config', { signal: AbortSignal.timeout(ms) })).json();
+    return j && typeof j === 'object' && 'firebase' in j ? j : null;
+  } catch { return null; }
+}
+const projectOf = (j) => j?.firebase?.projectId || '';
+/** O endereço guardado, se ainda responde. O do túnel de teste muda toda vez: se o Bismuto está neste computador, fica com o daqui. */
+async function find() {
+  const here = home() === new URL(LOCAL).origin ? Promise.resolve(null) : ask(LOCAL, 2500);
+  const j = await ask(cfg.url);
+  if (j) { if (projectOf(j) !== cfg.project) save({ project: projectOf(j) }); return cfg.url; }
+  const near = await here;
+  if (!near || (cfg.project && cfg.project !== projectOf(near))) return '';
+  save({ url: LOCAL, project: projectOf(near) });
+  return LOCAL;
+}
+let opening = null;
+/** Abre o Bismuto, ou a tela de sem conexão, que fica tentando. Só uma tentativa por vez. */
+const open = (quiet = false) => (opening ||= (async () => {
+  if (!quiet) await win?.loadFile(TELA, { query: { abrindo: '1' } }).catch(() => {});
+  const url = await find();
+  if (!win) return false;
+  if (url) win.loadURL(url).catch(() => {}); // a falha chega em did-fail-load
+  else if (!quiet) win.loadFile(TELA, { query: { falha: '1', url: cfg.url } }).catch(() => {});
+  return !!url;
+})().finally(() => { opening = null; }));
+const load = () => (cfg.url ? open() : win.loadFile(TELA).catch(() => {}));
+const lost = () => { if (!opening) win?.loadFile(TELA, { query: { falha: '1', url: cfg.url } }).catch(() => {}); };
+
+/** Os botões da janela ficam por cima da página, sem barra. A cor deles segue a tela. */
+const BAR = 36;
+const buttons = (dark) => ({ color: '#00000000', symbolColor: dark ? '#F8F7F1' : '#26352B', height: BAR });
+const ICON = path.join(__dirname, process.platform === 'win32' ? 'icon.ico' : 'icon.png');
 function createWindow() {
   const b = cfg.bounds || {};
   win = new BrowserWindow({
-    width: b.width || 1280, height: b.height || 840, minWidth: 380, minHeight: 560, title: 'Bismuto', icon: path.join(__dirname, 'icon.png'),
+    width: b.width || 1280, height: b.height || 840, minWidth: 380, minHeight: 560, title: 'Bismuto', icon: ICON,
+    titleBarStyle: 'hidden', titleBarOverlay: buttons(true),
     backgroundColor: '#18221C', autoHideMenuBar: true, show: !process.argv.includes('--escondido'),
     webPreferences: { preload: path.join(__dirname, 'janela.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: false },
   });
@@ -54,7 +91,10 @@ function createWindow() {
     return { action: 'deny' };
   });
   wc.on('will-navigate', (e) => { if (!isHome(e.url) && !e.url.startsWith('file:')) { e.preventDefault(); outside(e.url); } });
-  wc.on('did-fail-load', (_e, code, _d, url, main) => { if (main && code !== -3 && isHome(url)) win.loadFile(TELA, { query: { falha: '1', url: cfg.url } }); });
+  wc.on('did-fail-load', (_e, code, _d, url, main) => { if (main && code !== -3 && isHome(url)) lost(); });
+  // a página de sem internet do próprio site responde 503: aqui quem cuida disso é o app
+  wc.on('did-navigate', (_e, url, code) => { if (code === 503 && isHome(url)) lost(); });
+  for (const [ev, on] of [['enter-full-screen', true], ['leave-full-screen', false]]) win.on(ev, () => wc.send('cheia', on));
   wc.on('context-menu', (_e, p) => {
     const items = [];
     if (p.isEditable) items.push({ role: 'cut', label: 'Recortar' }, { role: 'copy', label: 'Copiar' }, { role: 'paste', label: 'Colar' });
@@ -126,7 +166,7 @@ let picking = null;
 async function pickScreen(cb) {
   if (picking) picking.done(null);
   const list = await desktopCapturer.getSources({ types: ['screen', 'window'], thumbnailSize: { width: 320, height: 180 } });
-  const w = new BrowserWindow({ parent: win || undefined, modal: true, width: 760, height: 560, resizable: false, minimizable: false, title: 'Compartilhar a tela', backgroundColor: '#18221C', autoHideMenuBar: true, webPreferences: { preload: path.join(__dirname, 'janela.js'), contextIsolation: true, sandbox: true } });
+  const w = new BrowserWindow({ parent: win || undefined, modal: true, width: 760, height: 560, resizable: false, minimizable: false, title: 'Compartilhar a tela', frame: false, icon: ICON, backgroundColor: '#18221C', autoHideMenuBar: true, webPreferences: { preload: path.join(__dirname, 'janela.js'), contextIsolation: true, sandbox: true } });
   let over = false;
   const done = (id) => {
     if (over) return;
@@ -149,17 +189,18 @@ ipcMain.on('versao', (e) => { e.returnValue = app.getVersion(); });
 ipcMain.on('contador', (e, n) => { if (fromHome(e)) setBadge(n); });
 ipcMain.on('mostrar', (e) => { if (fromHome(e)) show(); });
 ipcMain.on('atualizar', (e) => { if (fromHome(e)) look(true); });
+ipcMain.on('barra', (e, dark) => { if (win && e.sender === win.webContents && process.platform !== 'darwin') win.setTitleBarOverlay(buttons(!!dark)); });
+ipcMain.handle('tentar', (e) => (fromTela(e) && cfg.url ? open(true) : false));
 ipcMain.handle('endereco', async (e, text) => {
   if (!fromTela(e)) return { error: 'Não permitido' };
   let url;
   try { url = new URL(/^https?:\/\//i.test(text) ? text : (/^(localhost|127\.0\.0\.1)([:/]|$)/i.test(text) ? 'http://' : 'https://') + text); } catch { return { error: 'Confira o endereço' }; }
   if (url.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(url.hostname)) url.protocol = 'https:';
-  try {
-    const r = await fetch(url.origin + '/api/config', { signal: AbortSignal.timeout(12000) });
-    const j = await r.json();
-    if (!('firebase' in j)) throw new Error();
-  } catch { return { error: 'Não achei um Bismuto nesse endereço' }; }
-  save({ url: url.origin + '/' });
+  const local = url.origin === new URL(LOCAL).origin;
+  const [j, near] = await Promise.all([ask(url.origin + '/'), local ? null : ask(LOCAL, 2500)]);
+  if (!j) return { error: 'Não achei um Bismuto nesse endereço. Se ele foi ligado de novo, o endereço mudou: peça o novo' };
+  // o mesmo Bismuto hospedado aqui: o endereço local não muda nunca
+  save({ url: near && projectOf(near) === projectOf(j) ? LOCAL : url.origin + '/', project: projectOf(j) });
   win.loadURL(cfg.url + (/^\/convite\/[\w-]+$/.test(url.pathname) ? url.pathname.slice(1) : '')).catch(() => {});
   return {};
 });
@@ -180,7 +221,7 @@ else {
     session.defaultSession.setPermissionRequestHandler((_wc, what, cb, d) => cb(isHome(d.requestingUrl) && ok.includes(what)));
     session.defaultSession.setPermissionCheckHandler((_wc, what, origin) => isHome(origin) && ok.includes(what));
     session.defaultSession.setDisplayMediaRequestHandler((r, cb) => { if (r.frame && isHome(r.frame.url)) pickScreen(cb).catch(() => cb(null)); else cb(null); }, { useSystemPicker: true });
-    tray = new Tray(nativeImage.createFromPath(path.join(__dirname, 'icon.png')).resize({ width: 32, height: 32 }));
+    tray = new Tray(process.platform === 'win32' ? ICON : nativeImage.createFromPath(ICON).resize({ width: 32, height: 32 }));
     tray.on('click', show);
     drawTray();
     setBadge(0);

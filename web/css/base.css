@@ -5,6 +5,8 @@
 @font-face { font-family: 'Glacial Indifference'; src: url('/fonts/GlacialIndifference-Regular.woff2') format('woff2'); font-weight: 400; font-display: swap; }
 @font-face { font-family: 'Glacial Indifference'; src: url('/fonts/GlacialIndifference-Bold.woff2') format('woff2'); font-weight: 600 800; font-display: swap; }
 :root {
+  --bar: 0px; /* no app de computador, a faixa de arrastar com os botões da janela */
+  --vh: calc(100dvh - var(--bar));
   --lima: #A9D943; --oliva: #A1A60A; --luz: #F0F2AC; --areia: #F2EED8; --floresta: #26352B; --floresta-2: #1f7a43;
   --font: 'Glacial Indifference', 'Trebuchet MS', sans-serif; --font-display: var(--font); --mono: ui-monospace, Consolas, monospace;
   --brand: var(--lima); --on-brand: var(--floresta); --grad: var(--lima);
@@ -25,7 +27,10 @@ html[data-theme="escuro"] {
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
-html { cursor: var(--cur-arrow, auto); scrollbar-color: var(--line-2) transparent; scrollbar-width: thin; -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; }
+.janela body { padding-top: var(--bar); }
+.bz-barra { background: var(--bg); }
+body:has(> .gate:not(.hidden)) .bz-barra { background: none; }
+html { scrollbar-gutter: stable; cursor: var(--cur-arrow, auto); scrollbar-color: var(--line-2) transparent; scrollbar-width: thin; -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 15.5px/1.5 var(--font); -webkit-font-smoothing: antialiased; }
 .hidden, [hidden] { display: none !important; }
 ::selection { background: color-mix(in srgb, var(--lima) 50%, transparent); }

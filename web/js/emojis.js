@@ -25,7 +25,20 @@
   }
 
   /** Abre o painel embaixo do botão ou, sem espaço, em cima. */
+  // o clique fora fecha o menu antes do click chegar no botão: aqui fica de quem ele era quando o dedo desceu
+  const owner = new Map();
+  let was = [];
+  document.addEventListener('pointerdown', (e) => { was = [...owner].filter(([p, a]) => p.matches(':popover-open') && a.contains(e.target)); }, true);
+  /** Segundo clique no mesmo botão: fecha o menu dele e devolve true, pra não abrir de novo. */
+  function again(pop, input) {
+    const yes = was.some(([p, a]) => p === pop && a === input) || (pop.matches(':popover-open') && owner.get(pop) === input);
+    was = [];
+    if (yes && pop.matches(':popover-open')) pop.hidePopover();
+    return yes;
+  }
+
   function place(pop, input) {
+    owner.set(pop, input);
     pop.showPopover();
     // medidas em px de tela; o left/top é multiplicado pelo zoom do app, por isso a divisão
     const zoom = pop.currentCSSZoom || 1;
@@ -105,5 +118,5 @@
     window.addEventListener('resize', () => { if (isOpen()) pop.hidePopover(); });
   }
 
-  window.BzEmojis = { LIST, search, attach, place, fold };
+  window.BzEmojis = { LIST, search, attach, place, again, fold };
 })();
