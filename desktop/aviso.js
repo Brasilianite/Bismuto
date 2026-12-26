@@ -15,7 +15,7 @@ function createNotices({ owner, icon }) {
     const on = parent && parent.isVisible() && !parent.isMinimized() ? parent : undefined;
     const w = new BrowserWindow({
       parent: on, modal: !!on, width: 440, height: 340, useContentSize: true, show: false, frame: false, resizable: false, minimizable: false, maximizable: false, fullscreenable: false,
-      title, icon, backgroundColor: '#212F27',
+      title, icon, backgroundColor: '#202635',
       webPreferences: { preload: path.join(__dirname, 'janela.js'), contextIsolation: true, sandbox: true, nodeIntegration: false },
     });
     const id = w.webContents.id;

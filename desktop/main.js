@@ -175,7 +175,7 @@ function createWindow() {
   win = new BrowserWindow({
     width: b.width || 1280, height: b.height || 840, minWidth: 380, minHeight: 560, title: 'Bismuto', icon: ICON,
     titleBarStyle: 'hidden', titleBarOverlay: MAC,
-    backgroundColor: '#18221C', autoHideMenuBar: true, show: !process.argv.includes('--escondido'),
+    backgroundColor: '#151925', autoHideMenuBar: true, show: !process.argv.includes('--escondido'),
     webPreferences: { preload: path.join(__dirname, 'janela.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: false },
   });
   if (!MAC) addBar();
@@ -288,26 +288,29 @@ async function look(asked = false) {
 
 // ---------- escolher o que mostrar na chamada ----------
 let picking = null;
-async function pickScreen(cb) {
+/** `audio`: a página também quer o som. No Windows dá pra mandar o do computador inteiro; a página é que tira o do próprio Bismuto. */
+async function pickScreen(cb, audio) {
   if (picking) picking.done(null);
   const list = await desktopCapturer.getSources({ types: ['screen', 'window'], thumbnailSize: { width: 320, height: 180 } });
-  const w = new BrowserWindow({ parent: win || undefined, modal: true, width: 760, height: 560, resizable: false, minimizable: false, title: 'Compartilhar a tela', frame: false, icon: ICON, backgroundColor: '#18221C', autoHideMenuBar: true, webPreferences: { preload: path.join(__dirname, 'janela.js'), contextIsolation: true, sandbox: true } });
+  const w = new BrowserWindow({ parent: win || undefined, modal: true, width: 760, height: 560, resizable: false, minimizable: false, title: 'Compartilhar a tela', frame: false, icon: ICON, backgroundColor: '#151925', autoHideMenuBar: true, webPreferences: { preload: path.join(__dirname, 'janela.js'), contextIsolation: true, sandbox: true } });
+  const canHear = !!audio && process.platform === 'win32';
   let over = false;
-  const done = (id) => {
+  const done = (id, sound) => {
     if (over) return;
     over = true;
     picking = null;
     const s = list.find((x) => x.id === id);
-    try { cb(s ? { video: s } : null); } catch { /* sem escolha: a página recebe a recusa */ }
+    try { cb(s ? { video: s, ...(sound && canHear ? { audio: 'loopback' } : {}) } : null); } catch { /* sem escolha: a página recebe a recusa */ }
     if (!w.isDestroyed()) w.close();
   };
-  picking = { id: w.webContents.id, done, list: list.filter((s) => !s.thumbnail.isEmpty() && s.name !== 'Compartilhar a tela').map((s) => ({ id: s.id, name: s.name, screen: s.id.startsWith('screen:'), pic: s.thumbnail.toDataURL() })) };
+  picking = { id: w.webContents.id, done, sound: canHear, list: list.filter((s) => !s.thumbnail.isEmpty() && s.name !== 'Compartilhar a tela').map((s) => ({ id: s.id, name: s.name, screen: s.id.startsWith('screen:'), pic: s.thumbnail.toDataURL() })) };
   w.on('closed', () => done(null));
   w.loadFile(path.join(__dirname, 'tela', 'escolher.html'));
 }
 const picker = (e) => picking && e.sender.id === picking.id;
 ipcMain.handle('telas', (e) => (picker(e) ? picking.list : []));
-ipcMain.on('tela', (e, id) => { if (picker(e)) picking.done(id); });
+ipcMain.handle('telas-som', (e) => picker(e) && picking.sound);
+ipcMain.on('tela', (e, id, sound) => { if (picker(e)) picking.done(id, sound === true); });
 
 // ---------- conversa com a página ----------
 ipcMain.on('versao', (e) => { e.returnValue = app.getVersion(); });
@@ -358,6 +361,18 @@ ipcMain.handle('ligar', async (e) => {
     return { ok: true };
   } catch (x) { return { error: x.message }; }
 });
+/*
+ * Os ajustes de desenvolvedor de quem hospeda por aqui. A página só fala com o servidor deste computador se foi ele que a
+ * entregou: aberta de outro Bismuto, ela não vê nem mexe em nada.
+ */
+const fromOwn = (e) => fromHome(e) && !!cfg.casa && [local(), host.site].some((u) => { try { return new URL(u).origin === home(); } catch { return false; } });
+ipcMain.handle('casa-ver', (e) => (fromOwn(e) ? { state: host.state, dir: cfg.casa, auto: !!cfg.ligar } : null));
+ipcMain.handle('casa-fazer', (e, what) => {
+  if (!fromOwn(e)) return;
+  if (what === 'pasta') shell.openPath(cfg.casa);
+  if (what === 'registro' && fs.existsSync(LOG)) shell.openPath(LOG);
+  if (what === 'ligar-junto' || what === 'nao-ligar') { save({ ligar: what === 'ligar-junto' }); drawTray(); }
+});
 ipcMain.on('sozinho', (e, on) => { if (fromTela(e)) save({ auto: !!on }); });
 let told = false; // já avisei que ele voltou
 /** Procura o Bismuto. Com `enter`, já abre; sem, só diz se ele voltou, e avisa quem está em outra janela. */
@@ -402,7 +417,7 @@ else {
     const ok = ['media', 'notifications', 'fullscreen', 'clipboard-sanitized-write', 'clipboard-read', 'display-capture', 'speaker-selection', 'persistent-storage', 'window-management'];
     session.defaultSession.setPermissionRequestHandler((wc, what, cb, d) => cb(ok.includes(what) && (isHome(d.requestingUrl) || (what === 'fullscreen' && calls.has(wc)))));
     session.defaultSession.setPermissionCheckHandler((_wc, what, origin) => isHome(origin) && ok.includes(what));
-    session.defaultSession.setDisplayMediaRequestHandler((r, cb) => { if (r.frame && isHome(r.frame.url)) pickScreen(cb).catch(() => cb(null)); else cb(null); }, { useSystemPicker: true });
+    session.defaultSession.setDisplayMediaRequestHandler((r, cb) => { if (r.frame && isHome(r.frame.url)) pickScreen(cb, r.audioRequested).catch(() => cb(null)); else cb(null); }, { useSystemPicker: true });
     tray = new Tray(process.platform === 'win32' ? ICON : nativeImage.createFromPath(ICON).resize({ width: 32, height: 32 }));
     tray.on('click', show);
     if (cfg.casa && (cfg.ligar || cfg.religar)) { save({ religar: false }); hostAlone(); }
