@@ -1,5 +1,18 @@
 # Novidades do Bismuto
 
+## 1.0.11, 26/12/2026
+
+Agora dá pra ter o seu próprio Bismuto só com o app.
+
+- **Hospedar neste computador** virou uma instalação guiada: o app explica o que é hospedar, pergunta se você tem certeza e acompanha cada passo do Firebase
+- Não precisa mais baixar o projeto, instalar o Node.js nem mexer em arquivo: o servidor já vem dentro do app, e o túnel ele baixa sozinho
+- A tela inicial explica que cada Bismuto é separado, com as próprias contas
+
+### Pra quem hospeda
+
+- Quem já hospeda continua igual, com a mesma pasta e os mesmos dados. Pra trazer esta versão, atualize em Administração
+- O servidor instalado pelo app se atualiza junto com ele
+
 ## 1.0.10, 26/12/2026
 
 Uns acertos no visual e no perfil.
