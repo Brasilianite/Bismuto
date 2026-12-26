@@ -1,28 +1,21 @@
-Ajustes novos com busca, grupos com stickers e administradores, e reações com som nas chamadas.
+As janelas do app agora combinam com o seu tema.
 
 ## O que mudou
 
-- **Ajustes** refeitos como um documento, com busca nos títulos, e **todas as opções de chamada** num lugar só
-- **Sobre**, com a história do Bismuto e as novidades de cada versão
-- **Volume da transmissão** separado do volume da voz da pessoa
-- Quem compartilha a tela pode mandar o **som do computador**, e o som do Bismuto fica de fora pra ninguém se ouvir de volta
-- **Cor das suas mensagens** do jeito que você quiser, sem mudar o tema
-- **Grupos** com vários administradores, permissões e até 60 **stickers** próprios
-- **Reações na chamada**: 10 emojis e 13 sons, que dá pra desligar em Ajustes, Chamadas
-- As telas e as abas do perfil ficam prontas e não recarregam quando você volta. Pra buscar de novo, tem o botão de atualizar
-- **Animações** novas em todo o Bismuto: troca de tela, publicações, conversas, chamadas e momentos
-- O tema **Bismuto** agora é o padrão. Quem já tinha escolhido outro continua com ele
+- Os avisos do app, a escolha do que compartilhar e a tela de sem conexão agora usam as **cores do seu tema**
+- O **#** dos títulos em Ajustes ficou do tamanho do título e mais grosso
+- A borda dos avisos do app vai até o fim da janela
 
 ## Pra quem hospeda
 
-- Pra estas novidades valerem pra todo mundo, atualize também o servidor, em Administração
-- No computador que hospeda, seis cliques em Sobre abrem os ajustes de desenvolvedor, com o estado do servidor, cópia na hora e religar
+- Desligar ou religar o servidor não deixa mais um erro no registro
+- O # novo dos títulos vem do servidor. Pra ele aparecer pra todo mundo, atualize também em Administração
 
 ## Como instalar
 
 Quem já tem o app recebe o aviso e atualiza por ele. Pra instalar do zero:
 
-1. Baixe o **Bismuto-Setup-1.0.7.exe**, aqui embaixo em Assets.
+1. Baixe o **Bismuto-Setup-1.0.8.exe**, aqui embaixo em Assets.
 2. Abra o arquivo. O Windows pode mostrar um aviso azul, porque o instalador ainda não tem assinatura digital: clique em **Mais informações** e em **Executar assim mesmo**.
 3. Quando o app abrir, cole o link de convite que te mandaram.
 

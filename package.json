@@ -1,6 +1,6 @@
 {
   "name": "bismuto",
-  "version": "1.0.7",
+  "version": "1.0.8",
   "description": "Uma rede social fácil e \"secreta\", com conversas cifradas, chamadas e compartilhamento de tela, no seu próprio computador",
   "private": true,
   "repository": { "type": "git", "url": "https://github.com/Brasilianite/Bismuto.git" },

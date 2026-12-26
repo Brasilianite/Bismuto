@@ -1,5 +1,18 @@
 # Novidades do Bismuto
 
+## 1.0.8, 26/12/2026
+
+As janelas do app agora combinam com o seu tema.
+
+- Os avisos do app, a escolha do que compartilhar e a tela de sem conexão agora usam as **cores do seu tema**
+- O **#** dos títulos em Ajustes ficou do tamanho do título e mais grosso
+- A borda dos avisos do app vai até o fim da janela
+
+### Pra quem hospeda
+
+- Desligar ou religar o servidor não deixa mais um erro no registro
+- O # novo dos títulos vem do servidor. Pra ele aparecer pra todo mundo, atualize também em Administração
+
 ## 1.0.7, 26/12/2026
 
 Ajustes novos com busca, grupos com stickers e administradores, e reações com som nas chamadas.
