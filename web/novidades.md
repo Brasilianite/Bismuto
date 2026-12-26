@@ -1,5 +1,20 @@
 # Novidades do Bismuto
 
+## 1.0.12, 26/12/2026
+
+O Bismuto chegou no Android, e a chamada ficou mais fácil de controlar.
+
+- **App pro Android**, com as chamadas, os avisos enquanto ele está aberto e o mesmo login, mesmo quando o endereço muda
+- A janelinha da chamada tem os **botões do Windows na própria faixa**, sem a barra branca em cima
+- **Botão direito em alguém na chamada** abre os volumes: voz, transmissão e os sons que a pessoa toca. No celular, segure o dedo nela
+- Os sons da chamada agora são só **gravações de verdade**, bem mais baixos, e o volume deles tem controle na mesa e em Ajustes. O disco riscado saiu
+- O **mouse do Bismuto muda de cor**: escolha em Ajustes, Aparência
+
+### Pra quem hospeda
+
+- Dá pra ter um **endereço fixo e grátis** no Cloudflare Pages, que abre o seu Bismuto em qualquer navegador e não muda quando o túnel liga de novo. O passo a passo está no README
+- Atualize o servidor em Administração pra tudo isso valer
+
 ## 1.0.11, 26/12/2026
 
 Agora dá pra ter o seu próprio Bismuto só com o app.

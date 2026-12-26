@@ -16,7 +16,7 @@ Você liga o Bismuto no seu computador, chama as pessoas por convite, e as publi
 - **Grupos** com administradores, permissões e stickers próprios, e **reações e sons** em qualquer chamada.
 - **Chamadas** de voz e vídeo com compartilhamento de tela.
 - **Logo vestida pra cada data**, com neve no Natal que junta no fundo da tela.
-- Tema claro e escuro, no computador e no celular, e um app pro Windows.
+- Tema claro e escuro, no computador e no celular, e apps pro Windows e pro Android.
 
 ## Cada Bismuto é separado
 
@@ -37,6 +37,18 @@ Não existe um Bismuto central. Cada pessoa que hospeda tem o seu, com as própr
 A configuração, os dados e as cópias de segurança ficam na pasta `Bismuto`, dentro da sua pasta de usuário. O servidor se atualiza junto com o app. O ícone perto do relógio desliga, copia o endereço da internet e mostra o registro. Fechar a janela não desliga nada. Sair do app desliga.
 
 O resto deste README serve pra quem hospeda pelo código. As opções do `bismuto.config.json` e do `.env` valem pros dois: no app, os arquivos ficam nessa pasta `Bismuto`.
+
+## App pro Android
+
+O `.apk` fica em [Releases](https://github.com/Brasilianite/Bismuto/releases). Baixe pelo celular, abra o arquivo e deixe o navegador instalar apps quando o Android perguntar. Na primeira tela, cole o endereço ou o convite.
+
+Ele abre o Bismuto por um endereço interno que não muda, então o login e as conversas continuam quando o link do túnel troca. Durante uma chamada, o microfone segue ligado com a tela apagada. Com o app fechado ele não recebe avisos, porque não usa o serviço de notificações do Google.
+
+Pra montar o seu, a partir do código:
+
+1. `npm run chave-android` cria a chave que assina o app e mostra os dois segredos pra colocar no GitHub. **Guarde uma cópia dela**: sem a mesma chave, ninguém consegue atualizar por cima.
+2. A cada etiqueta `v1.2.3`, o GitHub monta o instalador do Windows e o APK e põe os dois na página de versões.
+3. `npm run test:android` testa a ponte do app contra um servidor de verdade, sem precisar de celular.
 
 ## Hospedar pelo código
 
@@ -75,7 +87,7 @@ O endereço de teste muda toda vez que o Bismuto liga. Com o ponto de encontro, 
 2. Em **Regras**, cole o conteúdo de `firestore.rules` e publique.
 3. Deixe o login por **E-mail/senha** ligado: o servidor cria uma conta só dele (`ponto-...@bismuto.invalid`) pra poder gravar. Não apague ela em **Authentication**.
 
-O endereço vai cifrado e assinado, e a chave só chega a quem tem conta no seu Bismuto. Quem for removido ainda consegue descobrir o endereço, mas não entrar. Vale pro app de computador: no navegador, só um domínio próprio mantém tudo igual.
+O endereço vai cifrado e assinado, e a chave só chega a quem tem conta no seu Bismuto. Quem for removido ainda consegue descobrir o endereço, mas não entrar. Vale pros apps. No navegador, use o endereço fixo do Cloudflare Pages, mais abaixo, ou um domínio próprio.
 
 ## Colocar na internet com o Cloudflare Tunnel
 
@@ -102,9 +114,11 @@ O `npm start` liga o servidor e o túnel juntos. O token é segredo: o `bismuto.
 
 O plano grátis da Cloudflare aceita até 100 MB por envio. O Bismuto manda os arquivos em pedaços, então isso não atrapalha.
 
-## Site de criar conta no Cloudflare Pages (opcional)
+## Endereço fixo e grátis no Cloudflare Pages (opcional)
 
-Um endereço fixo e grátis só pra criar a conta. Ele fala só com o Firebase: publicações, conversas e perfis continuam no computador de quem hospeda.
+Um endereço `.pages.dev` que abre o seu Bismuto em qualquer navegador e nunca muda, mesmo com o endereço de teste do túnel trocando. O site só leva os pedidos: ele acha o servidor pelo ponto de encontro, confere a assinatura e repassa. Publicações, conversas e perfis continuam no computador de quem hospeda, e com ele desligado o site mostra uma página de fora do ar.
+
+Precisa do ponto de encontro ligado e tem que ser montado onde está a pasta `data` do servidor, porque a chave sai dela. Sem isso, o comando monta só um site de criar conta.
 
 ```
 npm run conta -- publicar
@@ -115,7 +129,9 @@ Na primeira vez o navegador abre pra você entrar na Cloudflare, e o projeto é 
 1. No Firebase, coloque o endereço `.pages.dev` que apareceu nos domínios autorizados.
 2. No `bismuto.config.json`, coloque `"signupUrl": "https://o-endereco.pages.dev"` e ligue o Bismuto de novo. O botão de criar conta do app passa a abrir esse site.
 
-Quem cria a conta por lá ainda precisa do convite e do endereço do seu Bismuto pra entrar.
+Os convites passam a sair com esse endereço, e o login com o Google funciona por ele. Qualquer pessoa que souber o endereço vê a tela de entrada, mas criar conta continua dependendo de convite. O plano grátis da Cloudflare aceita 100 mil pedidos por dia.
+
+A pasta `dist/conta` leva a chave do ponto de encontro, então não mande ela pra ninguém. Publicar de novo só é preciso quando este código mudar.
 
 ## Chamadas em qualquer rede
 
