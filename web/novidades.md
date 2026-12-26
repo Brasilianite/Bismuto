@@ -1,5 +1,17 @@
 # Novidades do Bismuto
 
+## 1.0.10, 26/12/2026
+
+Uns acertos no visual e no perfil.
+
+- A logo da tela sem conexão agora dá a **volta completa** quando você clica nela
+- O **#** dos títulos em Ajustes foi redesenhado: grosso, com o furo aberto e nítido em qualquer tamanho
+- O perfil não tem mais escolha de cor. Quem está sem foto fica com uma cor automática
+
+### Pra quem hospeda
+
+- O # e o perfil vêm do servidor: atualize em Administração. Ele religa, e quem usa o app 1.0.9 ou mais novo volta sozinho
+
 ## 1.0.9, 26/12/2026
 
 O app acha o seu Bismuto sozinho, mesmo quando o link dele muda.
