@@ -1,5 +1,19 @@
 # Novidades do Bismuto
 
+## 1.0.9, 26/12/2026
+
+O app acha o seu Bismuto sozinho, mesmo quando o link dele muda.
+
+- Quando o link do Bismuto muda, o app **acha o novo e entra sozinho**, sem ninguém mandar link
+- Seu login, seus ajustes e as chaves das suas conversas **continuam os mesmos** no link novo
+- A tela de sem conexão mostra de quem é o Bismuto e, se precisar do link novo, já traz o campo pra colar
+
+### Pra quem hospeda
+
+- O **ponto de encontro** guarda o endereço atual, cifrado, no Firestore do seu projeto. O README mostra como ligar
+- Atualize e religue o servidor. Depois, cada pessoa atualiza o app e entra uma última vez pelo link novo, tocando em **É o mesmo**
+- No navegador e no celular o link novo ainda pede login
+
 ## 1.0.8, 26/12/2026
 
 As janelas do app agora combinam com o seu tema.
