@@ -91,13 +91,15 @@ body{margin:0;min-height:100vh;display:grid;place-items:center;background:#15192
 .logo { margin: 0 auto; }
 .logo { position: relative; width: 132px; height: 132px; display: grid; place-items: center; cursor: pointer; }
 .logo img { position: relative; width: 116px; height: 116px; margin: 0; object-fit: contain; animation: boia 3.2s ease-in-out infinite; }
-.logo img.pulo { animation: pulo .9s cubic-bezier(.3, .7, .3, 1); }
+.logo img.pulo { animation: pulo .95s, volta .95s; }
 .logo i { position: absolute; inset: 14px; border: 2px solid #89E7E6; border-radius: 50%; opacity: 0; animation: sinal 3.2s ease-out infinite; }
 .logo i:nth-child(2) { animation-delay: .5s; }
 .logo i:nth-child(3) { animation-delay: 1s; }
 @keyframes boia { 0%, 100% { transform: translateY(4px) rotate(-3deg); } 50% { transform: translateY(-9px) rotate(3deg); } }
 @keyframes sinal { 0% { transform: scale(.55); opacity: 0; } 25% { opacity: .55; } 80%, 100% { transform: scale(1.75); opacity: 0; } }
-@keyframes pulo { 0% { transform: none; } 18% { transform: scale(1.12, .84); } 48% { transform: translateY(-46px) rotate(180deg) scale(.96, 1.06); } 78% { transform: rotate(360deg) scale(1.1, .88); } 100% { transform: rotate(360deg); } }
+@keyframes pulo { 0% { transform: translateY(0) scale(1, 1); animation-timing-function: ease-out; } 16% { transform: translateY(0) scale(1.12, .84); animation-timing-function: cubic-bezier(.2, .7, .4, 1); } 46% { transform: translateY(-46px) scale(.97, 1.05); animation-timing-function: cubic-bezier(.6, 0, .8, .4); } 76% { transform: translateY(0) scale(1.1, .88); animation-timing-function: ease-out; } 100% { transform: translateY(0) scale(1, 1); } }
+/* o giro fica separado do pulo: junto, o navegador ia até 180 e voltava */
+@keyframes volta { 0%, 14% { rotate: 0deg; animation-timing-function: cubic-bezier(.35, .1, .65, .9); } 76%, 100% { rotate: 360deg; } }
 @media (prefers-reduced-motion: reduce) { .logo img, .logo i { animation: none; } }</style>
 <main><div class="logo" id="l"><i></i><i></i><i></i><img src="/_off/logo" alt=""></div><h1>Sem conexão</h1><p>Não consegui falar com o Bismuto. Continuo tentando, e a página volta sozinha.</p><a href="">Tentar de novo</a></main>
 <script>const l=document.getElementById('l'),i=l.querySelector('img');l.onclick=()=>{i.classList.remove('pulo');void i.offsetWidth;i.classList.add('pulo')};i.onanimationend=()=>i.classList.remove('pulo');
