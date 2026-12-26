@@ -43,17 +43,20 @@ window.BzCall = (() => {
   let vols = {};
   try { vols = JSON.parse(localStorage.getItem('bz.callVol')) || {}; } catch {}
   const castVol = (dev) => dev + ':scr';
+  const fxVol = (dev) => dev + ':fx'; // os sons da mesa que ela toca
+  const volOf = (key) => vols[key] ?? 1;
   /** Os volumes que a pessoa mudou, pros Ajustes. A chave é a pessoa, ou a tela dela. */
   const volumes = {
-    list: () => Object.entries(vols).filter(([, v]) => v !== 1).map(([key, vol]) => { const scr = key.endsWith(':scr'); const dev = scr ? key.slice(0, -4) : key; return { key, vol, scr, name: Chat.nameOf(dev) }; }),
+    list: () => Object.entries(vols).filter(([, v]) => v !== 1).map(([key, vol]) => { const [dev, kind = ''] = key.split(':'); return { key, vol, kind, name: Chat.nameOf(dev) }; }),
     set(key, vol) {
       vols[key] = vol;
       localStorage.setItem('bz.callVol', JSON.stringify(vols));
-      const scr = key.endsWith(':scr');
-      const p = call && call.peers.get(scr ? key.slice(0, -4) : key);
-      if (p) BzDevices.output(scr ? p.cast : p.audio, vol);
+      const [dev, kind] = key.split(':');
+      const p = call && call.peers.get(dev);
+      if (p && kind !== 'fx') BzDevices.output(kind ? p.cast : p.audio, vol);
       // quadradinho, janela da transmissão e Ajustes mostram o mesmo valor
-      for (const t of [...tiles.values(), cast && cast.w.document.body]) for (const x of t ? t.querySelectorAll('.cl-vol input') : []) if (x.dataset.vol === key && Number(x.value) !== Math.round(vol * 100)) x.value = vol * 100;
+      for (const t of [box, cast && cast.w.document.body]) for (const x of t ? t.querySelectorAll('input[data-vol]') : []) if (x.dataset.vol === key && Number(x.value) !== Math.round(vol * 100)) x.value = vol * 100;
+      mixText();
     },
     clear() { for (const k of Object.keys(vols)) volumes.set(k, 1); },
   };
@@ -197,7 +200,7 @@ window.BzCall = (() => {
     else f.innerHTML = `${BzFx.SOUNDS[v][1]}<span>${at === t ? '' : esc(dev === Chat.me ? 'Você: ' : Chat.nameOf(dev) + ': ')}${BzFx.SOUNDS[v][0]}</span>`;
     at.append(f);
     setTimeout(() => f.remove(), 2800);
-    if (k === 's' && !call.deaf) BzFx.play(v, dev === Chat.me ? 1 : vols[dev] ?? 1);
+    if (k === 's' && !call.deaf) BzFx.play(v, dev === Chat.me ? 1 : volOf(fxVol(dev)));
   }
   const known = (dev, k, v) => (k === 'e' ? BzFx.EMOJIS.includes(v) : k === 's' ? Object.hasOwn(BzFx.SOUNDS, v) && mayPlay(dev) : k === 't' && !!stickerOf(v));
   function heard(p, raw) {
@@ -224,10 +227,19 @@ window.BzCall = (() => {
     if (!tray) return;
     const own = Chat.conv(call.conv).stickers || [];
     const html = `<div class="ct-e">${BzFx.EMOJIS.map((e) => `<button type="button" data-k="e" data-v="${e}" aria-label="Reagir com ${e}">${e}</button>`).join('')}</div>
+      ${fxRow()}
       ${own.length ? `<div class="ct-t">${own.map((x) => `<button type="button" data-k="t" data-v="${esc(x.id)}" title="${esc(x.name || 'Sticker')}" aria-label="Mandar o sticker ${esc(x.name)}"><img src="${esc(Chat.fileUrl(x.id))}" alt="" /></button>`).join('')}</div>` : ''}
       ${mayPlay(Chat.me) ? `<div class="ct-s">${Object.entries(BzFx.SOUNDS).map(([id, [name, icon]]) => `<button type="button" data-k="s" data-v="${id}">${icon}<span>${name}</span></button>`).join('')}</div>` : '<p>Só os administradores tocam sons nas chamadas deste grupo</p>'}`;
-    if (html !== drawn) el.clTray.innerHTML = drawn = html;
+    if (html !== drawn && !$('[data-fxvol]:is(:active, :focus)', el.clTray)) el.clTray.innerHTML = drawn = html;
   }
+  /** O volume geral dos sons da mesa, só pra mim. */
+  const fxRow = () => `<label class="cl-row"><span>${I.sound}Volume dos sons</span><input type="range" min="0" max="100" value="${BzFx.volume()}" data-fxvol /><b>${BzFx.volume()}%</b></label>`;
+  box.addEventListener('input', (e) => {
+    if (!e.target.matches('[data-fxvol]')) return;
+    BzFx.setVolume(Number(e.target.value));
+    for (const x of box.querySelectorAll('[data-fxvol]')) { x.value = e.target.value; x.nextElementSibling.textContent = e.target.value + '%'; }
+  });
+  box.addEventListener('change', (e) => { if (e.target.matches('[data-fxvol]') && !(call && call.deaf)) BzFx.play('acertou'); }); // pra ouvir como ficou
   el.clTray.addEventListener('click', (e) => { const b = e.target.closest('[data-k]'); if (b) react(b.dataset.k, b.dataset.v); });
   box.addEventListener('keydown', (e) => { if (e.key === 'Escape' && tray) { tray = false; render(); $('[data-c=fx]', el.clBar).focus(); } });
 
@@ -247,6 +259,7 @@ window.BzCall = (() => {
         saveChip(e.name === 'NotFoundError' ? 'Nenhum microfone encontrado: você entra só ouvindo' : 'Sem acesso ao microfone: você entra só ouvindo', 'err', 5000);
       }
       call = { conv, t0: Date.now(), peers: new Map(), mic, cam: null, screen: null, muted: !!S.cfg.call.joinMuted, deaf: false };
+      if (bz.native && bz.native.calling) bz.native.calling(true); // o celular mantém o microfone com a tela apagada
       if (mic) mic.stream.getTracks().forEach((t) => (t.enabled = !call.muted));
       tall = false;
       focus = null;
@@ -278,7 +291,9 @@ window.BzCall = (() => {
     const c = call;
     if (!c) return;
     call = null;
+    if (bz.native && bz.native.calling) bz.native.calling(false);
     tray = false;
+    mixClose();
     BzFx.stop();
     early = [];
     quietCalling();
@@ -473,17 +488,18 @@ window.BzCall = (() => {
     let w = null;
     const pip = !bz.native && from.documentPictureInPicture;
     if (pip && !pip.window) w = await pip.requestWindow({ width, height }).catch(() => null);
-    w ||= (bz.native ? window : from).open('about:blank', '', `popup,width=${width},height=${height}`);
+    w ||= (bz.native ? window : from).open('about:blank', bz.native ? cls : '', `popup,width=${width},height=${height}`);
     if (!w) { note('Não consegui abrir a janela. Veja se o navegador bloqueou', 'err'); return null; }
     const d = w.document;
     d.title = title;
     d.documentElement.lang = 'pt-BR';
     for (const l of document.querySelectorAll('link[rel=stylesheet]')) d.head.append(Object.assign(d.createElement('link'), { rel: 'stylesheet', href: l.href }));
-    d.body.className = cls;
+    d.body.className = cls + (bz.native && bz.native.popBar ? ' com-faixa' : ''); // os botões do Windows ficam dentro da página
     return w;
   }
   async function popOut() {
     if (pop || !call) return;
+    mixClose();
     if (isFull()) await box.ownerDocument.exitFullscreen();
     const w = await openWindow(`Chamada (${Chat.titleOf(Chat.conv(call.conv))})`, 'bzcall', 460, 420);
     if (!w) return;
@@ -506,6 +522,7 @@ window.BzCall = (() => {
     video.ondblclick = wide;
     video.title = 'Dois cliques: tela cheia';
     w.document.body.append(video);
+    if (bz.native && bz.native.popBar) w.document.body.append(Object.assign(w.document.createElement('div'), { className: 'cast-bar', textContent: w.document.title }));
     const dev = t.dataset.dev;
     if (dev !== Chat.me) w.document.body.append(volume(w.document, dev, true));
     cast = { w, key, video };
@@ -524,6 +541,7 @@ window.BzCall = (() => {
   function popIn() {
     const w = pop;
     if (!w) return;
+    mixClose();
     pop = null;
     for (const d of dialogs) if (d.ownerDocument !== document) { if (d.open) d.close(); document.body.append(d); }
     if (call) place(); else document.body.append(box);
@@ -564,19 +582,85 @@ window.BzCall = (() => {
     };
     return l;
   }
+  // ---------- volumes de uma pessoa ----------
+  let mix = null; // { dev, node }
+  let held = false;
+  /** No celular não tem botão direito: segurar o dedo abre também. */
+  function hold(t, dev) {
+    let timer = null;
+    const stop = () => clearTimeout(timer);
+    t.addEventListener('pointerdown', (e) => {
+      held = false;
+      if (e.pointerType !== 'touch' || e.target.closest('input, button')) return;
+      timer = setTimeout(() => { held = true; mixOpen(dev, e.clientX, e.clientY); }, 480);
+    });
+    for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) t.addEventListener(ev, stop);
+    t.addEventListener('pointermove', (e) => { if (Math.hypot(e.movementX, e.movementY) > 6) stop(); });
+  }
+  const mixRows = (dev) => (dev === Chat.me ? [] : [[dev, IC.mic, 'Voz'], ...(tiles.get(`${dev}:scr`)?.classList.contains('snd-on') ? [[castVol(dev), IC.screen, 'Transmissão']] : []), [fxVol(dev), IC.fx, 'Sons que toca']]);
+  function mixText() {
+    if (!mix) return;
+    for (const x of mix.node.querySelectorAll('[data-vol]')) x.nextElementSibling.textContent = `${x.value}%`;
+    const b = $('[data-mute]', mix.node);
+    if (!b) return;
+    const off = !volOf(mix.dev);
+    b.innerHTML = `${off ? I.sound : I.mute}<span>${off ? 'Voltar a ouvir' : 'Silenciar pra mim'}</span>`;
+    b.setAttribute('aria-pressed', off);
+  }
+  const before = new Map(); // o volume de antes de silenciar
+  function mixOpen(dev, x, y) {
+    if (!call) return;
+    mixClose();
+    const node = box.ownerDocument.createElement('div');
+    node.className = 'cl-mix';
+    node.setAttribute('role', 'dialog');
+    node.setAttribute('aria-label', dev === Chat.me ? 'Volume dos sons da chamada' : `Volumes de ${Chat.nameOf(dev)}`);
+    node.innerHTML = `<div class="cm-h">${Chat.personAv(dev)}<div><b>${esc(dev === Chat.me ? 'Você' : Chat.nameOf(dev))}</b><small>Só você ouve a diferença</small></div></div>
+      ${mixRows(dev).map(([key, icon, name]) => `<label class="cl-row"><span>${icon}${name}</span><input type="range" min="0" max="100" value="${Math.round(volOf(key) * 100)}" data-vol="${esc(key)}" /><b></b></label>`).join('')}
+      ${dev === Chat.me ? fxRow() : '<button type="button" class="ghost small" data-mute></button>'}`;
+    node.addEventListener('input', (e) => { if (e.target.dataset.vol) volumes.set(e.target.dataset.vol, e.target.value / 100); });
+    node.addEventListener('contextmenu', (e) => e.preventDefault());
+    const mute = $('[data-mute]', node);
+    if (mute) mute.onclick = () => {
+      if (volOf(dev)) { before.set(dev, volOf(dev)); volumes.set(dev, 0); } else volumes.set(dev, before.get(dev) || 1);
+    };
+    mix = { dev, node };
+    box.append(node);
+    mixText();
+    // abre no mouse, sem sair da chamada
+    const r = box.getBoundingClientRect();
+    mix.at = [x - r.left, y - r.top];
+    mixPlace();
+    $('input', node).focus({ preventScroll: true });
+  }
+  function mixPlace() {
+    if (!mix) return;
+    const { node, at } = mix;
+    node.style.left = `${Math.max(8, Math.min(at[0], box.clientWidth - node.offsetWidth - 8))}px`;
+    node.style.top = `${Math.max(8, Math.min(at[1], box.clientHeight - node.offsetHeight - 8))}px`;
+  }
+  new ResizeObserver(mixPlace).observe(box); // a janelinha pode encolher com ele aberto
+  function mixClose() { if (mix) mix.node.remove(); mix = null; }
+  box.addEventListener('pointerdown', (e) => { if (mix && !mix.node.contains(e.target)) mixClose(); });
+  document.addEventListener('pointerdown', (e) => { if (mix && !mix.node.contains(e.target)) mixClose(); });
+  box.addEventListener('keydown', (e) => { if (e.key === 'Escape' && mix) { e.stopPropagation(); mixClose(); } }, true);
+
   function tile(key, dev, stream, opt) {
     let t = tiles.get(key);
     if (!t) {
       t = document.createElement('div');
-      t.innerHTML = `<div class="cl-av"></div><video autoplay playsinline muted></video><span class="cl-nm"></span>${opt.scr ? '<button type="button" class="cl-out"></button>' : ''}`;
+      t.innerHTML = `<div class="cl-av"></div><video autoplay playsinline muted></video><span class="cl-nm"></span>${opt.scr && !(bz.native && bz.native.mobile) ? '<button type="button" class="cl-out"></button>' : ''}`;
       if (!opt.me) t.append(volume(document, dev, opt.scr));
+      hold(t, dev);
       t.onclick = (e) => {
         if (e.target.closest('.cl-vol')) return;
+        if (held) { held = false; return; } // foi o dedo segurando, não um toque
         if (e.target.closest('.cl-out')) return void (cast && cast.key === key ? castIn() : castOut(key, t.ownerDocument.defaultView));
         focus = t.classList.contains('big') ? '' : key;
         BzMotion.flip([el.clGrid], render);
       };
       t.ondblclick = (e) => { if (!e.target.closest('.cl-vol, .cl-out')) { focus = key; toggleFull(); } };
+      t.oncontextmenu = (e) => { e.preventDefault(); if (!e.target.closest('.cl-vol')) mixOpen(dev, e.clientX, e.clientY); };
       t.dataset.k = key;
       tiles.set(key, t);
       el.clGrid.append(t);
@@ -627,6 +711,7 @@ window.BzCall = (() => {
     for (const [k, t] of tiles) if (!keep.has(k)) { BzMotion.drop(t); tiles.delete(k); }
     if (cast && !keep.has(cast.key)) castIn(); // parou de mostrar
     if (cast && main === cast.key) main = null; // já está grande na janela dela
+    if (mix && mix.dev !== Chat.me && !call.peers.has(mix.dev)) mixClose();
     if (focus && !keep.has(focus)) focus = null;
     main = focus ?? main;
     if (tiles.size < 2) main = '';
@@ -640,7 +725,7 @@ window.BzCall = (() => {
     el.clTitle.textContent = Chat.titleOf(c);
     el.clSize.classList.toggle('hidden', !!pop || full);
     set(el.clSize, small ? IC.chat : IC.chat, small ? 'Voltar pra conversa' : tall ? 'Mostrar a conversa' : 'Esconder a conversa');
-    el.clPop.classList.toggle('hidden', full || (!pop && !bz.native && !window.documentPictureInPicture));
+    el.clPop.classList.toggle('hidden', full || (!pop && !(bz.native && !bz.native.mobile) && !window.documentPictureInPicture));
     set(el.clPop, pop ? IC.back : IC.pop, pop ? 'Trazer de volta pro Bismuto' : 'Abrir numa janelinha por cima de tudo');
     el.clFull.classList.toggle('hidden', !!pop);
     set(el.clFull, full ? IC.unfull : IC.full, full ? 'Sair da tela cheia (Esc)' : 'Tela cheia');

@@ -14,22 +14,30 @@ window.BzFx = (() => {
     grilos: ['Grilos', svg('<path d="M20 14.500A8.500 8.500 0 1 1 10 4a7 7 0 0 0 10 10.500zM17 4v3M15.500 5.500h3"/>')],
     acertou: ['Acertou', svg('<circle cx="12" cy="12" r="9"/><path d="M8 12.500l3 3 5.500-6.500"/>')],
     errou: ['Errou', svg('<circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/>')],
-    disco: ['Disco riscado', svg('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.500"/><path d="M6.500 12A5.500 5.500 0 0 1 12 6.500"/>')],
     boing: ['Boing', svg('<path d="M7 4h10M7 20h10M7 4l10 4-10 4 10 4-10 4"/>')],
   };
   const playing = new Map(); // som -> áudio
+  const volume = () => S.cfg.call.fxVol ?? 60; // de 0 a 100. Começa baixo: eles tocam por cima de quem está falando
+  let saving = null;
+  function setVolume(v) {
+    S.cfg.call.fxVol = v;
+    for (const [a, person] of playing.values()) level(a, person);
+    clearTimeout(saving);
+    saving = setTimeout(() => bz.saveConfig({ call: { fxVol: v } }), 300);
+  }
+  const level = (a, person) => BzDevices.output(a, person * (volume() / 100) ** 1.5); // o ouvido não sente o volume em linha reta
   /** `person`: o volume que escolhi pra quem tocou. */
   function play(id, person = 1) {
     if (!SOUNDS[id] || S.cfg.call.fx === false || (S.cfg.sounds || {}).on === false) return;
-    if (playing.has(id)) playing.get(id).pause(); // o mesmo som recomeça em vez de empilhar
+    if (playing.has(id)) playing.get(id)[0].pause(); // o mesmo som recomeça em vez de empilhar
     else if (playing.size >= 4) return;
     const a = new Audio(`/sounds/${id}.mp3`);
-    const end = () => { if (playing.get(id) === a) playing.delete(id); };
+    const end = () => { if (playing.get(id)?.[0] === a) playing.delete(id); };
     a.onended = a.onerror = end;
-    playing.set(id, a);
-    BzDevices.output(a, person * 0.8);
+    playing.set(id, [a, person]);
+    level(a, person);
     a.play().catch(end);
   }
-  function stop() { for (const a of playing.values()) a.pause(); playing.clear(); }
-  return { EMOJIS, SOUNDS, play, stop };
+  function stop() { for (const [a] of playing.values()) a.pause(); playing.clear(); }
+  return { EMOJIS, SOUNDS, play, stop, volume, setVolume };
 })();

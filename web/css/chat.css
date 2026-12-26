@@ -587,6 +587,35 @@ fieldset.bare { display: contents; }
 #chFoot.shut > * { display: none; }
 #chFoot.shut > .ch-shut { display: flex; }
 
+/* ---------- janelinha do app: a faixa da chamada é a da janela, com os botões do Windows no canto ---------- */
+.bzcall.com-faixa .call header { height: 44px; padding: 0 calc(100vw - env(titlebar-area-width, calc(100vw - 138px)) + 6px) 0 14px; -webkit-app-region: drag; }
+.bzcall.com-faixa .call header :is(button, .cl-lock) { -webkit-app-region: no-drag; }
+.cast-bar { position: fixed; inset: 0 0 auto; height: 44px; display: flex; align-items: center; padding: 0 150px 0 16px; background: linear-gradient(rgba(0, 0, 0, .7), transparent); color: #fff; font-size: 14px; opacity: 0; transition: opacity .15s; -webkit-app-region: drag; }
+.bzcast:hover .cast-bar { opacity: 1; }
+:fullscreen .cast-bar { display: none; }
+@media (max-width: 460px) { .bzcall .cl-lock { font-size: 0; gap: 0; } }
+
+/* ---------- volumes de uma pessoa: botão direito nela ---------- */
+.cl-mix { position: absolute; z-index: 6; width: min(290px, calc(100% - 16px)); max-height: calc(100% - 16px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; padding: 14px; display: flex; flex-direction: column; gap: 6px; border: 1px solid var(--line-2); border-radius: 20px; background: var(--panel-3); box-shadow: 0 20px 50px -16px rgba(0, 0, 0, .6); animation: mixin .16s ease-out; }
+@keyframes mixin { from { opacity: 0; transform: translateY(6px); } }
+.cm-h { display: flex; align-items: center; gap: 11px; min-width: 0; padding-bottom: 4px; }
+.cm-h .av { width: 38px; height: 38px; font-size: 14px; border-radius: 50%; flex-shrink: 0; }
+.cm-h > div { min-width: 0; display: flex; flex-direction: column; }
+.cm-h b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cm-h small { color: var(--muted); font-size: 12.5px; }
+.cl-row { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 10px; padding: 4px 2px; font-size: 14px; }
+.cl-row span { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.cl-row svg { width: 18px; height: 18px; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; color: var(--lima); }
+.cl-row b { grid-area: 1 / 2; min-width: 42px; text-align: right; font-weight: 400; color: var(--muted); }
+.cl-row input { grid-column: 1 / -1; width: 100%; height: 26px; margin: 0; padding: 0; border: 0; background: transparent; accent-color: var(--lima); }
+.cl-mix button { justify-content: center; color: var(--text); border-color: var(--line-2); }
+.cl-mix button svg { width: 18px; height: 18px; }
+.cl-tray .cl-row { grid-template-columns: auto 1fr auto; padding: 4px 8px; }
+.cl-tray .cl-row input { grid-column: 2; }
+.cl-tray .cl-row b { grid-area: 1 / 3; }
+.cl-tile { -webkit-touch-callout: none; user-select: none; }
+@media (prefers-reduced-motion: reduce) { .cl-mix { animation: none; } }
+
 /* ---------- reações e sons da chamada ---------- */
 .cl-tray { position: absolute; left: 50%; bottom: 78px; z-index: 4; transform: translateX(-50%); width: min(600px, calc(100% - 20px)); max-height: calc(100% - 128px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; padding: 10px; display: flex; flex-direction: column; gap: 8px; border: 1px solid var(--line-2); border-radius: 20px; background: var(--panel-3); box-shadow: 0 20px 50px -16px rgba(0, 0, 0, .6); animation: tray .18s ease-out; }
 .cl-tray.hidden { display: none; }
