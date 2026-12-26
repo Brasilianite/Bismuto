@@ -87,12 +87,12 @@ importScripts('/js/themes.js'); // o mouse da marca
 const OFF = `<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sem internet | Bismuto</title>
 <style>@font-face{font-family:'Glacial Indifference';src:url(/_off/letra)}
 html{cursor:${BzThemes.cursors.arrow}}html .logo,a{cursor:${BzThemes.cursors.hand}}
-body{margin:0;min-height:100vh;display:grid;place-items:center;background:#26352B;color:#F8F7F1;font:18px/1.5 'Glacial Indifference','Trebuchet MS',sans-serif;text-align:center}main{padding:24px;max-width:26em}h1{font-weight:400;font-size:36px;margin:22px 0 8px}p{margin:0;color:#DDE3CE}a{display:inline-block;margin-top:22px;padding:12px 26px;border-radius:99px;background:#A9D943;color:#26352B;font-weight:700;text-decoration:none}
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:#151925;color:#F5F7FD;font:18px/1.5 'Glacial Indifference','Trebuchet MS',sans-serif;text-align:center}main{padding:24px;max-width:26em}h1{font-weight:400;font-size:36px;margin:22px 0 8px}p{margin:0;color:#C3C9D8}a{display:inline-block;margin-top:22px;padding:12px 26px;border-radius:99px;background:#F99BD1;color:#242B3D;font-weight:700;text-decoration:none}
 .logo { margin: 0 auto; }
 .logo { position: relative; width: 132px; height: 132px; display: grid; place-items: center; cursor: pointer; }
 .logo img { position: relative; width: 116px; height: 116px; margin: 0; object-fit: contain; animation: boia 3.2s ease-in-out infinite; }
 .logo img.pulo { animation: pulo .9s cubic-bezier(.3, .7, .3, 1); }
-.logo i { position: absolute; inset: 14px; border: 2px solid #A9D943; border-radius: 50%; opacity: 0; animation: sinal 3.2s ease-out infinite; }
+.logo i { position: absolute; inset: 14px; border: 2px solid #89E7E6; border-radius: 50%; opacity: 0; animation: sinal 3.2s ease-out infinite; }
 .logo i:nth-child(2) { animation-delay: .5s; }
 .logo i:nth-child(3) { animation-delay: 1s; }
 @keyframes boia { 0%, 100% { transform: translateY(4px) rotate(-3deg); } 50% { transform: translateY(-9px) rotate(3deg); } }

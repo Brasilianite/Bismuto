@@ -39,8 +39,9 @@ const BzAuth = (() => {
       <div class="g-main"><div class="g-box">${html}</div>${foot()}</div>`;
     el.classList.toggle('solo', !side);
     el.classList.remove('hidden');
-    $('#boot').classList.add('hidden');
+    BzMotion.away($('#boot'));
     $('#app').classList.add('hidden');
+    BzMotion.swap($('.g-box', el), { y: 12, ms: 280 });
     applyLook();
     eyes(el);
     const f = $('input:not([type=hidden])', el);

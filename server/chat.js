@@ -28,6 +28,9 @@ const META_MAX = 120 * 1024; // nome e foto do grupo, cifrados
 const MAX_LATER = 366 * 86400000; // até quando dá pra agendar
 const MAX_SCHED = 100; // agendadas por pessoa
 const MAX_TTL = 365 * 86400; // mensagem temporária: prazo máximo, em segundos
+const MAX_STICKERS = 60; // por grupo
+const MAX_STICKER = 600 * 1024;
+const PERMS = ['post', 'edit', 'add', 'call', 'sticker', 'fx']; // o que dá pra deixar só com os administradores
 const MAX_CALL = 8; // cada um manda vídeo direto pra todos os outros
 
 const fail = (status, msg, code) => Object.assign(new Error(msg), { status, code });
@@ -114,6 +117,7 @@ function createChat({ dir, user, people, circle, blocked, mayWrite, json }) {
   const saveLater = () => { timer ||= setTimeout(saveState, 500); };
   saveState();
   for (const s of Object.values(st.sched)) for (const f of s.files) files.set(f, { by: s.from, at: Date.now(), sched: s.id });
+  for (const c of Object.values(st.convs)) for (const f of c.stickers?.files || []) files.set(f.id, { by: f.by, conv: c.id, sticker: true });
   for (const f of fs.readdirSync(filesDir)) if (!files.has(f)) fs.rmSync(path.join(filesDir, f), { force: true });
 
   // ---------- quem está pedindo ----------
@@ -188,7 +192,42 @@ function createChat({ dir, user, people, circle, blocked, mayWrite, json }) {
   // ---------- conversas ----------
   // Além de members, um grupo pode ter: hideOld (quem entrar não vê o que veio antes), since { pessoa: { id, e } }
   // (a partir de qual mensagem e de qual chave ela vê), quiet (os avisos começam desligados) e ttl (em quantos segundos
-  // as mensagens novas somem).
+  // as mensagens novas somem), admins (além de quem criou, que é `by`), perms { o quê: 'admin' } (o que não está lá é de
+  // todos) e stickers { ver, env, files: [{ id, by }] }: a lista vai cifrada, e as imagens são anexos cifrados.
+  const isBoss = (c, me) => c.by === me || list(c.admins).includes(me);
+  const can = (c, me, what) => c.type === 'dm' || isBoss(c, me) || (c.perms || {})[what] !== 'admin';
+  const need = (c, me, what, msg) => { if (!can(c, me, what)) throw fail(403, `Só os administradores ${msg}`, 'perm'); };
+  const keepSticker = (c, f) => files.set(f.id, { by: f.by, conv: c.id, sticker: true });
+  function dropFile(id) {
+    files.delete(id);
+    fs.rmSync(path.join(filesDir, id), { force: true });
+  }
+  /** Lista nova de stickers: { ver, env, files: [ids] }. `ver` não deixa duas pessoas mexendo juntas apagarem a mudança uma da outra. */
+  function setStickers(c, me, key, v) {
+    const old = c.stickers || { ver: 0, files: [] };
+    if (v.ver !== old.ver + 1) throw fail(409, 'Os stickers acabaram de mudar', 'stickers');
+    const env = envelope(v.env, key, META_MAX);
+    const ids = [...new Set(list(v.files))];
+    if (ids.length > MAX_STICKERS) throw fail(400, `Cada grupo pode ter até ${MAX_STICKERS} stickers`);
+    const gone = old.files.filter((f) => !ids.includes(f.id));
+    if (gone.some((f) => f.by !== me) && !isBoss(c, me)) throw fail(403, 'Só os administradores tiram o sticker de outra pessoa');
+    const next = ids.map((id) => {
+      const had = old.files.find((f) => f.id === id);
+      if (had) return had;
+      const f = isId(id) && files.get(id);
+      if (!f || f.by !== me || f.conv || f.sched || (f.size && f.got !== f.size)) throw fail(400, 'A imagem não está mais no servidor, envie de novo');
+      if (fs.statSync(path.join(filesDir, id)).size > MAX_STICKER) throw fail(413, 'O sticker pode ter até 500 KB');
+      return { id, by: me };
+    });
+    c.stickers = { ver: v.ver, env, files: next };
+    for (const f of next) keepSticker(c, f);
+    for (const f of gone) dropFile(f.id);
+  }
+  /** Quem saiu deixa de administrar. Se era quem criou, passa pra outro administrador ou pro mais antigo. */
+  function handOver(c) {
+    if (!c.members.includes(c.by)) c.by = list(c.admins).find((d) => c.members.includes(d)) || c.members[0] || null;
+    if (c.admins) c.admins = c.admins.filter((d) => d !== c.by && c.members.includes(d));
+  }
   const isMember = (c, id) => c.members.includes(id);
   const since = (c, dev) => own(c.since || {}, dev) || { id: 0, e: 0 };
   /** Entrou agora: com hideOld, só vê daqui pra frente. */
@@ -229,7 +268,7 @@ function createChat({ dir, user, people, circle, blocked, mayWrite, json }) {
     for (let i = all.length - 1; i >= 0 && all[i].id > read; i--) if (all[i].from !== me && !all[i].deleted) unread++;
     return {
       id: c.id, type: c.type, by: c.by, at: c.at, meta: c.meta, members, reads, got: st.got[c.id] || {}, unread, last: lastId(c.id) > from ? all.at(-1) : null, call: callView(c.id),
-      hideOld: !!c.hideOld, quiet: !!c.quiet, ttl: c.ttl || 0, fresh: c.hideOld ? members.filter((d) => isFresh(c, d)) : [],
+      hideOld: !!c.hideOld, quiet: !!c.quiet, ttl: c.ttl || 0, admins: c.admins || [], perms: c.perms || {}, stickers: c.stickers || null, fresh: c.hideOld ? members.filter((d) => isFresh(c, d)) : [],
       // de cada chave só vai o embrulho da própria pessoa, e quem mais tem um válido
       keys: c.keys.map((k) => ({ e: k.e, by: k.by, proof: k.proof, mine: validWrap(k, me) ? k.wraps[me] : null, holders: Object.keys(k.wraps).filter((d) => validWrap(k, d)) })),
     };
@@ -277,6 +316,7 @@ function createChat({ dir, user, people, circle, blocked, mayWrite, json }) {
     return k ? { id: k.id, by: k.by, at: k.at, people: [...k.people].map(([dev, sid]) => ({ dev, sid })) } : null;
   }
   function joinCall(c, me, sid) {
+    if (!calls.has(c.id)) need(c, me, 'call', 'começam chamadas neste grupo');
     if (!isId(sid) || ![...clients.values()].some((x) => x.dev === me && x.sid === sid)) throw fail(409, 'Reconectando, tente de novo');
     for (const [conv, k] of calls) if (conv !== c.id && k.people.has(me)) leaveCall(conv, me);
     let k = calls.get(c.id);
@@ -397,7 +437,7 @@ function createChat({ dir, user, people, circle, blocked, mayWrite, json }) {
   /** Envia agora uma agendada. Quem saiu da conversa nesse meio-tempo não manda mais nada nela. */
   function dispatch(s) {
     const c = own(st.convs, s.conv);
-    if (!c || !isMember(c, s.from) || !user(s.from)) return unschedule(s);
+    if (!c || !isMember(c, s.from) || !user(s.from) || !can(c, s.from, 'post')) return unschedule(s);
     if (c.type === 'dm' && c.members.some((a) => c.members.some((b) => blocked(a, b)))) return unschedule(s); // bloqueou depois de agendar
     // não conta como "li a conversa": a pessoa pode nem estar por perto
     if (!listOf(c.id).slice(-200).some((m) => m.cid === s.cid)) post(c, s.from, s, { sched: true });
@@ -473,7 +513,7 @@ function createChat({ dir, user, people, circle, blocked, mayWrite, json }) {
   }
   function sendFile(req, res, me, id) {
     const f = isId(id) && files.get(id);
-    if (!f || !(f.conv ? isMember(st.convs[f.conv], me) && sees(st.convs[f.conv], me, f.msg) : f.by === me)) throw fail(404, 'Arquivo não encontrado');
+    if (!f || !(f.conv ? isMember(st.convs[f.conv], me) && (f.sticker || sees(st.convs[f.conv], me, f.msg)) : f.by === me)) throw fail(404, 'Arquivo não encontrado');
     const file = path.join(filesDir, id);
     if (!fs.existsSync(file)) throw fail(404, 'Este arquivo não está mais no servidor');
     const size = fs.statSync(file).size;
@@ -569,6 +609,7 @@ function createChat({ dir, user, people, circle, blocked, mayWrite, json }) {
     if (what === 'convs' && id) {
       const c = convFor(id, me);
       if (req.method === 'POST' && ['messages', 'schedule', 'typing', 'signal'].includes(sub)) open(c, me);
+      if (req.method === 'POST' && ['messages', 'schedule'].includes(sub)) need(c, me, 'post', 'escrevem neste grupo');
       if (is('GET', 'convs', 'messages')) return json(res, 200, page(c, url.searchParams, me));
       if (is('POST', 'convs', 'messages')) return json(res, 200, send(c, me, key, body));
       if (is('POST', 'convs', 'schedule')) return json(res, 200, schedule(c, me, key, body));
@@ -613,20 +654,27 @@ function createChat({ dir, user, people, circle, blocked, mayWrite, json }) {
         toDev(body.to, { t: 'signal', conv: c.id, from: me, env: envelope(body.env, key, 256 * 1024) });
         return json(res, 200, { ok: true });
       }
-      // PUT { meta?, hideOld?, add?: [{ dev, wraps }], remove? } : qualquer um do grupo renomeia e chama gente; tirar os
-      // outros e esconder as antigas, só o administrador
+      // PUT { meta?, stickers?, hideOld?, quiet?, ttl?, perms?, admins?, add?: [{ dev, wraps }], remove? } : nome, gente e
+      // stickers seguem `perms`; tirar os outros e mudar as regras é dos administradores; escolher quem administra, de quem criou
       if (is('PUT', 'convs')) {
-        const boss = c.by === me;
+        const boss = isBoss(c, me);
         if (c.type === 'dm') throw fail(400, 'Só dá pra mudar grupos');
         const before = [...c.members];
         const remove = list(body.remove);
-        if (remove.some((m) => m !== me) && !boss) throw fail(403, 'Só quem criou o grupo pode tirar pessoas');
+        // tudo é conferido antes de mudar qualquer coisa
+        if (remove.some((m) => m !== me) && !boss) throw fail(403, 'Só os administradores podem tirar pessoas');
+        if (c.by !== me && remove.some((m) => m !== me && isBoss(c, m))) throw fail(403, 'Só quem criou o grupo tira um administrador');
+        if (body.perms !== undefined && !boss) throw fail(403, 'Só os administradores mudam as permissões');
+        if (body.admins !== undefined && c.by !== me) throw fail(403, 'Só quem criou o grupo escolhe os administradores');
+        if (body.meta) need(c, me, 'edit', 'mudam o nome, a foto e a descrição');
+        if (list(body.add).length) need(c, me, 'add', 'chamam gente pra este grupo');
+        if (body.stickers) need(c, me, 'sticker', 'mexem nos stickers');
         if (body.hideOld !== undefined && !!body.hideOld !== !!c.hideOld) {
-          if (!boss) throw fail(403, 'Só o administrador decide se quem entra vê as mensagens antigas');
+          if (!boss) throw fail(403, 'Só os administradores decidem se quem entra vê as mensagens antigas');
           c.hideOld = !!body.hideOld;
         }
         if (body.quiet !== undefined || body.ttl !== undefined) {
-          if (!boss) throw fail(403, 'Só o administrador muda os avisos e as mensagens temporárias do grupo');
+          if (!boss) throw fail(403, 'Só os administradores mudam os avisos e as mensagens temporárias do grupo');
           if (body.ttl !== undefined) {
             if (!Number.isInteger(body.ttl) || body.ttl < 0 || body.ttl > MAX_TTL) throw fail(400, 'Prazo inválido');
             c.ttl = body.ttl;
@@ -634,6 +682,9 @@ function createChat({ dir, user, people, circle, blocked, mayWrite, json }) {
           if (body.quiet !== undefined) c.quiet = !!body.quiet;
         }
         if (body.meta) c.meta = envelope(body.meta, key, META_MAX);
+        if (body.stickers) setStickers(c, me, key, body.stickers);
+        if (body.perms) c.perms = Object.fromEntries(PERMS.filter((p) => ({ ...c.perms, ...body.perms })[p] === 'admin').map((p) => [p, 'admin']));
+        if (body.admins) c.admins = [...new Set(list(body.admins))].filter((d) => d !== c.by && isMember(c, d));
         for (const { dev, wraps } of list(body.add)) {
           if (!user(dev) || isMember(c, dev) || !own(st.ids, dev) || !mayWrite(me, dev)) continue;
           c.members.push(dev);
@@ -642,7 +693,7 @@ function createChat({ dir, user, people, circle, blocked, mayWrite, json }) {
         }
         c.members = c.members.filter((m) => !remove.includes(m));
         for (const m of remove) leaveCall(c.id, m);
-        if (!c.members.includes(c.by)) c.by = c.members[0] || null; // quem criou saiu: passa pro mais antigo
+        handOver(c);
         saveState();
         emit(c, { t: 'conv' }, before);
         return json(res, 200, { ok: true });
@@ -756,9 +807,12 @@ function createChat({ dir, user, people, circle, blocked, mayWrite, json }) {
           for (const f of m.files) { files.delete(f); fs.rmSync(path.join(filesDir, f), { force: true }); }
         }
         c.members = c.type === 'dm' ? [] : c.members.filter((d) => d !== id);
-        if (c.by === id) c.by = c.members[0] || null;
+        handOver(c);
         byConv.set(c.id, listOf(c.id).filter((m) => byId.has(m.id)));
-        if (!c.members.length) for (const o of [st.convs, st.reads, st.got]) delete o[c.id];
+        if (!c.members.length) {
+          for (const f of c.stickers?.files || []) dropFile(f.id);
+          for (const o of [st.convs, st.reads, st.got]) delete o[c.id];
+        }
         for (const d of before) if (d !== id) toDev(d, { t: 'conv' });
       }
       delete st.ids[id];

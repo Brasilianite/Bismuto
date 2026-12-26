@@ -59,6 +59,7 @@ const bz = (() => {
     react: (c, id, conv, e) => c.react(id, conv, e),
     create: (c, x) => c.create(x),
     group: (c, id, x) => c.group(id, x),
+    stickers: (c, id, x) => c.stickers(id, x),
     admit: (c, id, dev) => c.admit(id, dev),
     accept: (c, dev) => c.accept(dev),
     safety: (c, id) => c.safety(id),

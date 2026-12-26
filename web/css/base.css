@@ -240,8 +240,14 @@ dialog:has(> .modal-inner) { overflow: hidden; }
 html[data-dark] .savechip:not(.err) { border-color: var(--line-2); background: var(--panel-3); }
 .spin { width: 20px; height: 20px; border-radius: 50%; border: 2.5px solid color-mix(in srgb, currentColor 25%, transparent); border-top-color: currentColor; animation: spin .8s linear infinite; }
 @keyframes spin { to { rotate: 360deg; } }
-.skel { border-radius: 16px; background: var(--panel-3); animation: skel 1.3s ease-in-out infinite; }
+.skel { border-radius: 16px; background: var(--panel-3); animation: skel 1.3s ease-in-out infinite, later .3s step-end; } /* o que chega rápido nem mostra o cinza */
+@keyframes later { from { visibility: hidden; } }
 @keyframes skel { 50% { opacity: .45; } }
+/* entradas de uso geral: `translate` e `scale` somam com o transform que a peça já tiver */
+@keyframes fadein { from { opacity: 0; } }
+@keyframes pop { from { opacity: 0; scale: .94; } }
+@keyframes rise { from { opacity: 0; translate: 0 10px; } }
+@keyframes fall { from { opacity: 0; translate: 0 -10px; } }
 .empty { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 44px 24px; text-align: center; color: var(--muted); }
 .empty .big { display: grid; place-items: center; width: 72px; height: 72px; border-radius: 50%; background: var(--brand-soft); color: var(--brand-text); }
 .empty .big svg { width: 34px; height: 34px; }
@@ -280,6 +286,7 @@ html[data-dark] .savechip:not(.err) { border-color: var(--line-2); background: v
 [data-logo] { cursor: var(--cur-hand, pointer); }
 .bz-ghosts { display: contents !important; }
 .bz-ghosts > * { position: fixed !important; margin: 0 !important; z-index: 25; pointer-events: none; }
+.bz-ghosts > *, .bz-ghosts > * * { animation: none !important; } /* a cópia não refaz a entrada */
 .bz-gap { flex-shrink: 0; overflow: hidden; }
 .bz-confetti { position: fixed; inset: 0; z-index: 95; overflow: hidden; pointer-events: none; }
 .bz-confetti i { position: absolute; width: 8px; height: 12px; clip-path: polygon(50% 0, 100% 35%, 75% 100%, 15% 85%, 0 30%); }
@@ -312,7 +319,10 @@ html[data-light] .snow-edge { stroke: #b9cad8; }
   dialog:not(.swal, .full) { width: 100%; max-width: none; max-height: 92dvh; margin: auto 0 0; border-radius: 24px 24px 0 0; border-width: 1px 0 0; }
   dialog:not(.swal, .full) .modal-inner { max-height: 92dvh; padding: 26px 18px calc(18px + env(safe-area-inset-bottom)); }
   dialog:not(.swal, .full) .modal-inner::before { content: ''; position: absolute; top: 9px; left: 50%; width: 42px; height: 5px; margin-left: -21px; border-radius: 5px; background: var(--line-2); }
-  dialog.drag { transition: none; }
+  dialog:not(.swal, .full) { transition: transform .25s cubic-bezier(.2, .8, .2, 1), display .25s allow-discrete, overlay .25s allow-discrete; }
+  dialog:not(.swal, .full):not([open]) { opacity: 1; transform: translateY(100%); }
+  @starting-style { dialog[open]:not(.swal, .full) { opacity: 1; transform: translateY(100%); } }
+  dialog.drag:not(.swal, .full) { transition: none; }
   .savechip { bottom: calc(82px + env(safe-area-inset-bottom)); }
   input, select, textarea { font-size: 16px; } /* menor que isso, o iPhone dá zoom sozinho */
 }

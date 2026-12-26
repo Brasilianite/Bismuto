@@ -9,6 +9,7 @@
 })(typeof self !== 'undefined' ? self : this, () => {
   const LIST = [
     { id: 'claro', name: 'Brasilianita', kind: 'Pedra', bg: '#f8f7f1', light: true },
+    { id: 'bismuto', name: 'Bismuto', kind: 'Metal', bg: '#151925' },
     { id: 'escuro', name: 'Jade', kind: 'Pedra', bg: '#18221c' },
     { id: 'quartzo', name: 'Quartzo rosa', kind: 'Pedra', bg: '#fef3f5', light: true },
     { id: 'agua', name: 'Água-marinha', kind: 'Pedra', bg: '#eef9fb', light: true },
@@ -20,7 +21,6 @@
     { id: 'safira', name: 'Safira', kind: 'Pedra', bg: '#131e32' },
     { id: 'rubi', name: 'Rubi', kind: 'Pedra', bg: '#2c1719' },
     { id: 'bronze', name: 'Bronze', kind: 'Liga', bg: '#271b13' },
-    { id: 'bismuto', name: 'Bismuto', kind: 'Metal', bg: '#151925' },
   ];
   // de e até: [mês, dia], os dois contam. O carnaval muda todo ano: sai da Páscoa. `art` é a roupa da logo.
   const SEASONS = [
@@ -49,8 +49,9 @@
     const e = easter(year);
     return [-50, -44].map((n) => new Date(e.getFullYear(), e.getMonth(), e.getDate() + n)).map((d) => [d.getMonth() + 1, d.getDate()]);
   }
-  /** A data de agora, ou null. */
-  function season(date = new Date()) {
+  /** A data de agora, ou null. `force`: uma escolhida nos ajustes de desenvolvedor. */
+  function season(date = new Date(), force = api.force) {
+    if (force) return SEASONS.find((s) => s.id === force) || null;
     const now = (date.getMonth() + 1) * 100 + date.getDate();
     return SEASONS.find((s) => {
       const [from, to] = range(s, date.getFullYear()).map(([m, d]) => m * 100 + d);
@@ -62,7 +63,7 @@
     const [a, b] = range(s, date.getFullYear()).map(dayText);
     return a === b ? a : `${a} a ${b}`;
   }
-  const get = (id) => LIST.find((t) => t.id === id) || LIST[0];
+  const get = (id) => LIST.find((t) => t.id === id) || LIST.find((t) => t.id === 'bismuto');
   const logo = (art) => (art ? `logo-${art}.png` : 'logo.png');
 
   // Mouse da marca: contorno escuro por fora e claro por dentro, pra aparecer em qualquer fundo.
@@ -91,6 +92,6 @@
     const bar = el.querySelector('meta[name=theme-color]');
     if (bar) bar.content = t.bg;
   }
-  const api = { mouse: true, cursors, LIST, SEASONS, season, rangeText, get, logo, apply }; // mouse: false volta pro do sistema
+  const api = { mouse: true, force: '', cursors, LIST, SEASONS, season, rangeText, get, logo, apply }; // mouse: false volta pro do sistema
   return api;
 });

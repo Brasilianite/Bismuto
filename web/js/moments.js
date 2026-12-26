@@ -10,7 +10,7 @@ const BzMoments = (() => {
     const el = $('#tray');
     if (!el) return;
     const mine = list.find((x) => x.id === S.me.id);
-    el.innerHTML = `<div class="ty me"><button type="button" class="${mine ? 'ring ' + (mine.state === 'new' ? '' : 'seen') : ''}" data-u="${mine ? S.me.handle : ''}" aria-label="${mine ? 'Ver meu momento' : 'Criar momento'}">${BzProfile.avatar(S.me, 'l')}</button><button type="button" class="plus" data-add aria-label="Criar momento">${I.plus}</button><span>Você</span></div>${list.filter((x) => x.id !== S.me.id).map((x) => `<div class="ty"><button type="button" class="ring ${x.state === 'new' ? '' : 'seen'}" data-u="${x.handle}" aria-label="Momento de ${esc(x.name)}">${BzProfile.avatar(x, 'l')}</button><span>${esc(first(x))}</span></div>`).join('')}`;
+    BzMotion.list(el, `<div class="ty me" data-k="me"><button type="button" class="${mine ? 'ring ' + (mine.state === 'new' ? '' : 'seen') : ''}" data-u="${mine ? S.me.handle : ''}" aria-label="${mine ? 'Ver meu momento' : 'Criar momento'}">${BzProfile.avatar(S.me, 'l')}</button><button type="button" class="plus" data-add aria-label="Criar momento">${I.plus}</button><span>Você</span></div>${list.filter((x) => x.id !== S.me.id).map((x) => `<div class="ty" data-k="${x.handle}"><button type="button" class="ring ${x.state === 'new' ? '' : 'seen'}" data-u="${x.handle}" aria-label="Momento de ${esc(x.name)}">${BzProfile.avatar(x, 'l')}</button><span>${esc(first(x))}</span></div>`).join('')}`);
     el.onclick = (e) => {
       if (e.target.closest('[data-add]')) return create();
       const b = e.target.closest('[data-u]');
@@ -20,7 +20,8 @@ const BzMoments = (() => {
 
   // ---------- assistir ----------
   const TEXT_MS = 5500;
-  async function watch(handle, dlg = null) {
+  /** `side`: 1 veio da pessoa de antes, -1 voltou da seguinte. */
+  async function watch(handle, dlg = null, side = 0) {
     let d;
     try { d = await api('GET', `users/${handle}/stories`); } catch (e) { return oops(e); }
     if (!d.items.length) { saveChip('Esse momento já saiu do ar', 'err'); if (dlg) dlg.close(); return void tray(); }
@@ -52,9 +53,11 @@ const BzMoments = (() => {
       const at = order.indexOf(handle) + step;
       // o meu fica fora da sequência: quem abre o próprio quer ver quem viu
       const to = mine || !order.includes(handle) ? null : list[at] && list[at].id !== S.me.id ? order[at] : null;
-      return to ? watch(to, dlg) : dlg.close();
+      return to ? watch(to, dlg, step) : dlg.close();
     }
-    function show(n) {
+    function show(n, from = 0) {
+      const old = $('.mo', dlg);
+      const dir = Math.sign(n - i);
       i = n;
       const m = d.items[i];
       const vid = m.media && m.media.type.startsWith('video/');
@@ -77,7 +80,19 @@ const BzMoments = (() => {
         video.onerror = next;
         video.play().catch(() => { video.muted = true; video.play().catch(() => {}); });
       } else { bar.style.animationDuration = ms + 'ms'; run(); }
+      turn(old, $('.mo', dlg), from, dir);
       if (!mine && !m.seen) { m.seen = true; api('POST', `stories/${m.id}/seen`, {}).catch(() => {}); }
+    }
+    /** De uma pessoa pra outra, a tela inteira passa pro lado. Na mesma pessoa, só o conteúdo. */
+    function turn(old, now, from, dir) {
+      if (!old || !BzMotion.on()) return;
+      if (!from) return void $$(':scope > img, :scope > video, .mo-tx', now).forEach((x) => BzMotion.swap(x, { x: dir * 36, y: 0 }));
+      const opts = { duration: 320, easing: 'cubic-bezier(.3, .8, .3, 1)' };
+      $('video', old)?.pause();
+      old.inert = true;
+      dlg.append(old); // depois da nova: quem procura na janela acha a nova primeiro
+      old.animate([{}, { transform: `translateX(${-from * 100}%) scale(.9)`, opacity: 0.3 }], { ...opts, fill: 'forwards' }).onfinish = () => old.remove();
+      now.animate([{ transform: `translateX(${from * 100}%) scale(.9)`, opacity: 0.3 }, {}], opts);
     }
     let down = null;
     dlg.onpointerdown = (e) => { down = { t: performance.now(), x: e.clientX, y: e.clientY }; if (e.target.closest('.mo-side')) pause(true); };
@@ -120,7 +135,7 @@ const BzMoments = (() => {
       }
     };
     menuBox.addEventListener('toggle', (e) => { if (e.newState === 'closed' && dlg.open && !$('dialog[open].swal') && paused) setTimeout(() => { if (!$('dialog[open].swal')) pause(false); }, 60); });
-    show(i);
+    show(i, side);
   }
 
   // ---------- criar ----------
@@ -137,6 +152,7 @@ const BzMoments = (() => {
       $('img, video', prev)?.remove();
       if (st.file) prev.insertAdjacentHTML('afterbegin', st.file.kind === 'video' ? `<video src="${st.file.url}" autoplay loop muted playsinline></video>` : `<img src="${st.file.url}" alt="" />`);
       ta.placeholder = st.file ? 'Legenda (opcional)' : 'Escreva alguma coisa';
+      if (st.file) BzMotion.swap(prev.firstElementChild, { y: 0 });
       $('.mo-bgs', dlg).classList.toggle('hidden', !!st.file);
       $('[data-f]', dlg).innerHTML = st.file ? `${I.x}Tirar` : `${I.photo}Foto ou vídeo`;
     };

@@ -17,11 +17,12 @@ window.BzCall = (() => {
     chat: '<svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-8 8H4l1.8-3.2A8 8 0 1 1 21 12z"/></svg>',
     back: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 9l-5 5M10 10v4h4"/></svg>',
     pop: '<svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/></svg>',
+    fx: '<svg viewBox="0 0 24 24"><circle cx="10.500" cy="13" r="8"/><path d="M7 15a4 4 0 0 0 7 0M8 11h.01M13 11h.01M19 2.500v5M16.500 5h5"/></svg>',
     full: '<svg viewBox="0 0 24 24"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg>',
     unfull: '<svg viewBox="0 0 24 24"><path d="M4 9h5V4M20 9h-5V4M4 15h5v5M20 15h-5v5"/></svg>',
     cfg: '<svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg>',
   };
-  const LABEL = { mic: ['Ligar microfone', 'Desligar microfone'], cam: ['Ligar câmera', 'Desligar câmera'], screen: ['Compartilhar a tela', 'Parar de compartilhar'], deaf: ['Desligar o som da chamada', 'Voltar a ouvir'] };
+  const LABEL = { mic: ['Ligar microfone', 'Desligar microfone'], cam: ['Ligar câmera', 'Desligar câmera'], screen: ['Compartilhar a tela', 'Parar de compartilhar'], deaf: ['Desligar o som da chamada', 'Voltar a ouvir'], fx: ['Reações e sons', 'Fechar reações e sons'] };
 
   let call = null; // { conv, t0, peers: Map(dev -> Peer), mic, cam, screen, muted }
   let joining = false;
@@ -37,10 +38,25 @@ window.BzCall = (() => {
 
   const box = $('#call');
   // guardados aqui: na janela separada eles saem deste documento e o $ não acha mais
-  const el = Object.fromEntries(['clTitle', 'clInfo', 'clSize', 'clPop', 'clFull', 'clGrid', 'clBar', 'clMsg', 'clLock'].map((id) => [id, $('#' + id)]));
+  const el = Object.fromEntries(['clTitle', 'clInfo', 'clSize', 'clPop', 'clFull', 'clGrid', 'clBar', 'clMsg', 'clLock', 'clTray'].map((id) => [id, $('#' + id)]));
   const dialogs = [$('#swal'), BzDevices.dlg];
   let vols = {};
   try { vols = JSON.parse(localStorage.getItem('bz.callVol')) || {}; } catch {}
+  const castVol = (dev) => dev + ':scr';
+  /** Os volumes que a pessoa mudou, pros Ajustes. A chave é a pessoa, ou a tela dela. */
+  const volumes = {
+    list: () => Object.entries(vols).filter(([, v]) => v !== 1).map(([key, vol]) => { const scr = key.endsWith(':scr'); const dev = scr ? key.slice(0, -4) : key; return { key, vol, scr, name: Chat.nameOf(dev) }; }),
+    set(key, vol) {
+      vols[key] = vol;
+      localStorage.setItem('bz.callVol', JSON.stringify(vols));
+      const scr = key.endsWith(':scr');
+      const p = call && call.peers.get(scr ? key.slice(0, -4) : key);
+      if (p) BzDevices.output(scr ? p.cast : p.audio, vol);
+      // quadradinho, janela da transmissão e Ajustes mostram o mesmo valor
+      for (const t of [...tiles.values(), cast && cast.w.document.body]) for (const x of t ? t.querySelectorAll('.cl-vol input') : []) if (x.dataset.vol === key && Number(x.value) !== Math.round(vol * 100)) x.value = vol * 100;
+    },
+    clear() { for (const k of Object.keys(vols)) volumes.set(k, 1); },
+  };
   const micOn = () => !!call.mic && !call.muted && !call.deaf;
   let msgTimer = null;
   /** Aviso rápido: dentro da chamada quando ela está em outra janela ou em tela cheia. */
@@ -64,7 +80,12 @@ window.BzCall = (() => {
       this.audio.autoplay = true;
       BzDevices.output(this.audio, vols[dev] ?? 1);
       this.audio.muted = !!call.deaf;
-      pc.createDataChannel('bz'); // garante a ligação mesmo se ninguém tiver microfone
+      this.cast = new Audio(); // o som da tela que a pessoa mostra, com volume só dele
+      this.cast.autoplay = true;
+      BzDevices.output(this.cast, vols[castVol(dev)] ?? 1);
+      this.cast.muted = !!call.deaf;
+      this.dc = pc.createDataChannel('bz'); // leva as reações e garante a ligação mesmo se ninguém tiver microfone
+      pc.ondatachannel = (e) => { e.channel.onmessage = (m) => heard(this, m.data); };
       // Só um lado abre a conversa. Se os dois oferecem juntos, quem cede desfaz a oferta no meio da procura de caminhos,
       // e o Chromium às vezes não procura mais: os dois ficavam em "conectando" pra sempre.
       this.wait = this.polite;
@@ -80,7 +101,7 @@ window.BzCall = (() => {
       pc.ontrack = (e) => {
         const s = e.streams[0];
         if (!s) return;
-        if (e.track.kind === 'audio') this.audio.srcObject = s;
+        if (e.track.kind === 'audio') (s.id === this.st.scr ? this.cast : this.audio).srcObject = s;
         else this.streams.set(s.id, s);
         render();
       };
@@ -112,7 +133,7 @@ window.BzCall = (() => {
     async handle(d) {
       const pc = this.pc;
       if (this.closed) return;
-      if (d.st) { this.st = d.st; render(); }
+      if (d.st) { this.st = d.st; if (!d.st.scr) this.cast.srcObject = null; render(); }
       if (d.k === 'desc') {
         const clash = d.desc.type === 'offer' && (this.making || pc.signalingState !== 'stable');
         this.ignore = !this.polite && clash;
@@ -134,7 +155,7 @@ window.BzCall = (() => {
         if (stream === call.screen) {
           // tela precisa de letra nítida
           const p = s.getParameters();
-          if (p.encodings && p.encodings[0]) { p.encodings[0].maxBitrate = 4e6; s.setParameters(p).catch(() => {}); }
+          if (p.encodings && p.encodings[0]) { p.encodings[0].maxBitrate = t.kind === 'audio' ? 128e3 : 4e6; s.setParameters(p).catch(() => {}); }
         }
       }
     }
@@ -149,11 +170,66 @@ window.BzCall = (() => {
       this.closed = true;
       clearInterval(this.guard);
       this.pc.close();
-      this.audio.srcObject = null;
+      this.audio.srcObject = this.cast.srcObject = null;
     }
   }
   const everyone = (fn) => { if (call) for (const p of call.peers.values()) fn(p); };
   const tell = () => { everyone((p) => p.send({ k: 'st', st: status() })); render(); };
+
+  // ---------- reações e sons ----------
+  // Vão direto de um aparelho pro outro, no canal cifrado da própria chamada. Quem recebe só aceita o que conhece.
+  let tray = false; // mesa aberta
+  let drawn = '';
+  let lastFx = 0;
+  const mayPlay = (dev) => { const c = Chat.conv(call.conv); return !!c && Chat.can(c, 'fx', dev); };
+  const stickerOf = (id) => (Chat.conv(call.conv)?.stickers || []).find((x) => x.id === id);
+  /** Mostra em cima de quem mandou: k 'e' emoji, 's' som, 't' sticker do grupo. */
+  function show(dev, k, v) {
+    const t = tiles.get(`${dev}:cam`);
+    const at = t && t.offsetWidth ? t : el.clGrid;
+    if (at.querySelectorAll('.cl-fly').length > 24) return;
+    const f = document.createElement('span');
+    f.className = 'cl-fly ' + k;
+    f.style.setProperty('--x', `${Math.round(12 + Math.random() * 62)}%`);
+    f.style.setProperty('--r', `${Math.round(Math.random() * 36 - 18)}deg`);
+    if (k === 'e') f.textContent = v;
+    else if (k === 't') f.append(Object.assign(document.createElement('img'), { src: Chat.fileUrl(v), alt: stickerOf(v).name || 'Sticker' }));
+    else f.innerHTML = `${BzFx.SOUNDS[v][1]}<span>${at === t ? '' : esc(dev === Chat.me ? 'Você: ' : Chat.nameOf(dev) + ': ')}${BzFx.SOUNDS[v][0]}</span>`;
+    at.append(f);
+    setTimeout(() => f.remove(), 2800);
+    if (k === 's' && !call.deaf) BzFx.play(v, dev === Chat.me ? 1 : vols[dev] ?? 1);
+  }
+  const known = (dev, k, v) => (k === 'e' ? BzFx.EMOJIS.includes(v) : k === 's' ? Object.hasOwn(BzFx.SOUNDS, v) && mayPlay(dev) : k === 't' && !!stickerOf(v));
+  function heard(p, raw) {
+    if (!call || p.closed || typeof raw !== 'string' || raw.length > 200) return;
+    let d;
+    try { d = JSON.parse(raw); } catch { return; }
+    if (!d || typeof d.v !== 'string' || !known(p.dev, d.k, d.v)) return;
+    const now = Date.now();
+    const slot = d.k === 's' ? 'fxAt' : 'rxAt';
+    if (now - (p[slot] || 0) < (d.k === 's' ? 500 : 60)) return; // ninguém enche a chamada
+    p[slot] = now;
+    show(p.dev, d.k, d.v);
+  }
+  function react(k, v) {
+    if (!call || !known(Chat.me, k, v)) return;
+    const wait = k === 's' ? 800 : 90;
+    if (Date.now() - lastFx < wait) return;
+    lastFx = Date.now();
+    show(Chat.me, k, v);
+    everyone((p) => { if (p.dc.readyState === 'open') p.dc.send(JSON.stringify({ k, v })); });
+  }
+  function drawTray() {
+    el.clTray.classList.toggle('hidden', !tray);
+    if (!tray) return;
+    const own = Chat.conv(call.conv).stickers || [];
+    const html = `<div class="ct-e">${BzFx.EMOJIS.map((e) => `<button type="button" data-k="e" data-v="${e}" aria-label="Reagir com ${e}">${e}</button>`).join('')}</div>
+      ${own.length ? `<div class="ct-t">${own.map((x) => `<button type="button" data-k="t" data-v="${esc(x.id)}" title="${esc(x.name || 'Sticker')}" aria-label="Mandar o sticker ${esc(x.name)}"><img src="${esc(Chat.fileUrl(x.id))}" alt="" /></button>`).join('')}</div>` : ''}
+      ${mayPlay(Chat.me) ? `<div class="ct-s">${Object.entries(BzFx.SOUNDS).map(([id, [name, icon]]) => `<button type="button" data-k="s" data-v="${id}">${icon}<span>${name}</span></button>`).join('')}</div>` : '<p>Só os administradores tocam sons nas chamadas deste grupo</p>'}`;
+    if (html !== drawn) el.clTray.innerHTML = drawn = html;
+  }
+  el.clTray.addEventListener('click', (e) => { const b = e.target.closest('[data-k]'); if (b) react(b.dataset.k, b.dataset.v); });
+  box.addEventListener('keydown', (e) => { if (e.key === 'Escape' && tray) { tray = false; render(); $('[data-c=fx]', el.clBar).focus(); } });
 
   // ---------- entrar e sair ----------
   /** Entra na chamada da conversa. Com `cam`, já com a câmera ligada. */
@@ -182,7 +258,7 @@ window.BzCall = (() => {
       sync(r.call, true);
       BzSounds.play('join');
       if (r.call.by === Chat.me && r.call.people.length === 1) {
-        Chat.say(conv, 'Começou uma chamada'); // aparece como aviso no meio da conversa
+        if (Chat.can(Chat.conv(conv), 'post')) Chat.say(conv, 'Começou uma chamada'); // aparece como aviso no meio da conversa
         const stop = BzSounds.loop('calling');
         const t = setTimeout(() => quietCalling(), 45000);
         calling = () => { clearTimeout(t); stop(); };
@@ -202,6 +278,8 @@ window.BzCall = (() => {
     const c = call;
     if (!c) return;
     call = null;
+    tray = false;
+    BzFx.stop();
     early = [];
     quietCalling();
     BzSounds.play('leave');
@@ -279,6 +357,7 @@ window.BzCall = (() => {
     async deaf() {
       call.deaf = !call.deaf;
       applyAudio();
+      if (call.deaf) BzFx.stop();
     },
     async cam() {
       if (call.cam) return stop('cam');
@@ -291,16 +370,23 @@ window.BzCall = (() => {
       if (call.screen) return stop('screen');
       const c = call;
       let s;
-      try { s = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { max: 30 } } }); } catch (e) {
+      // o som do computador vai junto, menos o do próprio Bismuto: senão quem está na chamada se ouviria de volta
+      const own = !!navigator.mediaDevices.getSupportedConstraints().restrictOwnAudio;
+      const { shareSound, ownSound } = S.cfg.call; // Ajustes, Chamadas
+      const hear = shareSound !== false && (own || ownSound || !bz.native);
+      const audio = { restrictOwnAudio: !ownSound, echoCancellation: false, noiseSuppression: false, autoGainControl: false };
+      try { s = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { max: 30 } }, audio: hear ? audio : false, systemAudio: hear && (own || ownSound) ? 'include' : 'exclude' }); } catch (e) {
         if (e.name === 'NotAllowedError') return; // desistiu na hora de escolher a tela
         throw e;
       }
       if (call !== c) return s.getTracks().forEach((t) => t.stop());
       s.getVideoTracks()[0].contentHint = 'detail';
+      for (const t of s.getAudioTracks()) t.contentHint = 'music';
       share('screen', s);
       BzSounds.play('share');
     },
     cfg: () => settings(),
+    fx() { tray = !tray; render(); },
     leave: () => hangUp(),
   };
   /** Ajustes no meio da chamada: tudo troca na hora, sem religar com ninguém. */
@@ -310,7 +396,7 @@ window.BzCall = (() => {
       const c = call;
       if (!c) return;
       if (c.mic) c.mic.apply();
-      if (['outId', 'outVol'].includes(k)) everyone((p) => BzDevices.output(p.audio, vols[p.dev] ?? 1));
+      if (['outId', 'outVol'].includes(k)) everyone((p) => { BzDevices.output(p.audio, vols[p.dev] ?? 1); BzDevices.output(p.cast, vols[castVol(p.dev)] ?? 1); });
       if (['micId', 'noise'].includes(k) && c.mic) await c.mic.swap();
       if (k === 'camId' && c.cam) {
         stop('cam'); // algumas câmeras não abrem duas vezes: solta a antiga antes
@@ -323,7 +409,7 @@ window.BzCall = (() => {
   const settings = () => BzDevices.open(host());
   function applyAudio() {
     if (call.mic) call.mic.stream.getTracks().forEach((t) => (t.enabled = micOn()));
-    everyone((p) => (p.audio.muted = !!call.deaf));
+    everyone((p) => (p.audio.muted = p.cast.muted = !!call.deaf));
     BzSounds.play('mic');
     tell();
   }
@@ -347,7 +433,7 @@ window.BzCall = (() => {
     try {
       await act[b.dataset.c]();
     } catch (x) {
-      const what = { mic: 'o microfone', cam: 'a câmera', screen: 'a tela', deaf: 'o som', cfg: 'os ajustes' }[b.dataset.c];
+      const what = { mic: 'o microfone', cam: 'a câmera', screen: 'a tela', deaf: 'o som', cfg: 'os ajustes', fx: 'as reações' }[b.dataset.c];
       note(x.name === 'NotFoundError' ? `Não achei ${what}` : x.name === 'NotReadableError' ? `Outro programa está usando ${what}` : `Não consegui usar ${what}: ${x.message}`, 'err', 5000);
     } finally { b.disabled = false; }
   });
@@ -416,10 +502,12 @@ window.BzCall = (() => {
     if (!w) return;
     if (!call || cast || !tiles.has(key)) return w.close();
     const video = Object.assign(w.document.createElement('video'), { autoplay: true, muted: true, playsInline: true });
-    const wide = () => (w.document.fullscreenElement ? w.document.exitFullscreen() : video.requestFullscreen()).catch(() => {});
+    const wide = () => (w.document.fullscreenElement ? w.document.exitFullscreen() : w.document.documentElement.requestFullscreen()).catch(() => {});
     video.ondblclick = wide;
     video.title = 'Dois cliques: tela cheia';
     w.document.body.append(video);
+    const dev = t.dataset.dev;
+    if (dev !== Chat.me) w.document.body.append(volume(w.document, dev, true));
     cast = { w, key, video };
     w.addEventListener('pagehide', () => { if (cast && cast.w === w) castIn(); });
     look();
@@ -460,30 +548,41 @@ window.BzCall = (() => {
   el.clFull.onclick = toggleFull;
 
   // ---------- tela da chamada ----------
+  /** Barrinha de volume: a da voz ou a da transmissão de alguém. As duas valem só pra mim. */
+  function volume(doc, dev, scr) {
+    const k = scr ? castVol(dev) : dev;
+    const l = doc.createElement('label');
+    const name = scr ? `Volume da transmissão de ${Chat.nameOf(dev)}` : `Volume de ${Chat.nameOf(dev)}`;
+    l.className = 'cl-vol';
+    l.title = scr ? 'Volume da transmissão, só pra você' : 'Volume desta pessoa, só pra você';
+    l.innerHTML = `${scr ? I.sound : ''}<input type="range" min="0" max="100" aria-label="${esc(name)}" />`;
+    const r = $('input', l);
+    r.dataset.vol = k;
+    r.value = (vols[k] ?? 1) * 100;
+    r.oninput = () => {
+      volumes.set(k, r.value / 100);
+    };
+    return l;
+  }
   function tile(key, dev, stream, opt) {
     let t = tiles.get(key);
     if (!t) {
       t = document.createElement('div');
-      t.innerHTML = `<div class="cl-av"></div><video autoplay playsinline muted></video><span class="cl-nm"></span>${opt.scr ? '<button type="button" class="cl-out"></button>' : ''}${opt.me || opt.scr ? '' : `<label class="cl-vol" title="Volume desta pessoa, só pra você"><input type="range" min="0" max="100" value="${(vols[dev] ?? 1) * 100}" aria-label="Volume de ${esc(Chat.nameOf(dev))}" /></label>`}`;
+      t.innerHTML = `<div class="cl-av"></div><video autoplay playsinline muted></video><span class="cl-nm"></span>${opt.scr ? '<button type="button" class="cl-out"></button>' : ''}`;
+      if (!opt.me) t.append(volume(document, dev, opt.scr));
       t.onclick = (e) => {
         if (e.target.closest('.cl-vol')) return;
         if (e.target.closest('.cl-out')) return void (cast && cast.key === key ? castIn() : castOut(key, t.ownerDocument.defaultView));
         focus = t.classList.contains('big') ? '' : key;
-        render();
+        BzMotion.flip([el.clGrid], render);
       };
       t.ondblclick = (e) => { if (!e.target.closest('.cl-vol, .cl-out')) { focus = key; toggleFull(); } };
-      const vol = $('.cl-vol input', t);
-      if (vol) vol.oninput = () => {
-        vols[dev] = vol.value / 100;
-        localStorage.setItem('bz.callVol', JSON.stringify(vols));
-        const p = call && call.peers.get(dev);
-        if (p) BzDevices.output(p.audio, vols[dev]);
-      };
+      t.dataset.k = key;
       tiles.set(key, t);
       el.clGrid.append(t);
       if (opt.scr && !opt.me) focus = null; // começaram a mostrar uma tela: ela vai pro destaque
     }
-    t.className = `cl-tile ${opt.scr ? 'scr' : ''} ${opt.me && !opt.scr ? 'self' : ''} ${stream ? 'vid' : ''} ${t.classList.contains('talk') ? 'talk' : ''}`;
+    t.className = `cl-tile ${opt.scr ? 'scr' : ''} ${opt.me && !opt.scr ? 'self' : ''} ${stream ? 'vid' : ''} ${opt.scr && stream && stream.getAudioTracks().length ? 'snd-on' : ''} ${t.classList.contains('talk') ? 'talk' : ''}`;
     t.dataset.dev = dev;
     const v = $('video', t);
     if (v.srcObject !== (stream || null)) v.srcObject = stream || null;
@@ -493,6 +592,7 @@ window.BzCall = (() => {
       const title = away ? 'Trazer a transmissão de volta' : 'Abrir só a transmissão numa janela';
       t.classList.toggle('away', away);
       if (out.title !== title) { out.title = title; out.innerHTML = `${away ? IC.back : IC.pop}<span>${away ? 'Trazer de volta' : 'Abrir numa janela'}</span>`; out.setAttribute('aria-label', title); }
+      if (away) cast.w.document.body.classList.toggle('snd-on', t.classList.contains('snd-on'));
       if (away && cast.video.srcObject !== stream) { cast.video.srcObject = stream; cast.video.play().catch(() => {}); }
     }
     if (!stream && t.dataset.av !== dev) { t.dataset.av = dev; $('.cl-av', t).innerHTML = Chat.personAv(dev); }
@@ -500,8 +600,9 @@ window.BzCall = (() => {
     return key;
   }
   function render() {
-    box.classList.toggle('hidden', !call);
+    if (call) box.classList.remove('hidden'); else BzMotion.hide(box, { transform: 'scale(.96)' });
     if (!call) {
+      el.clTray.classList.add('hidden');
       for (const t of tiles.values()) t.remove();
       tiles.clear();
       if (isFull()) box.ownerDocument.exitFullscreen().catch(() => {});
@@ -523,7 +624,7 @@ window.BzCall = (() => {
       if (scr) { keep.add(tile(`${p.dev}:scr`, p.dev, scr, { scr: true })); main = `${p.dev}:scr`; }
       keep.add(tile(`${p.dev}:cam`, p.dev, (p.st.cam && p.streams.get(p.st.cam)) || null, { muted: !p.st.mic, deaf: p.st.deaf, note: st === 'connected' ? '' : p.stuck ? 'a rede não deixou conectar' : st === 'failed' || st === 'disconnected' ? 'reconectando' : 'conectando' }));
     }
-    for (const [k, t] of tiles) if (!keep.has(k)) { t.remove(); tiles.delete(k); }
+    for (const [k, t] of tiles) if (!keep.has(k)) { BzMotion.drop(t); tiles.delete(k); }
     if (cast && !keep.has(cast.key)) castIn(); // parou de mostrar
     if (cast && main === cast.key) main = null; // já está grande na janela dela
     if (focus && !keep.has(focus)) focus = null;
@@ -543,14 +644,16 @@ window.BzCall = (() => {
     set(el.clPop, pop ? IC.back : IC.pop, pop ? 'Trazer de volta pro Bismuto' : 'Abrir numa janelinha por cima de tudo');
     el.clFull.classList.toggle('hidden', !!pop);
     set(el.clFull, full ? IC.unfull : IC.full, full ? 'Sair da tela cheia (Esc)' : 'Tela cheia');
-    const on = { mic: micOn(), deaf: !!call.deaf, cam: !!call.cam, screen: !!call.screen };
+    const on = { mic: micOn(), deaf: !!call.deaf, cam: !!call.cam, screen: !!call.screen, fx: tray };
     for (const b of el.clBar.querySelectorAll('[data-c]')) {
       const k = b.dataset.c;
       if (k === 'screen') b.classList.toggle('hidden', !navigator.mediaDevices.getDisplayMedia); // celular não mostra a tela
       set(b, k === 'mic' && !on.mic ? IC.micOff : k === 'deaf' && on.deaf ? IC.deafOn : IC[k], k === 'leave' ? 'Desligar' : k === 'cfg' ? 'Som e vídeo' : LABEL[k][on[k] ? 1 : 0]);
       b.classList.toggle('on', !!on[k] && k !== 'mic' && k !== 'deaf');
+      if (k === 'fx') b.setAttribute('aria-expanded', tray);
       b.classList.toggle('off', (k === 'mic' && !on.mic) || (k === 'deaf' && on.deaf));
     }
+    drawTray();
     info();
   }
   function info() {
@@ -567,7 +670,8 @@ window.BzCall = (() => {
     const talk = (dev, on) => { const t = tiles.get(`${dev}:cam`); if (t) t.classList.toggle('talk', on); };
     talk(Chat.me, !!call && micOn() && call.mic.open && call.mic.level > 55);
     everyone((p) => {
-      const r = p.pc.getReceivers().find((x) => x.track.kind === 'audio');
+      const voice = p.audio.srcObject;
+      const r = voice && p.pc.getReceivers().find((x) => voice.getAudioTracks().includes(x.track));
       const lv = r && r.getSynchronizationSources()[0];
       talk(p.dev, !!lv && lv.audioLevel > 0.02);
     });
@@ -588,7 +692,7 @@ window.BzCall = (() => {
     el.classList.remove('hidden');
     const sound = BzSounds.loop('ring');
     const t = setTimeout(stopRing, 45000);
-    ringing = { conv, id: state.id, stop: () => { clearTimeout(t); sound(); el.classList.add('hidden'); } };
+    ringing = { conv, id: state.id, stop: () => { clearTimeout(t); sound(); BzMotion.hide(el, { transform: 'translateY(-14px)' }); } };
     el.onclick = (e) => {
       const b = e.target.closest('[data-r]');
       if (!b) return;
@@ -602,5 +706,5 @@ window.BzCall = (() => {
     if (ringing) ringing.stop();
     ringing = null;
   }
-  return { join, settings, live, place: () => call && render(), look, onState, onSignal, hangUp, get current() { return call; } };
+  return { join, settings, live, volumes, place: () => call && render(), look, onState, onSignal, hangUp, get current() { return call; } };
 })();

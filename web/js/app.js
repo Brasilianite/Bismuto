@@ -12,13 +12,14 @@ function setBadge(k, n) {
 }
 /** Troca de tela. */
 function go(path, { replace = false } = {}) {
-  const same = path === location.pathname + location.search;
+  const at = location.pathname + location.search;
+  const same = path === at || path === at + location.hash;
   for (const d of $$('dialog[open]')) if (!d.matches('#swal')) d.close();
   if (!replace && !same) { history.replaceState({ y: scrollY }, ''); history.pushState({ y: 0 }, '', path); } else history.replaceState({ y: 0 }, '', path);
   BzApp.route({ again: same });
 }
 /** Só muda o endereço, sem redesenhar. */
-function mark(path) { if (path !== location.pathname + location.search) { history.replaceState(history.state, '', path); BzApp.nav(); } }
+function mark(path) { if (path !== location.pathname + location.search) { history.replaceState(history.state, '', path); BzApp.moved(); } }
 
 const BzApp = (() => {
   let cfg = null;
@@ -41,7 +42,11 @@ const BzApp = (() => {
   }
   function nav() {
     const p = location.pathname;
+    const [side, tab] = [$('#side .links .on'), $('#tabs .on')];
     for (const a of $$('[data-nav]')) { const h = a.dataset.nav; const on = h === '/' ? p === '/' : p === h || p.startsWith(h + '/'); a.classList.toggle('on', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
+    BzMotion.slide(side, $('#side .links .on'));
+    const now = $('#tabs .on');
+    if (tab && now && tab !== now) BzMotion.pop($('svg', now));
   }
   function title(t) {
     if (t !== undefined) titleOf = t;
@@ -53,7 +58,8 @@ const BzApp = (() => {
   async function right() {
     const el = $('#right');
     if (!el.offsetParent) return;
-    const s = S.cfg.look.seasons === false ? null : BzThemes.season();
+    const blank = !el.childElementCount;
+    const s = seasonNow();
     let h;
     try { h = await api('GET', 'home'); } catch { return; }
     el.innerHTML = `<form class="searchbar" role="search">${I.search}<input type="search" name="q" placeholder="Buscar no Bismuto" aria-label="Buscar no Bismuto" autocomplete="off" /></form>
@@ -61,32 +67,103 @@ const BzApp = (() => {
       ${h.tags.length ? `<div class="card"><h2>Em alta</h2>${h.tags.slice(0, 5).map(BzPages.tagRow).join('')}</div>` : ''}
       ${h.people.length ? `<div class="card"><h2>Quem seguir</h2>${BzPeople.rows(h.people.map((p) => ({ ...p, bio: '', following: false })))}<a class="more" href="/explorar">Ver mais gente</a></div>` : ''}
       <div class="card inv-c"><b>Chama sua gente</b><small>Uma rede só é boa com quem você gosta dentro dela.</small><button type="button" class="small dark" data-invite>${I.invite}Convidar</button></div>${BzAuth.foot()}`;
+    if (blank) BzMotion.arrive(el.children);
     $('form', el).onsubmit = (e) => { e.preventDefault(); const q = e.target.q.value.trim(); go('/explorar' + (q ? '?q=' + encodeURIComponent(q) : '')); };
   }
 
   // ---------- telas ----------
+  // As últimas telas ficam prontas, só escondidas: voltar pra uma é na hora, e o que mudou nela chega por trás.
+  const KEEP = 8;
+  const kept = []; // a usada por último fica no fim
+  let view = $('#page-view');
+  const here = () => location.pathname + location.search;
+  function blank(tab) {
+    const el = document.createElement('section');
+    el.className = 'page hidden v-' + tab;
+    view.after(el);
+    return el;
+  }
+  /** Põe a tela no lugar da que estava. A de antes continua guardada, ou some se deu erro nela. */
+  function front(el) {
+    if (el === view) return;
+    const old = view;
+    old.classList.add('hidden');
+    old.removeAttribute('id');
+    el.id = 'page-view';
+    view = el;
+    if (!kept.includes(old)) old.remove();
+  }
+  function keep(el) {
+    if (kept.includes(el)) kept.splice(kept.indexOf(el), 1);
+    kept.push(el);
+    for (const x of kept.splice(0, Math.max(0, kept.length - KEEP))) if (x !== view) x.remove();
+  }
+  /** Mexendo na tela: não é hora de trocar o conteúdo sozinho. */
+  const inUse = (el) => scrollY > 60 || !!$('dialog[open], [popover]:popover-open') || (el.contains(document.activeElement) && document.activeElement.matches('input, textarea')) || $$('textarea', el).some((t) => t.value);
+  const shape = (el) => el.innerHTML.replace(/<time[^>]*>[^<]*/g, '');
+  /** Busca a tela de novo sem apagar a que está aberta: a nova é montada escondida e entra pronta. `quiet`: ninguém pediu. */
+  async function refresh({ quiet = false } = {}) {
+    if (currentTab === 'feed') return quiet ? undefined : spin($('#page-feed'), BzFeed.reload);
+    const old = view;
+    if (old.classList.contains('hidden')) return;
+    if (old.going) { old.more = !quiet || old.more; return; } // chegou outra coisa no meio: busca de novo ao acabar
+    if (!kept.includes(old)) return quiet ? undefined : route();
+    old.going = true;
+    const el = blank(currentTab);
+    Object.assign(el, { key: old.key, draw: old.draw, at: Date.now() });
+    let ok = false;
+    await spin(old, async () => { try { ok = await old.draw(el, old); } catch (e) { console.error('[tela]', e); } });
+    old.going = false;
+    if (old.more) { old.more = false; setTimeout(() => refresh()); }
+    const at = kept.indexOf(old);
+    if (ok === false && !quiet && old === view) saveChip('Não consegui atualizar agora', 'err');
+    if (ok === false || at < 0 || (quiet && ((old === view && inUse(old)) || shape(el) === shape(old)))) return el.remove();
+    // as fotos e os vídeos que continuam iguais são os mesmos de antes: não piscam
+    const had = $$('img, video', old).map((n) => [n.outerHTML, n]);
+    for (const n of $$('img, video', el)) { const i = had.findIndex(([h]) => h === n.outerHTML); if (i >= 0) n.replaceWith(had.splice(i, 1)[0][1]); }
+    kept[at] = el;
+    if (old === view) { old.removeAttribute('id'); el.id = 'page-view'; view = el; el.className = old.className; }
+    old.remove();
+  }
+  async function spin(el, fn) {
+    const b = $$('[data-refresh]', el);
+    for (const x of b) { x.classList.add('going'); x.disabled = true; }
+    try { await Promise.all([fn(), new Promise((r) => setTimeout(r, b.length ? 450 : 0))]); } finally { for (const x of b) { x.classList.remove('going'); x.disabled = false; } }
+  }
+  /** O endereço da tela aberta mudou sem trocar de tela. */
+  function moved() { if (!view.classList.contains('hidden')) view.key = here(); nav(); }
   let was = '';
-  let drawn = '';
+  let shown = ''; // a tela que está na frente: só a troca anima, não o redesenho
   function route({ again = false, y = 0 } = {}) {
     if (!S.me) return;
     const p = decodeURIComponent(location.pathname).replace(/\/+$/, '') || '/';
     const q = new URLSearchParams(location.search);
     const [a, b] = p.split('/').slice(1);
-    const view = $('#page-view');
     const page = (id, tab, t) => {
       for (const s of $$('.page')) s.classList.toggle('hidden', s.id !== id);
-      if (was === 'chat' && tab !== 'chat' && currentTab === 'chat') { /* a chamada continua num quadradinho */ }
       currentTab = tab;
       document.body.dataset.page = tab;
-      if (id !== 'page-view') drawn = '';
       title(t);
       nav();
       if (!$('#right').childElementCount) right(); // o app abriu nas conversas, onde essa coluna não aparece
       if (window.BzCall) BzCall.place();
+      const key = id === 'page-view' ? view.key : id;
+      if (key !== shown) BzMotion.swap($('#' + id));
+      shown = key;
       was = tab;
     };
-    /** Tela que se desenha dentro de #page-view. */
-    const draw = (tab, t, fn) => { page('page-view', tab, t); view.onclick = view.oninput = view.onchange = view.onsubmit = null; view.innerHTML = ''; view.className = 'page v-' + tab; drawn = p; fn(view); };
+    /** Tela que se desenha dentro de #page-view. `fn(el, antes)` devolve false quando não deu pra carregar. */
+    const draw = (tab, t, fn) => {
+      const key = here();
+      const old = kept.find((x) => x.key === key);
+      const el = old || Object.assign(blank(tab), { key, draw: fn, at: Date.now() });
+      front(el);
+      keep(el);
+      page('page-view', tab, t);
+      if (!old) Promise.resolve(fn(el)).then((ok) => { if (ok === false && kept.includes(el)) kept.splice(kept.indexOf(el), 1); });
+      else if (again) refresh();
+      else if (!y && Date.now() - el.at > 3000) refresh({ quiet: true });
+    };
     BzPosts.closePal();
     if (p === '/') {
       page('page-feed', 'feed', '');
@@ -97,17 +174,18 @@ const BzApp = (() => {
       page('page-chat', 'chat', 'Conversas');
       BzChat.show(b || null);
     } else if (a === 'ajustes') { page('page-config', 'config', 'Ajustes'); BzSettings.show(b); }
-    else if (a === 'explorar') draw('explore', 'Explorar', (el) => BzPages.explore(el, q.get('q') || ''));
-    else if (a === 'avisos') draw('notifs', 'Avisos', BzPages.notifs);
-    else if (a === 'salvos') draw('saved', 'Salvos', BzPages.saved);
-    else if (a === 'p' && b) draw('post', 'Publicação', (el) => BzPosts.page(el, b));
+    else if (a === 'explorar') draw('explore', 'Explorar', (el, old) => BzPages.explore(el, old ? $('input', old).value : q.get('q') || ''));
+    else if (a === 'avisos') draw('notifs', 'Avisos', (el) => BzPages.notifs(el));
+    else if (a === 'salvos') draw('saved', 'Salvos', (el) => BzPages.saved(el));
+    else if (a === 'p' && b) { draw('post', 'Publicação', (el) => BzPosts.page(el, b)); if (q.has('comentar')) $('.composer textarea', view)?.focus(); }
     else if (a === 'tag' && b) draw('tag', '#' + b, (el) => BzPages.tag(el, b));
-    else if (a[0] === '@') draw('profile', a, (el) => BzPeople.page(el, a.slice(1)));
-    else if (a === 'admin' && S.me.admin) draw('admin', 'Administração', BzSettings.admin);
+    else if (a[0] === '@') draw('profile', a, (el, old) => BzPeople.page(el, a.slice(1), old ? old.tab : ''));
+    else if (a === 'admin' && S.me.admin) draw('admin', 'Administração', (el) => BzSettings.admin(el));
     else if (a === 'entrar-no-app') { const c = q.get('c'); history.replaceState({}, '', '/'); route(); if (c) BzAuth.approve(c); return; }
     else if (a === 'convite') { history.replaceState({}, '', '/'); return route(); }
-    else draw('none', 'Página não encontrada', (el) => { el.innerHTML = `<div class="card empty"><span class="big">${I.search}</span><b>Não achei essa página</b><a class="btn small" href="/">Ir pro início</a></div>`; });
+    else draw('none', 'Página não encontrada', (el) => { el.innerHTML = `<div class="card empty"><span class="big">${I.search}</span><b>Não achei essa página</b><a class="btn small" href="/">Ir pro início</a></div>`; return false; });
     if (y) { let n = 0; const back = () => { window.scrollTo(0, y); if (Math.abs(scrollY - y) > 4 && ++n < 20) setTimeout(back, 60); }; back(); } else window.scrollTo(0, 0);
+    if (a === 'ajustes') BzSettings.jump(location.hash.slice(1));
   }
   history.scrollRestoration = 'manual';
   window.addEventListener('popstate', (e) => { for (const d of $$('dialog[open]')) d.close(); route({ y: e.state ? e.state.y : 0 }); });
@@ -117,6 +195,7 @@ const BzApp = (() => {
   document.addEventListener('click', (e) => {
     const t = e.target;
     if (t.closest('[data-pub]')) return void BzPosts.write();
+    if (t.closest('[data-refresh]')) return void refresh();
     if (t.closest('[data-pres]')) return void BzPeople.presence(t.closest('[data-pres]'));
     if (t.closest('[data-back]')) return void (history.length > 1 && history.state && was ? history.back() : go('/'));
     const mm = t.closest('[data-memenu]');
@@ -140,7 +219,7 @@ const BzApp = (() => {
     b.innerHTML = html || `<span class="b"><b>${esc(t)}</b>${body ? `<small>${esc(body)}</small>` : ''}</span>`;
     const box = $('#toasts');
     box.append(b);
-    while (box.childElementCount > 3) box.firstElementChild.remove();
+    while (box.childElementCount > 3) BzMotion.remove(box.firstElementChild);
     BzMotion.enter(b);
     const end = () => { b.classList.add('bye'); setTimeout(() => b.remove(), 240); };
     const tm = setTimeout(end, 5000);
@@ -154,7 +233,7 @@ const BzApp = (() => {
     if (ev.t === 'site') { S.me.site = ev.url; return; }
     if (ev.t !== 'notif') return;
     setBadge('notifs', location.pathname === '/avisos' && document.hasFocus() ? 0 : ev.unseen);
-    if (location.pathname === '/avisos' && document.hasFocus()) return void BzPages.notifs($('#page-view'));
+    if (location.pathname === '/avisos' && document.hasFocus()) return void refresh();
     const what = `${ev.by.name} ${BzPages.phrase(ev)}`;
     const path = ev.post ? '/p/' + ev.post : ev.kind === 'story-react' ? '/avisos' : '/@' + ev.by.handle;
     BzSounds.play('notif');
@@ -177,7 +256,7 @@ const BzApp = (() => {
   async function enter(me) {
     S.me = me;
     badges = { notifs: 0, chat: 0 };
-    $('#boot').classList.add('hidden');
+    BzMotion.away($('#boot'));
     $('#app').classList.remove('hidden');
     shell();
     setBadge('notifs', me.unseen);
@@ -219,6 +298,6 @@ const BzApp = (() => {
   }
   setInterval(() => { if (S.me && document.visibilityState === 'visible') right(); }, 5 * 60000);
   window.addEventListener('resize', () => { if (S.me && !$('#right').childElementCount) right(); });
-  return { boot, enter, leave, logout, check, setMe, route, nav, title, toast, right };
+  return { boot, enter, leave, logout, check, setMe, route, refresh, moved, nav, title, toast, right };
 })();
 BzApp.boot();

@@ -14,7 +14,7 @@ const BzPeople = (() => {
     set(on);
     try {
       await api('POST', `users/${h}/follow`, { on });
-      if (location.pathname === '/@' + h) { const n = $('[data-n=followers] b'); if (n) BzMotion.num(n, count((shown.n.followers += on ? 1 : -1))); shown.following = on; }
+      if (location.pathname === '/@' + h) { const n = $('#page-view [data-n=followers] b'); const p = $('#page-view').person; if (n && p) { BzMotion.num(n, count((p.n.followers += on ? 1 : -1))); p.following = on; } }
     } catch (x) { set(!on); oops(x); }
   });
 
@@ -40,18 +40,17 @@ const BzPeople = (() => {
   }
 
   // ---------- perfil ----------
-  let shown = null;
   async function page(el, handle, tab = '') {
     el.innerHTML = '<div class="skel" style="height:210px"></div><div class="skel" style="height:160px;margin-top:14px"></div>';
     let p;
-    try { p = await api('GET', 'users/' + encodeURIComponent(handle)); } catch (e) { el.innerHTML = `<div class="card empty"><span class="big">${I.user}</span><b>${esc(e.message)}</b><p>O @ pode ter mudado ou a conta foi excluída.</p><a class="btn small" href="/explorar">Procurar gente</a></div>`; return; }
-    shown = p;
+    try { p = await api('GET', 'users/' + encodeURIComponent(handle)); } catch (e) { el.innerHTML = `<div class="card empty"><span class="big">${I.user}</span><b>${esc(e.message)}</b><p>O @ pode ter mudado ou a conta foi excluída.</p><a class="btn small" href="/explorar">Procurar gente</a></div>`; return false; }
+    el.person = p;
     if (p.wall) { el.innerHTML = `<div class="card empty">${BzProfile.avatar(p, 'xl')}<b>${esc(p.name)}</b><p>Você não pode ver este perfil.</p></div>`; return; }
     const bday = new Date(p.created).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
     el.innerHTML = `<div class="card prof"><div class="cover">${p.cover ? `<img src="${p.cover}" alt="" />` : facets(p.id)}</div>
       <div class="prof-in"><div class="prof-top"><button type="button" class="pic ${p.story ? 'ring ' + (p.story === 'new' ? '' : 'seen') : ''}" data-pic aria-label="${p.story ? 'Ver momento' : 'Ver foto'}">${face(p, 'xl', false)}</button><span class="spacer"></span>
         ${p.me ? `<button type="button" class="small ghost" data-edit>${I.edit}Editar perfil</button>` : p.blocked ? '<button type="button" class="small ghost" data-unblock>Desbloquear</button>' : `<button type="button" class="ib" data-talk title="Conversar" aria-label="Conversar">${I.chat}</button>${followBtn(p)}`}
-        <button type="button" class="ib" data-more aria-label="Mais opções" aria-haspopup="menu">${I.dots}</button></div>
+        ${BzPages.again}<button type="button" class="ib" data-more aria-label="Mais opções" aria-haspopup="menu">${I.dots}</button></div>
         <h1>${esc(p.name)}${p.admin ? BzProfile.ADMIN : ''}</h1><div class="muted">@${p.handle}${p.follower ? '<span class="tag">Segue você</span>' : ''}</div>
         ${p.mood ? `<p class="mood">${esc(p.mood)}</p>` : p.me ? '<button type="button" class="mood add" data-mood>Deixar um recado</button>' : ''}
         ${p.bio ? `<p class="bio">${rich(p.bio)}</p>` : ''}
@@ -59,13 +58,23 @@ const BzPeople = (() => {
         <div class="nums"><span><b>${count(p.n.posts)}</b> ${p.n.posts === 1 ? 'publicação' : 'publicações'}</span><button type="button" data-n="followers"><b>${count(p.n.followers)}</b> ${p.n.followers === 1 ? 'seguidor' : 'seguidores'}</button><button type="button" data-n="following"><b>${count(p.n.following)}</b> seguindo</button></div>
         ${p.mutual.length ? `<div class="mutual">${p.mutual.map((m) => BzProfile.avatar(m, 'xs')).join('')}<span class="muted">Seguido por ${p.mutual.map((m) => esc(first(m))).join(', ')}</span></div>` : ''}
         ${p.badges.length || p.me ? `<div class="bdg-row" data-bdg>${BzBadges.row(p.badges)}${p.me ? '<button type="button" class="link">Conquistas</button>' : ''}</div>` : ''}</div>
-      <div class="seg flat" role="tablist">${[['', 'Publicações'], ['replies', 'Comentários'], ['media', 'Fotos e vídeos']].map(([k, t]) => `<button type="button" role="tab" data-tab="${k}">${t}</button>`).join('')}</div></div><div class="list" data-list></div>`;
+      <div class="seg flat" role="tablist">${[['', 'Publicações'], ['replies', 'Comentários'], ['media', 'Fotos e vídeos']].map(([k, t]) => `<button type="button" role="tab" data-tab="${k}">${t}</button>`).join('')}</div></div>`;
+    BzMotion.arrive(el.children);
     const who = { ...p, id: p.id };
+    const tabs = {}; // a aba aberta vem primeiro, e as outras se preparam escondidas
     const show = (t) => {
-      for (const b of $$('.seg [data-tab]', el)) b.classList.toggle('on', b.dataset.tab === t);
-      const box = $('[data-list]', el);
+      el.tab = t;
+      BzMotion.tabs($$('.seg [data-tab]', el), (b) => b.dataset.tab === t);
+      for (const k in tabs) tabs[k].classList.toggle('hidden', k !== t);
+      if (tabs[t]) return void BzMotion.swap(tabs[t]);
+      return make(t);
+    };
+    const make = (t) => {
+      const box = tabs[t] = Object.assign(document.createElement('div'), { className: t === el.tab ? 'list' : 'list hidden' });
+      box.dataset.list = t;
+      el.append(box);
       if (p.blocked) { box.innerHTML = '<div class="card empty"><b>Você bloqueou esta pessoa</b></div>'; return; }
-      BzPages.stream(box, `users/${p.handle}/posts?tab=${t}`, {
+      return BzPages.stream(box, `users/${p.handle}/posts?tab=${t}`, {
         grid: t === 'media',
         empty: p.me ? (t ? '<b>Nada por aqui ainda</b>' : `<span class="big">${I.crystal}</span><b>Sua página está esperando</b><p>Publique uma foto, um pensamento ou uma enquete.</p><button type="button" class="small" data-write>Publicar</button>`) : '<b>Nada por aqui ainda</b>',
       });
@@ -79,7 +88,7 @@ const BzPeople = (() => {
       if (e.target.closest('[data-edit]')) return edit();
       if (e.target.closest('[data-mood]')) return mood();
       if (e.target.closest('[data-talk]')) return talk(who);
-      if (e.target.closest('[data-unblock]')) { try { await api('POST', `users/${p.handle}/block`, { on: false }); page(el, handle); } catch (x) { oops(x); } return; }
+      if (e.target.closest('[data-unblock]')) { try { await api('POST', `users/${p.handle}/block`, { on: false }); BzApp.refresh(); } catch (x) { oops(x); } return; }
       if (e.target.closest('[data-badge], [data-bdg]')) return BzBadges.open(p.badges, p.me);
       const n = e.target.closest('[data-n]');
       if (n) return people(p, n.dataset.n);
@@ -88,12 +97,14 @@ const BzPeople = (() => {
         { icon: I.link, label: 'Copiar link do perfil', run: () => shareLink(`${siteUrl()}/@${p.handle}`, p.name) },
         p.me && { icon: I.save, label: 'Salvos', run: () => go('/salvos') },
         p.me && { icon: I.gear, label: 'Ajustes', run: () => go('/ajustes') },
-        S.me.admin && !p.me && { icon: I.shield, label: p.admin ? 'Tirar da administração' : 'Tornar administrador', run: async () => { if (await rank(p)) page(el, handle, tab); } },
+        S.me.admin && !p.me && { icon: I.shield, label: p.admin ? 'Tirar da administração' : 'Tornar administrador', run: async () => { if (await rank(p)) BzApp.refresh(); } },
         !p.me && { icon: I.flag, label: 'Denunciar', run: () => BzPosts.report({ user: p.handle }) },
         !p.me && !p.blocked && { icon: I.ban, label: 'Bloquear', bad: true, run: () => block(p) },
       ]);
     };
-    show(tab);
+    const first = show(tab);
+    Promise.resolve(first).then((ok) => { if (ok !== false && el.isConnected) for (const b of $$('.seg [data-tab]', el)) if (!tabs[b.dataset.tab]) make(b.dataset.tab); });
+    return first;
   }
   async function people(p, side) {
     let list;

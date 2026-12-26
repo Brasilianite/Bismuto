@@ -13,6 +13,7 @@ Você liga o Bismuto no seu computador, chama as pessoas por convite, e as publi
 - **Momentos** que somem em 24 horas.
 - **Perfis** com capa, foto, cor, recado e conquistas.
 - **Conversas cifradas de ponta a ponta**, em dupla ou em grupo, com áudio, arquivos, reações, mensagens temporárias e agendadas.
+- **Grupos** com administradores, permissões e stickers próprios, e **reações e sons** em qualquer chamada.
 - **Chamadas** de voz e vídeo com compartilhamento de tela.
 - **Logo vestida pra cada data**, com neve no Natal que junta no fundo da tela.
 - Tema claro e escuro, no computador e no celular, e um app pro Windows.

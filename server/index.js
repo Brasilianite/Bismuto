@@ -23,7 +23,7 @@ const gifs = require('./gifs');
 const VERSION = require('../package.json').version;
 const RESTART = 75; // quem ligou o servidor (iniciar.js) liga de novo quando ele sai com este código
 const WEB = path.join(ROOT, 'web');
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg', '.txt': 'text/plain; charset=utf-8', '.md': 'text/markdown; charset=utf-8' };
 const fail = (status, msg, code) => Object.assign(new Error(msg), { status, code });
 
 function json(res, status, data) {
@@ -73,6 +73,9 @@ function createServer(cfg = loadConfig(), { onRestart = () => process.exit(RESTA
   const local = (req) => /^(::1|(::ffff:)?127\.)/.test(req.socket.remoteAddress || '');
   /** O túnel roda na mesma máquina: só dele dá pra acreditar em quem ele diz que é o visitante. */
   const ipOf = (req) => (local(req) && String(req.headers['cf-connecting-ip'] || '').slice(0, 64)) || req.socket.remoteAddress || '';
+  /** O pedido saiu desta máquina, sem passar pelo túnel nem por outro proxy. */
+  const onHost = (req) => local(req) && !['cf-connecting-ip', 'x-forwarded-for', 'x-forwarded-proto', 'forwarded'].some((h) => req.headers[h]) && /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(req.headers.host || '');
+  const hostInfo = () => ({ host: true, url: cfg.url || publicUrl, port: server.address()?.port || cfg.port, node: process.version, up: process.uptime(), mem: process.memoryUsage().rss, online: (() => { let n = 0; live.each(() => { n++; }); return n; })(), data: cfg.dataDir, backup: copies.state, turn: !!cfg.turn.keyId, gifs: gifs.isKey(cfg.klipy), restart: !!process.send });
   const secure = (req) => cfg.url.startsWith('https:') || (local(req) && String(req.headers['x-forwarded-proto'] || '').startsWith('https'));
   const originOf = (req) => cfg.url || `${secure(req) ? 'https' : 'http'}://${req.headers.host}`;
   function sameOrigin(req) {
@@ -130,7 +133,7 @@ function createServer(cfg = loadConfig(), { onRestart = () => process.exit(RESTA
     if (!etags.has(key)) etags.set(key, '"' + crypto.createHash('sha1').update(fs.readFileSync(full)).digest('base64url') + '"');
     const tag = etags.get(key);
     const ext = path.extname(full);
-    const headers = { ...PAGE_HEADERS, ETag: tag, 'Cache-Control': /\.(woff2|png|ico)$/.test(ext) ? 'public, max-age=86400' : 'no-cache', 'Content-Type': TYPES[ext] || 'application/octet-stream' };
+    const headers = { ...PAGE_HEADERS, ETag: tag, 'Cache-Control': /\.(woff2|png|ico|mp3)$/.test(ext) ? 'public, max-age=86400' : 'no-cache', 'Content-Type': TYPES[ext] || 'application/octet-stream' };
     if (secure(req)) headers['Strict-Transport-Security'] = 'max-age=31536000';
     if (req.headers['if-none-match'] && req.headers['if-none-match'].replace(/^W\//, '') === tag) { res.writeHead(304, headers); res.end(); return true; }
     res.writeHead(200, { ...headers, 'Content-Length': st.size });
@@ -302,6 +305,13 @@ function createServer(cfg = loadConfig(), { onRestart = () => process.exit(RESTA
         return ok(social.admin(me));
       }
       if (is('DELETE', 'admin', 'reports', '*')) { social.closeReport(c); return ok(social.admin(me)); }
+      if (is('GET', 'admin', 'host')) return ok(onHost(req) ? hostInfo() : { host: false });
+      if (is('POST', 'admin', 'host')) {
+        if (!onHost(req)) throw fail(403, 'Só no computador que hospeda o Bismuto');
+        if (body.do === 'backup') { await copies.run(); return ok(hostInfo()); }
+        if (body.do === 'restart' && process.send) { ok({ restart: true }); setTimeout(() => close().then(onRestart), 300); return; } // quem ligou este servidor liga de novo
+        throw fail(400, 'Não sei fazer isso');
+      }
       if (is('GET', 'admin', 'update')) return ok(await updater.status(url.searchParams.has('force')));
       if (is('POST', 'admin', 'update')) {
         const changed = await updater.apply();

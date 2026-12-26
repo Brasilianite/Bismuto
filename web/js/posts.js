@@ -87,15 +87,25 @@ const BzPosts = (() => {
     if (!p) return;
     for (const n of nodes(id)) {
       const bar = [...n.children].find((x) => x.matches('[data-bar]'));
-      if (bar) bar.innerHTML = barHtml(p);
+      if (bar) BzMotion.html(bar, barHtml(p)); // igual, não mexe: a animação do botão continua
       const c = $('[data-cbar]', n);
-      if (c && c.closest('[data-post]') === n) c.innerHTML = cbar(p);
+      if (c && c.closest('[data-post]') === n) BzMotion.html(c, cbar(p));
     }
   }
-  function redrawPoll(p) { for (const n of nodes(p.id)) { const x = $('.p-poll', n); if (x) x.outerHTML = pollHtml(p); } }
+  const hop = (id, what) => { for (const n of nodes(id)) BzMotion.pop($(`[data-a=${what}] svg`, n)); };
+  /** Refaz a enquete com as barras saindo de onde estavam. */
+  function redrawPoll(p) {
+    for (const n of nodes(p.id)) {
+      const x = $('.p-poll', n);
+      if (!x) continue;
+      const was = $$('.po', x).map((o) => $('i', o)?.style.width || '0%');
+      x.outerHTML = pollHtml(p);
+      $$('.p-poll .po > i', n).forEach((bar, i) => BzMotion.from(bar, 'width', was[i], bar.style.width));
+    }
+  }
   function gone(id) {
     all.delete(id);
-    for (const n of nodes(id)) { if (n.closest('.p-chain')) continue; BzMotion.remove(n); n.remove(); }
+    for (const n of nodes(id)) { if (n.closest('.p-chain, .bz-ghosts')) continue; BzMotion.remove(n); }
     if (location.pathname === '/p/' + id) go('/');
   }
 
@@ -111,7 +121,7 @@ const BzPosts = (() => {
     if (now) { p.counts.re++; p.counts.by[now] = (p.counts.by[now] || 0) + 1; }
     p.mine = now;
     redraw(id);
-    if (now) { BzSounds.play('like'); burst(from && from.isConnected ? from : $('[data-a=react]', nodes(id)[0] || document), now); }
+    if (now) { hop(id, 'react'); BzSounds.play('like'); burst(from && from.isConnected ? from : $('[data-a=react]', nodes(id)[0] || document), now); }
     try { const r = await api('POST', `posts/${id}/react`, { kind: now }); p.mine = r.mine; p.counts = r.counts; } catch (e) { p.mine = was; p.counts = old; oops(e); }
     redraw(id);
   }
@@ -189,7 +199,7 @@ const BzPosts = (() => {
     }
     const v = el.closest('[data-vote]');
     if (v) return void vote(p, Number(v.dataset.vote));
-    if (el.closest('[data-more]')) { const t = $('.p-text', root); t.classList.remove('cut'); el.closest('[data-more]').remove(); return; }
+    if (el.closest('[data-more]')) { const t = $('.p-text', root); BzMotion.grow(t, () => t.classList.remove('cut')); el.closest('[data-more]').remove(); return; }
     if (el.closest('[data-embed]')) {
       el.closest('[data-embed]').outerHTML = `<iframe class="lp-pic ${p.link.tall ? 'tall' : ''}" src="${esc(p.link.embed)}" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" sandbox="allow-scripts allow-same-origin allow-popups allow-presentation" title="${esc(p.link.title)}"></iframe>`;
       return;
@@ -216,9 +226,11 @@ const BzPosts = (() => {
     document.body.append(dlg);
     const box = $('.vw-in', dlg);
     const show = (n) => {
+      const dir = Math.sign(n - i);
       i = (n + list.length) % list.length;
       const m = list[i];
       box.innerHTML = m.gif ? `<img src="${esc(m.gif.url)}" alt="${esc(m.gif.title)}" />` : m.type.startsWith('video/') ? `<video src="/media/${m.id}" controls autoplay playsinline loop></video>` : `<img src="/media/${m.id}" alt="" />`;
+      if (dir) BzMotion.swap(box.firstElementChild, { x: dir * 60, y: 0, ms: 260 });
       if ($('.vw-c', dlg)) $('.vw-c', dlg).textContent = `${i + 1} de ${list.length}`;
     };
     dlg.addEventListener('click', (e) => {
@@ -253,10 +265,11 @@ const BzPosts = (() => {
   async function save(p) {
     p.saved = !p.saved;
     redraw(p.id);
+    hop(p.id, 'save');
     try { await api('POST', `posts/${p.id}/save`, { on: p.saved }); saveChip(p.saved ? 'Salvo. Só você vê' : 'Tirado dos salvos'); } catch (e) { p.saved = !p.saved; redraw(p.id); oops(e); }
   }
   async function repost(p, on) {
-    try { const r = await api('POST', `posts/${p.id}/repost`, { on }); p.reposted = r.reposted; p.counts = r.counts; redraw(p.id); saveChip(on ? 'Republicado' : 'Republicação desfeita'); } catch (e) { oops(e); }
+    try { const r = await api('POST', `posts/${p.id}/repost`, { on }); p.reposted = r.reposted; p.counts = r.counts; redraw(p.id); hop(p.id, 'repost'); saveChip(on ? 'Republicado' : 'Republicação desfeita'); } catch (e) { oops(e); }
   }
   async function vote(p, opt) {
     if (p.poll.mine === opt) return;
@@ -317,7 +330,7 @@ const BzPosts = (() => {
     const kinds = [...new Set(list.map((x) => x.kind))];
     const row = (k) => BzPeople.rows(list.filter((x) => !k || x.kind === k), (x) => REACT[x.kind].icon);
     const dlg = sheet(`${sheetTop('Reações')}<div class="seg">${[['', 'Todas ' + list.length], ...kinds.map((k) => [k, `${REACT[k].icon} ${list.filter((x) => x.kind === k).length}`])].map(([k, t], i) => `<button type="button" data-k="${k}" class="${i ? '' : 'on'}">${t}</button>`).join('')}</div><div class="plist">${row('')}</div>`);
-    $('.seg', dlg).onclick = (e) => { const b = e.target.closest('[data-k]'); if (!b) return; for (const x of $$('.seg button', dlg)) x.classList.toggle('on', x === b); $('.plist', dlg).innerHTML = row(b.dataset.k); };
+    $('.seg', dlg).onclick = (e) => { const b = e.target.closest('[data-k]'); if (!b) return; BzMotion.tabs($$('.seg button', dlg), (x) => x === b); $('.plist', dlg).innerHTML = row(b.dataset.k); BzMotion.swap($('.plist', dlg)); };
   }
 
   // ---------- escrever ----------
@@ -347,12 +360,14 @@ const BzPosts = (() => {
       const a = $('.aud-b', el);
       if (a) a.innerHTML = `${st.audience === 'friends' ? I.friends : I.globe}<span>${st.audience === 'friends' ? 'Só amigos' : 'Todo mundo'}</span>`;
     }
-    function drawMedia() {
-      $('.co-media', el).innerHTML = st.gif ? `<div class="cm-i"><img src="${esc(st.gif.url)}" alt="" /><button type="button" class="ib" data-rm="gif" aria-label="Tirar GIF">${I.x}</button></div>`
-        : st.files.map((f, i) => `<div class="cm-i" draggable="${st.files.length > 1}" data-i="${i}">${f.kind === 'video' ? `<video src="${f.url}" muted></video><em>${I.play}</em>` : `<img src="${f.url}" alt="" />`}<button type="button" class="ib" data-rm="${i}" aria-label="Tirar">${I.x}</button><i class="pg" style="width:${Math.round((f.pct || 0) * 100)}%"></i></div>`).join('');
+    const drawMedia = () => BzMotion.grow(form, () => BzMotion.flip([$('.co-media', el)], putMedia));
+    function putMedia() {
+      $('.co-media', el).innerHTML = st.gif ? `<div class="cm-i" data-k="gif"><img src="${esc(st.gif.url)}" alt="" /><button type="button" class="ib" data-rm="gif" aria-label="Tirar GIF">${I.x}</button></div>`
+        : st.files.map((f, i) => `<div class="cm-i" draggable="${st.files.length > 1}" data-i="${i}" data-k="${f.url}">${f.kind === 'video' ? `<video src="${f.url}" muted></video><em>${I.play}</em>` : `<img src="${f.url}" alt="" />`}<button type="button" class="ib" data-rm="${i}" aria-label="Tirar">${I.x}</button><i class="pg" style="width:${Math.round((f.pct || 0) * 100)}%"></i></div>`).join('');
       draw();
     }
-    function drawPoll() {
+    const drawPoll = () => { if (st.poll || $('.co-poll', el).firstChild) BzMotion.grow(form, putPoll); else draw(); };
+    function putPoll() {
       $('.co-poll', el).innerHTML = st.poll ? `<div class="pollbox">${st.poll.opts.map((o, i) => `<div class="inline"><input value="${esc(o)}" maxlength="60" placeholder="Opção ${i + 1}" data-o="${i}" aria-label="Opção ${i + 1}" />${st.poll.opts.length > 2 ? `<button type="button" class="ib" data-ox="${i}" aria-label="Tirar opção">${I.x}</button>` : ''}</div>`).join('')}
         <div class="inline">${st.poll.opts.length < 6 ? `<button type="button" class="small ghost" data-add>${I.plus}Opção</button>` : ''}<select aria-label="Duração" data-h>${[[1, '1 hora'], [6, '6 horas'], [24, '1 dia'], [72, '3 dias'], [168, '1 semana']].map(([h, t]) => `<option value="${h}" ${st.poll.hours === h ? 'selected' : ''}>Fica aberta ${t}</option>`).join('')}</select><button type="button" class="ib" data-px aria-label="Tirar enquete">${I.trash}</button></div></div>` : '';
       draw();
@@ -375,7 +390,7 @@ const BzPosts = (() => {
       }
     }
     let lt = null;
-    function clearLink() { st.link = ''; st.card = null; $('.co-link', el).innerHTML = ''; }
+    function clearLink() { st.link = ''; st.card = null; const x = $('.co-link', el); if (x.firstChild) BzMotion.grow(form, () => { x.innerHTML = ''; }); }
     function link() {
       if (parent || quote || st.files.length || st.gif || st.poll) return clearLink();
       const u = (/https?:\/\/[^\s<]+[^\s<.,;:!?)\]'"]/i.exec(ta.value) || [])[0] || '';
@@ -386,7 +401,7 @@ const BzPosts = (() => {
         st.link = u;
         const { card: c } = await api('GET', 'preview?u=' + encodeURIComponent(u)).catch(() => ({}));
         if (st.link !== u) return;
-        $('.co-link', el).innerHTML = c ? `<div class="co-lk"><span><small>${esc(c.site || '')}</small><b>${esc(c.title || u)}</b></span><button type="button" class="ib" data-lx aria-label="Tirar prévia">${I.x}</button></div>` : '';
+        BzMotion.grow(form, () => { $('.co-link', el).innerHTML = c ? `<div class="co-lk"><span><small>${esc(c.site || '')}</small><b>${esc(c.title || u)}</b></span><button type="button" class="ib" data-lx aria-label="Tirar prévia">${I.x}</button></div>` : ''; });
       }, 600);
     }
     // @ de alguém
@@ -441,7 +456,7 @@ const BzPosts = (() => {
       const rm = e.target.closest('[data-rm]');
       if (rm) { if (rm.dataset.rm === 'gif') st.gif = null; else st.files.splice(Number(rm.dataset.rm), 1); drawMedia(); return link(); }
       if (e.target.closest('[data-lx]')) { st.no = st.link; clearLink(); return; }
-      if (e.target.closest('[data-add]')) { st.poll.opts.push(''); drawPoll(); return $$('[data-o]', el).at(-1).focus(); }
+      if (e.target.closest('[data-add]')) { st.poll.opts.push(''); drawPoll(); const o = $$('[data-o]', el).at(-1); BzMotion.enter(o.parentElement); return o.focus(); }
       const ox = e.target.closest('[data-ox]');
       if (ox) { st.poll.opts.splice(Number(ox.dataset.ox), 1); return drawPoll(); }
       if (e.target.closest('[data-px]')) { st.poll = null; ta.placeholder = placeholder; return drawPoll(); }
@@ -503,37 +518,39 @@ const BzPosts = (() => {
   }
   function replyTo(root, p) {
     const had = $(':scope > .re-box', root);
-    $$('.re-box').forEach((x) => x.remove());
+    $$('.re-box').forEach((x) => BzMotion.remove(x));
     if (had) return;
     const box = document.createElement('div');
     box.className = 're-box';
     $('.cmt-in', root).after(box);
     composer(box, { parent: p.id, placeholder: `Responder ${first(p.by)}`, focus: true, start: p.by.id === S.me.id ? '' : `@${p.by.handle} `, onDone: (c) => {
-      box.remove();
+      BzMotion.remove(box);
       let k = $(':scope > .kids', root);
       if (!k) { k = document.createElement('div'); k.className = 'kids'; root.append(k); }
       k.insertAdjacentHTML('beforeend', comment({ ...c, replies: [] }, 1));
       BzMotion.enter(k.lastElementChild);
     } });
+    BzMotion.open(box);
   }
 
   // ---------- a página de uma publicação ----------
   async function page(el, id) {
-    el.innerHTML = `<header class="p-head"><button type="button" class="ib" data-back aria-label="Voltar">${I.back}</button><h1>Publicação</h1></header><div class="thread"><div class="skel" style="height:260px"></div></div>`;
+    el.innerHTML = `<header class="p-head"><button type="button" class="ib" data-back aria-label="Voltar">${I.back}</button><h1>Publicação</h1>${BzPages.again}</header><div class="thread"><div class="skel" style="height:260px"></div></div>`;
     const box = $('.thread', el);
     let t;
-    try { t = await api('GET', 'posts/' + id); } catch (e) { box.innerHTML = `<div class="empty"><span class="big">${I.warn}</span><b>${esc(e.message)}</b><p>Pode ter sido apagada, ou não é pra todo mundo.</p><a class="btn small" href="/">Voltar pro início</a></div>`; return; }
+    try { t = await api('GET', 'posts/' + id); } catch (e) { box.innerHTML = `<div class="empty"><span class="big">${I.warn}</span><b>${esc(e.message)}</b><p>Pode ter sido apagada, ou não é pra todo mundo.</p><a class="btn small" href="/">Voltar pro início</a></div>`; return false; }
     if (!box.isConnected) return;
     box.innerHTML = `${t.above.length ? `<div class="p-chain">${t.above.map((p) => (p.deleted ? '<div class="card gone muted">Publicação apagada</div>' : card(p))).join('')}</div>` : ''}${card(t.post, { full: true })}<div class="card cm-box"><div data-new></div><div class="cmts">${t.comments.map((c) => comment(c)).join('')}</div>${t.comments.length ? '' : '<div class="empty small-e"><p>Ninguém comentou ainda. Puxa a conversa!</p></div>'}</div>`;
+    BzMotion.arrive(box.children);
     composer($('[data-new]', box), { parent: t.post.id, placeholder: t.post.parent ? `Responder ${first(t.post.by)}` : 'Escreva um comentário', focus: location.search === '?comentar', onDone: (c) => {
-      $('.small-e', box)?.remove();
+      if ($('.small-e', box)) BzMotion.remove($('.small-e', box));
       $('.cmts', box).insertAdjacentHTML('beforeend', comment({ ...c, replies: [] }));
       const n = $('.cmts', box).lastElementChild;
       BzMotion.enter(n);
       n.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     } });
     if (t.above.length) $('.post.full', box).scrollIntoView({ block: 'start' });
-    page.loaded = Date.now();
+    el.loaded = Date.now();
   }
 
   // ---------- tempo real ----------
@@ -547,11 +564,12 @@ const BzPosts = (() => {
     redraw(ev.id);
     if (ev.text !== undefined && ev.text !== p.text) { p.text = ev.text; p.edited = ev.edited; for (const n of nodes(ev.id)) { const t = $('.p-text', n); if (t && t.closest('[data-post]') === n) t.innerHTML = rich(p.text, p.names); } }
     // comentário novo na publicação aberta: avisa em cima da lista, sem mexer no que a pessoa está lendo
-    if (more2 && location.pathname === '/p/' + ev.id && Date.now() - (page.loaded || 0) > 1500 && !$('.new-c')) setTimeout(() => {
-      const have = $$('.cmts .cmt:not(.gone)').length;
-      if (have >= p.counts.com || $('.new-c') || !$('.cmts')) return;
-      $('.cmts').insertAdjacentHTML('beforebegin', '<button type="button" class="small new-c">Ver comentários novos</button>');
-      $('.new-c').onclick = () => page($('#page-view'), ev.id);
+    const at = $('#page-view');
+    if (more2 && location.pathname === '/p/' + ev.id && Date.now() - (at.loaded || 0) > 1500 && !$('.new-c', at)) setTimeout(() => {
+      const have = $$('.cmts .cmt:not(.gone)', at).length;
+      if (have >= p.counts.com || $('.new-c', at) || !$('.cmts', at)) return;
+      $('.cmts', at).insertAdjacentHTML('beforebegin', '<button type="button" class="small new-c">Ver comentários novos</button>');
+      $('.new-c', at).onclick = () => BzApp.refresh();
     }, 700);
   });
   setInterval(() => { for (const t of $$('time[data-at]')) { const v = ago(Number(t.dataset.at)); if (t.textContent !== v) t.textContent = v; } }, 30000);
@@ -565,7 +583,7 @@ const BzFeed = (() => {
   const st = { tab: '', seen: [], next: null, busy: false, fresh: 0, run: 0 };
   function build() {
     el.innerHTML = `<div class="tray" id="tray"></div><div class="card co-card" id="feedNew"></div>
-      <div class="seg wide" role="tablist"><button type="button" role="tab" data-tab="foryou">Para você</button><button type="button" role="tab" data-tab="following">Seguindo</button></div>
+      <div class="seg wide" role="tablist"><button type="button" role="tab" data-tab="foryou">Para você</button><button type="button" role="tab" data-tab="following">Seguindo</button>${BzPages.again}</div>
       <button type="button" class="fresh small hidden" id="fresh"></button><div class="list" id="feedList"></div><div class="feed-end" id="feedEnd"></div>`;
     BzPosts.composer($('#feedNew'), { slot: 'main', onDone: (p) => { saveChip('Publicado'); add(p); } });
     $('.seg', el).onclick = (e) => { const b = e.target.closest('[data-tab]'); if (b) tab(b.dataset.tab); };
@@ -576,11 +594,11 @@ const BzFeed = (() => {
   function tab(t) {
     st.tab = t;
     bz.saveConfig({ feed: { tab: t } });
-    for (const b of $$('.seg [data-tab]', el)) { b.classList.toggle('on', b.dataset.tab === t); b.setAttribute('aria-selected', b.dataset.tab === t); }
+    BzMotion.tabs($$('.seg [data-tab]', el), (b) => b.dataset.tab === t);
     load(true);
   }
   async function load(first) {
-    if (first) { Object.assign(st, { seen: [], next: true, busy: false, fresh: 0 }); st.run++; $('#fresh').classList.add('hidden'); if (!$('#feedList').childElementCount) $('#feedList').innerHTML = '<div class="skel" style="height:220px"></div>'.repeat(3); }
+    if (first) { Object.assign(st, { seen: [], next: true, busy: false, fresh: 0 }); st.run++; BzMotion.hide($('#fresh'), { transform: 'translateY(-10px)' }); if (!$('#feedList').childElementCount) $('#feedList').innerHTML = '<div class="skel" style="height:220px"></div>'.repeat(3); }
     if (st.busy || !st.next || !S.me) return;
     st.busy = true;
     const run = st.run;
@@ -595,6 +613,7 @@ const BzFeed = (() => {
       list.insertAdjacentHTML('beforeend', items.map((p) => BzPosts.card(p)).join(''));
       st.next = r.next;
       if (!list.childElementCount) list.innerHTML = empty();
+      if (first) BzMotion.arrive(list.children);
       $('#feedEnd').innerHTML = st.next || !items.length && !st.seen.length ? '' : `<span class="muted">${st.seen.length > 4 ? 'Você viu tudo por aqui' : ''}</span>`;
     } catch (e) {
       if (run !== st.run) return;
@@ -612,7 +631,7 @@ const BzFeed = (() => {
     const list = $('#feedList');
     if (!list || el.classList.contains('hidden')) { st.stale = true; return false; }
     if (st.seen.includes(p.id)) return true;
-    $('.empty', list)?.remove();
+    if ($('.empty', list)) BzMotion.remove($('.empty', list));
     st.seen.push(p.id);
     list.insertAdjacentHTML('afterbegin', BzPosts.card(p));
     BzMotion.enter(list.firstElementChild);

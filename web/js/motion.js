@@ -51,7 +51,7 @@ const BzMotion = (() => {
    * `moved(el, de, para)` roda quando um item termina de mudar de lista.
    */
   function flip(roots, change, { moved } = {}) {
-    if (!on() || !roots.some(shown)) return change();
+    if (!on() || !roots.some(shown) || roots.some((x) => x.ownerDocument !== document)) return change();
     const old = new Map();
     for (const root of roots) {
       const box = root.getBoundingClientRect();
@@ -118,6 +118,7 @@ const BzMotion = (() => {
   function remove(el) {
     if (!on() || !shown(el)) return el.remove();
     const root = el.parentElement;
+    if (getComputedStyle(root).display === 'grid') return drop(el); // na grade os vizinhos ocupam o lugar
     const r = el.getBoundingClientRect();
     const h = r.height / zoomOf(el);
     const gap = document.createElement('div');
@@ -129,7 +130,73 @@ const BzMotion = (() => {
     a.onfinish = a.oncancel = () => gap.remove();
   }
 
+  // ---------- chegar, sumir e crescer ----------
+  /** Conteúdo que acabou de chegar: um atrás do outro, só o que está à vista. */
+  function arrive(els) {
+    if (!on()) return;
+    const seen = [...els].filter((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.bottom > 0 && r.top < innerHeight; });
+    seen.forEach((el, i) => el.animate([{ opacity: 0, transform: 'translateY(12px)' }, {}], { duration: 280, delay: Math.min(i, 8) * 40, easing: EASE, fill: 'backwards' }));
+  }
+  /** Troca de tela, de aba ou de foto. `x` e `y`: de onde vem. */
+  function swap(el, { x = 0, y = 8, ms = 220 } = {}) { if (on() && el) el.animate([{ opacity: 0, transform: `translate(${x}px, ${y}px)` }, {}], { duration: ms, easing: EASE }); }
+  /** Esconde na hora, e uma cópia some no lugar. */
+  function hide(el, to = {}) {
+    if (el.classList.contains('hidden')) return;
+    if (on() && shown(el) && el.ownerDocument === document) run(lift(el.cloneNode(true), el.getBoundingClientRect(), el.parentElement), [{}, { opacity: 0, transform: 'translateY(8px)', ...to }], { duration: 180 });
+    el.classList.add('hidden');
+  }
+  /** Tira da página, e ele mesmo some por cima. */
+  function drop(el) {
+    if (!on() || !shown(el) || el.ownerDocument !== document) return el.remove();
+    leave(el, el.getBoundingClientRect(), el.parentElement);
+  }
+  /** Some por inteiro antes de esconder: a tela de abertura. */
+  function away(el) {
+    if (!on() || !shown(el)) return el.classList.add('hidden');
+    el.style.pointerEvents = 'none';
+    const a = el.animate([{}, { opacity: 0 }], { duration: 280, easing: 'ease-out', fill: 'forwards' });
+    a.onfinish = a.oncancel = () => el.classList.add('hidden');
+  }
+  const growing = new WeakMap();
+  /** Roda `change` e leva a altura de `el` do tamanho de antes pro novo. */
+  function grow(el, change) {
+    if (!on() || !shown(el)) return void change();
+    const a = el.getBoundingClientRect().height;
+    growing.get(el)?.cancel();
+    change();
+    const b = el.getBoundingClientRect().height;
+    if (Math.abs(a - b) < 1) return;
+    const z = zoomOf(el);
+    growing.set(el, el.animate([{ height: a / z + 'px', overflow: 'hidden' }, { height: b / z + 'px', overflow: 'hidden' }], { duration: 240, easing: EASE }));
+  }
+  /** O que acabou de entrar abre espaço aos poucos. */
+  function open(el) {
+    if (!on() || !shown(el)) return;
+    const h = el.getBoundingClientRect().height / zoomOf(el);
+    el.animate([{ height: 0, marginTop: 0, opacity: 0, overflow: 'hidden' }, { height: h + 'px', overflow: 'hidden' }], { duration: 240, easing: EASE });
+  }
+
+  // ---------- abas ----------
+  /** O fundo da aba marcada (o ::before dela) escorrega da antiga até a nova. */
+  function slide(was, now) {
+    if (!on() || !was || !now || was === now || !shown(was) || !shown(now)) return;
+    const [a, b] = [was.getBoundingClientRect(), now.getBoundingClientRect()];
+    const z = zoomOf(now);
+    const px = (n) => n / z + 'px';
+    const start = { left: px(a.left - b.left), right: px(b.right - a.right) };
+    if (Math.abs(a.top - b.top) > 1) Object.assign(start, { top: px(a.top - b.top), bottom: px(b.bottom - a.bottom) });
+    now.animate([start, {}], { duration: 280, easing: EASE, pseudoElement: '::before' });
+  }
+  /** Marca a aba que passar no `test`. */
+  function tabs(list, test) {
+    const was = list.find((x) => x.classList.contains('on'));
+    for (const x of list) { const yes = test(x); x.classList.toggle('on', yes); if (x.getAttribute('role') === 'tab') x.setAttribute('aria-selected', yes); }
+    slide(was, list.find((x) => x.classList.contains('on')));
+  }
+
   // ---------- números, barras e menu ----------
+  /** Um pulinho no ícone que mudou. */
+  function pop(el) { if (on() && el) el.animate([{ transform: 'scale(.6)' }, { transform: 'scale(1.25)', offset: 0.45 }, { transform: 'none' }], { duration: 340, easing: 'ease-out' }); }
   function num(el, value) {
     const v = String(value);
     if (el.textContent === v) return;
@@ -178,5 +245,5 @@ const BzMotion = (() => {
   /** Blocos cinza enquanto a primeira carga não chega. Se já tem conteúdo, fica o que está. */
   function waiting(el, n, h) { if (!el.childElementCount) el.innerHTML = skeleton(n, h); }
 
-  return { on, flip, list, html, enter, remove, num, from, confetti, glow, fade, waiting };
+  return { on, flip, list, html, enter, remove, arrive, swap, hide, drop, away, grow, open, slide, tabs, pop, num, from, confetti, glow, fade, waiting };
 })();

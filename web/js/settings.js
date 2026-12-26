@@ -1,81 +1,356 @@
-/* Ajustes da pessoa e a administração do Bismuto. */
+/* Ajustes da pessoa, em forma de documento com índice e busca, e a administração do Bismuto. */
 const BzSettings = (() => {
-  const TABS = [['conta', 'Conta', I.user], ['aparencia', 'Aparência', I.look], ['avisos', 'Avisos e sons', I.bell], ['conversas', 'Conversas', I.chat], ['privacidade', 'Privacidade', I.lock]];
-  const sw = (key, label, hint, on) => `<label class="inline sw-row"><span>${label}<small>${hint}</small></span><input type="checkbox" class="sw" data-c="${key}" ${on ? 'checked' : ''} /></label>`;
-  const row = (icon, label, hint, btn) => `<div class="srow">${icon}<span class="b"><b>${label}</b><small>${hint}</small></span>${btn}</div>`;
+  // Cada item é um título do documento: [nome, palavras que também acham ele na busca, quando aparece]
+  const web = () => ('Notification' in window ? Notification.permission : 'none');
+  const TABS = [
+    ['conta', 'Conta', {
+      perfil: ['Perfil', 'nome foto capa arroba bio editar link'],
+      recado: ['Recado', 'status frase humor'],
+      senha: ['Senha', 'trocar entrar email login'],
+      aparelhos: ['Aparelhos conectados', 'sessão celular computador encerrar navegador'],
+      convidar: ['Convidar', 'convite link amigos chamar'],
+      app: ['App de computador', 'windows baixar instalar atualizar atualização versão'],
+      dados: ['Baixar meus dados', 'exportar cópia json'],
+      sair: ['Sair', 'desconectar logout'],
+      excluir: ['Excluir conta', 'apagar deletar'],
+    }],
+    ['aparencia', 'Aparência', {
+      tema: ['Tema', 'cor cores claro escuro pedra liga ' + BzThemes.LIST.map((t) => t.name).join(' ')],
+      datas: ['Logo nas datas', 'natal carnaval ano novo comemorativas época'],
+      neve: ['Neve no Natal', 'pá inverno'],
+      mouse: ['Mouse da Brasilianite', 'cursor setinha ponteiro'],
+      videos: ['Vídeos tocam sozinhos', 'autoplay reproduzir automático'],
+    }],
+    ['avisos', 'Avisos e sons', {
+      avisar: ['Me avisar', 'notificação notificações reações mensagens'],
+      navegador: ['Avisos do navegador', 'notificação permissão bloqueado', () => ['default', 'denied'].includes(web())],
+      sons: ['Sons', 'volume toque ligação barulho silenciar'],
+    }],
+    ['chamadas', 'Chamadas', {
+      audio: ['Microfone, som e câmera', 'entrada saída fone alto-falante webcam sensibilidade ruído vídeo aparelho volume'],
+      mudo: ['Entrar sem som', 'microfone mudo desligado ligação'],
+      tela: ['Som do computador na transmissão', 'compartilhar tela áudio jogo vídeo música'],
+      eco: ['Som do Bismuto na transmissão', 'compartilhar tela eco me escutando ouvir voz'],
+      mesa: ['Sons das reações', 'risada trompete buzina mesa de som efeito meme barulho'],
+      volumes: ['Volume de cada pessoa', 'transmissão alto baixo'],
+    }],
+    ['conversas', 'Conversas', {
+      cofre: ['Senha das conversas', 'cifra criptografia histórico chave segurança'],
+      cor: ['Cor das minhas mensagens', 'balão personalizar chat tema'],
+      enter: ['Enter envia', 'tecla teclado pular linha'],
+      links: ['Vídeos dentro da conversa', 'youtube vimeo tiktok'],
+      animar: ['Animar as mensagens', 'animação movimento'],
+    }],
+    ['privacidade', 'Privacidade', {
+      quem: ['Quem pode começar uma conversa', 'mensagem desconhecidos seguir'],
+      bloqueados: ['Bloqueados', 'desbloquear pessoas'],
+      saber: ['Bom saber', 'fotos local câmera amigos fechado'],
+    }],
+    ['sobre', 'Sobre', {
+      bismuto: ['O Bismuto', 'rede social código aberto github'],
+      brasilianite: ['A Brasilianite', 'site instagram marca quem fez'],
+      versao: ['Versão', 'atualização servidor app'],
+      novidades: ['Novidades', 'patch notes notas mudanças versões o que mudou'],
+    }],
+    ['dev', 'Desenvolvedor', {
+      epoca: ['Data comemorativa', 'tema natal carnaval ano novo halloween junina logo época'],
+      servidor: ['Servidor', 'host hospedar túnel endereço reiniciar cópia backup registro log', () => !!(host && host.host)],
+      programa: ['App que hospeda', 'pasta registro log ligar', () => !!mine],
+      teste: ['Testar um aviso', 'notificação som'],
+      diagnostico: ['Diagnóstico', 'versão navegador tela copiar'],
+      padrao: ['Voltar os ajustes ao padrão', 'resetar limpar'],
+      desligar: ['Desligar o modo de desenvolvedor', 'esconder'],
+    }, () => S.cfg.dev.on],
+  ];
+  const tabs = () => TABS.filter(([, , , when]) => !when || when());
+  const itemsOf = (t) => Object.entries(t[2]).filter(([, [, , when]]) => !when || when());
+  const nameOf = Object.fromEntries(TABS.map((t) => [t[0], t[2]]));
+  const btn = (what, label, cls = 'ghost') => `<button type="button" class="small ${cls}" data-x="${what}">${label}</button>`;
+  const row = (icon, label, hint, ctl) => `<div class="srow">${icon}<span class="b"><b>${label}</b><small>${hint}</small></span>${ctl}</div>`;
+  /** Um título do documento, com o controle do lado, a explicação embaixo e, se tiver, o resto do conteúdo. */
+  const item = (id, hint, ctl = '', more = '', label = '') => {
+    const name = nameOf[tab][id][0];
+    return `<section class="md-s" id="md-${id}"><div class="md-h"><h2>${label ? `<label for="${label}">${name}</label>` : name}</h2>${ctl}</div>${hint ? `<p class="md-q">${hint}</p>` : ''}${more}</section>`;
+  };
+  const sw = (id, key, hint, on) => item(id, hint, `<input type="checkbox" class="sw" id="c-${key}" data-c="${key}" ${on ? 'checked' : ''} />`, '', 'c-' + key);
   /** Amostra de um tema: as cores vêm dele mesmo, pelo data-theme. */
   const sample = (id) => `<i data-theme="${id}"><b></b><b></b><b></b></i>`;
+  const BUBBLES = [['#f99bd1', 'Rosa'], ['#89e7e6', 'Turquesa'], ['#a9d943', 'Lima'], ['#f2c14e', 'Dourado'], ['#f28a5b', 'Coral'], ['#d8504f', 'Vermelho'], ['#8e6bd8', 'Roxo'], ['#3072c1', 'Azul'], ['#1f7a43', 'Verde'], ['#3a4156', 'Grafite']];
   let tab = 'conta';
-  function show(t) {
-    tab = TABS.some(([k]) => k === t) ? t : 'conta';
-    $('#cfgTabs').innerHTML = TABS.map(([k, n, i]) => `<a href="/ajustes/${k}" role="tab" class="${k === tab ? 'on' : ''}" aria-selected="${k === tab}">${i}${n}</a>`).join('');
-    $('#cfgSound').classList.toggle('hidden', tab !== 'avisos');
-    const el = $('#cfgBody');
-    const c = S.cfg;
-    if (tab === 'conta') {
-      el.innerHTML = `<div class="card">${row(BzProfile.avatar(S.me), esc(S.me.name), '@' + S.me.handle, `<button type="button" class="small ghost" data-x="edit">${I.edit}Editar</button>`)}
-        ${row(I.chat, 'Recado', S.me.mood ? esc(S.me.mood) : 'Uma frase do lado do seu nome', `<button type="button" class="small ghost" data-x="mood">${S.me.mood ? 'Mudar' : 'Escrever'}</button>`)}
-        ${row(I.lock, 'Senha', `Mando um link pra ${esc(S.me.email)}`, '<button type="button" class="small ghost" data-x="pass">Trocar</button>')}</div>
-        <div class="card"><h2>Onde você está conectado</h2><div id="sess"><div class="skel" style="height:90px"></div></div></div>
-        <div class="card">${row(I.invite, 'Convidar', 'Traga quem você gosta', '<button type="button" class="small ghost" data-invite>Convidar</button>')}
-        ${bz.native ? row(I.device, 'App de computador', `Versão ${esc(bz.native.version)}. Atualiza pelo GitHub, só quando você quiser`, '<button type="button" class="small ghost" data-x="appup">Procurar atualização</button>') : row(I.device, 'App pro Windows', 'Fica na bandeja e avisa mesmo com o navegador fechado', '<a class="btn small ghost" href="https://github.com/Brasilianite/Bismuto/releases/latest" target="_blank" rel="noreferrer">Baixar</a>')}
-        ${row(I.out, 'Sair', 'Só deste aparelho. As conversas ficam guardadas aqui', '<button type="button" class="small ghost" data-x="out">Sair</button>')}</div>
-        <div class="card">${row(I.down, 'Baixar meus dados', 'Perfil, publicações, quem você segue. As conversas são cifradas e não entram', '<button type="button" class="small ghost" data-x="export">Baixar</button>')}
-        ${row(I.trash, 'Excluir conta', 'Apaga tudo e não tem volta', '<button type="button" class="small danger" data-x="erase">Excluir</button>')}</div>${BzAuth.foot()}`;
-      sessions();
-    }
-    if (tab === 'aparencia') {
+  // o que vem do servidor fica guardado: a tela abre com o que já se sabe e só troca se mudou
+  let seen = null; // aparelhos conectados
+  let blocked = null;
+  let news = null;
+  let version = '';
+  let host = null; // o servidor deste computador, quando é daqui que ele sai
+  let mine = null; // o app que hospeda
+  const put = (sel, html) => { const el = $(sel); if (el && el.innerHTML !== html) el.innerHTML = html; };
+  const wait = (h) => `<div class="skel" style="height:${h}px"></div>`;
+
+  const DRAW = {
+    conta: () => item('perfil', `${esc(S.me.name)}, <code>@${S.me.handle}</code>`, btn('edit', I.edit + 'Editar'))
+      + item('recado', S.me.mood ? esc(S.me.mood) : 'Uma frase do lado do seu nome', btn('mood', S.me.mood ? 'Mudar' : 'Escrever'))
+      + item('senha', `Mando um link pra ${esc(S.me.email)}`, btn('pass', 'Trocar'))
+      + item('aparelhos', '', '', `<div id="sess">${seen ? sessRows(seen) : wait(60)}</div>`)
+      + item('convidar', 'Traga quem você gosta', '<button type="button" class="small ghost" data-invite>Convidar</button>')
+      + (bz.native ? item('app', `Versão <code>${esc(bz.native.version)}</code>. Atualiza pelo GitHub, só quando você quiser`, btn('appup', 'Procurar atualização')) : item('app', 'Fica na bandeja do Windows e avisa mesmo com o navegador fechado', '<a class="btn small ghost" href="https://github.com/Brasilianite/Bismuto/releases/latest" target="_blank" rel="noreferrer">Baixar</a>'))
+      + item('dados', 'Perfil, publicações, quem você segue. As conversas são cifradas e não entram', btn('export', 'Baixar'))
+      + item('sair', 'Só deste aparelho. As conversas ficam guardadas aqui', btn('out', 'Sair'))
+      + item('excluir', 'Apaga tudo e não tem volta', btn('erase', 'Excluir', 'danger')),
+    aparencia: () => {
+      const c = S.cfg;
       const now = BzThemes.season();
-      el.innerHTML = `<div class="card"><h2>Tema</h2>
-        <button type="button" class="th wide ${c.look.theme === 'auto' ? 'on' : ''}" data-theme-set="auto" aria-pressed="${c.look.theme === 'auto'}"><span class="duo">${sample('claro')}${sample('escuro')}</span><span><b>Igual ao aparelho</b><small>${BzThemes.get('claro').name} no claro, ${BzThemes.get('escuro').name} no escuro</small></span></button>
-        ${[['Claros', (t) => t.light], ['Escuros', (t) => !t.light]].map(([title, fits]) => `<h3>${title}</h3><div class="themes">${BzThemes.LIST.filter(fits).map((t) => `<button type="button" class="th ${c.look.theme === t.id ? 'on' : ''}" data-theme-set="${t.id}" aria-pressed="${c.look.theme === t.id}">${sample(t.id)}<span><b>${t.name}</b><small>${t.kind}</small></span></button>`).join('')}</div>`).join('')}</div>
-        <div class="card"><h2>Datas comemorativas</h2>${sw('look.seasons', 'Vestir a logo nas datas', now ? `Agora é ${now.name}, até ${BzThemes.rangeText(now).split(' a ').pop()}` : 'Natal, Carnaval, Festa Junina e outras', c.look.seasons !== false)}${sw('look.snow', 'Neve no Natal', 'Ela se junta no fundo da tela. Toque pra tirar com a pá', c.look.snow !== false)}</div>
-        <div class="card"><h2>Detalhes</h2>${sw('look.mouse', 'Mouse da Brasilianite', 'Troca a setinha pela da marca, no computador', c.look.mouse !== false)}${sw('feed.autoplay', 'Vídeos tocam sozinhos', 'Sem som, enquanto estão na tela', c.feed.autoplay !== false)}</div>`;
-    }
-    if (tab === 'avisos') {
-      const p = 'Notification' in window ? Notification.permission : 'none';
-      el.innerHTML = `<div class="card">${sw('notify', 'Me avisar', 'Reações, comentários, gente nova e mensagens, com o Bismuto aberto', c.notify !== false)}
-        ${p === 'default' ? row(I.bell, 'Avisos do navegador', 'Pra saber mesmo em outra aba', '<button type="button" class="small" data-x="allow">Ligar</button>') : p === 'denied' ? row(I.bell, 'Avisos do navegador', 'Estão bloqueados. Libere no cadeado do lado do endereço', '') : ''}</div>`;
-      BzSounds.render();
-      BzDevices.render?.();
-    }
-    if (tab === 'conversas') {
-      el.innerHTML = `<div class="card">${row(I.lock, 'Senha das conversas', BzChat.vault ? 'Ligada. Com ela você abre suas conversas em outro aparelho' : 'Sem ela, se perder este aparelho você perde o histórico', `<button type="button" class="small ${BzChat.vault ? 'ghost' : ''}" data-x="vault" ${BzChat.ready ? '' : 'disabled'}>${BzChat.vault ? 'Trocar' : 'Criar'}</button>`)}
-        <p class="muted">Suas conversas são cifradas de ponta a ponta. Nem quem hospeda o Bismuto consegue ler, e por isso ninguém consegue recuperar essa senha pra você.</p></div>
-        <div class="card">${sw('chat.enterSends', 'Enter envia', 'Desligado, Enter pula linha e Ctrl com Enter envia', c.chat.enterSends !== false)}${sw('chat.links', 'Vídeos dentro da conversa', 'YouTube, Vimeo e TikTok tocam sem sair daqui', c.chat.links !== false)}${sw('chat.animations', 'Animar as mensagens', 'Elas chegam e saem em movimento', c.chat.animations !== false)}${sw('call.joinMuted', 'Entrar nas chamadas sem som', 'Seu microfone começa desligado', !!c.call.joinMuted)}</div>`;
-    }
-    if (tab === 'privacidade') {
-      el.innerHTML = `<div class="card"><h2>Quem pode começar uma conversa</h2><div class="opts"><label class="inline"><input type="radio" name="dm" value="all" ${S.me.prefs.dm === 'all' ? 'checked' : ''} /> Todo mundo do Bismuto</label><label class="inline"><input type="radio" name="dm" value="follow" ${S.me.prefs.dm === 'follow' ? 'checked' : ''} /> Só quem eu sigo</label></div></div>
-        <div class="card"><h2>Bloqueados</h2><div id="blks"><div class="skel" style="height:60px"></div></div></div>
-        <div class="card"><h2>Bom saber</h2><ul class="know"><li>O Bismuto é fechado: só vê as publicações quem tem conta.</li><li>As fotos são refeitas no seu aparelho antes de subir, então o local e os dados da câmera não vão junto.</li><li>Dá pra deixar cada publicação ou momento só pra amigos, que são as pessoas que você segue e te seguem de volta.</li></ul></div>`;
-      blocks();
-    }
+      const on = (id) => `class="th ${id === 'auto' ? 'wide ' : ''}${c.look.theme === id ? 'on' : ''}" data-theme-set="${id}" aria-pressed="${c.look.theme === id}"`;
+      return item('tema', '', '', `<button type="button" ${on('auto')}><span class="duo">${sample('claro')}${sample('bismuto')}</span><span><b>Igual ao aparelho</b><small>${BzThemes.get('claro').name} no claro, ${BzThemes.get('bismuto').name} no escuro</small></span></button>
+        ${[['Escuros', (t) => !t.light], ['Claros', (t) => t.light]].map(([title, fits]) => `<h3>${title}</h3><div class="themes">${BzThemes.LIST.filter(fits).map((t) => `<button type="button" ${on(t.id)}>${sample(t.id)}<span><b>${t.name}</b><small>${t.kind}</small></span></button>`).join('')}</div>`).join('')}`)
+        + sw('datas', 'look.seasons', now ? `Agora é ${now.name}, até ${BzThemes.rangeText(now).split(' a ').pop()}` : 'Natal, Carnaval, Festa Junina e outras', c.look.seasons !== false)
+        + sw('neve', 'look.snow', 'Ela se junta no fundo da tela. Toque pra tirar com a pá', c.look.snow !== false)
+        + sw('mouse', 'look.mouse', 'Troca a setinha pela da marca, no computador', c.look.mouse !== false)
+        + sw('videos', 'feed.autoplay', 'Sem som, enquanto estão na tela', c.feed.autoplay !== false);
+    },
+    avisos: () => {
+      const p = web();
+      return sw('avisar', 'notify', 'Reações, comentários, gente nova e mensagens, com o Bismuto aberto', S.cfg.notify !== false)
+        + (p === 'default' ? item('navegador', 'Pra saber mesmo em outra aba', btn('allow', 'Ligar', '')) : p === 'denied' ? item('navegador', 'Estão bloqueados. Libere no cadeado do lado do endereço') : '');
+    },
+    conversas: () => {
+      const c = S.cfg;
+      return item('cofre', BzChat.vault ? 'Ligada. Com ela você abre suas conversas em outro aparelho' : 'Sem ela, se perder este aparelho você perde o histórico', `<button type="button" class="small ${BzChat.vault ? 'ghost' : ''}" data-x="vault" ${BzChat.ready ? '' : 'disabled'}>${BzChat.vault ? 'Trocar' : 'Criar'}</button>`,
+        '<p>Suas conversas são cifradas de ponta a ponta. Nem quem hospeda o Bismuto consegue ler, e por isso ninguém consegue recuperar essa senha pra você.</p>')
+        + item('cor', 'Só na sua tela, neste aparelho. O resto do Bismuto continua na cor do tema, e as outras pessoas veem na cor delas', '', `<div class="minha"><div class="picks">
+          <button type="button" class="minha-t" data-bub="" aria-pressed="false">Do tema</button>${BUBBLES.map(([hex, n]) => `<button type="button" data-bub="${hex}" style="--c:${hex}" title="${n}" aria-label="${n}" aria-pressed="false"></button>`).join('')}
+          <label class="minha-any" title="Outra cor">${I.edit}<input type="color" data-bub-any value="${c.chat.bubble || '#f99bd1'}" aria-label="Escolher outra cor" /></label></div>
+          <div class="minha-p" aria-hidden="true"><div class="cm"><div class="bw"><div class="bb"><div class="tx">E aí, qual cor ficou?</div></div></div></div><div class="cm mine"><div class="bw"><div class="bb"><div class="tx">Essa aqui. Olha um <a>link</a> e um <code>código</code></div><div class="mt"><i>14:32</i></div></div></div></div></div></div>`)
+        + sw('enter', 'chat.enterSends', 'Desligado, Enter pula linha e Ctrl com Enter envia', c.chat.enterSends !== false)
+        + sw('links', 'chat.links', 'YouTube, Vimeo e TikTok tocam sem sair daqui', c.chat.links !== false)
+        + sw('animar', 'chat.animations', 'Elas chegam e saem em movimento', c.chat.animations !== false);
+    },
+    chamadas: () => {
+      const c = S.cfg.call;
+      return sw('mudo', 'call.joinMuted', 'Seu microfone começa desligado em toda chamada', !!c.joinMuted)
+        + sw('tela', 'call.shareSound', 'Quem assiste à sua tela ouve o que toca no computador. No navegador, ele pergunta na hora', c.shareSound !== false)
+        + sw('eco', 'call.ownSound', 'Desligado, a chamada fica fora da transmissão e ninguém se escuta de volta', !!c.ownSound)
+        + sw('mesa', 'call.fx', 'Risada, trompete triste e os outros que tocam na chamada. Desligado, você ainda vê quem tocou', c.fx !== false)
+        + item('volumes', 'Vale só pra você. Durante a chamada, passe o mouse em cima da pessoa ou da tela dela', '', `<div id="vols">${volRows()}</div>`);
+    },
+    privacidade: () => item('quem', '', '', `<div class="opts"><label class="inline"><input type="radio" name="dm" value="all" ${S.me.prefs.dm === 'all' ? 'checked' : ''} /> Todo mundo do Bismuto</label><label class="inline"><input type="radio" name="dm" value="follow" ${S.me.prefs.dm === 'follow' ? 'checked' : ''} /> Só quem eu sigo</label></div>`)
+      + item('bloqueados', '', '', `<div id="blks">${blocked ? blockRows(blocked) : wait(40)}</div>`)
+      + item('saber', '', '', '<ul><li>O Bismuto é fechado: só vê as publicações quem tem conta.</li><li>As fotos são refeitas no seu aparelho antes de subir, então o local e os dados da câmera não vão junto.</li><li>Dá pra deixar cada publicação ou momento só pra amigos, que são as pessoas que você segue e te seguem de volta.</li></ul>'),
+    sobre: () => item('bismuto', '', '', `<div class="ab"><img src="/images/${BzThemes.logo(S.season)}" alt="" data-logo width="84" height="84" /><p>Uma rede social fácil e "secreta", que permite comunicação rápida e compartilhamento de tela e de arquivos sem envolver grandes empresas. Alguém liga o Bismuto no próprio computador, chama as pessoas por convite, e as publicações, fotos e conversas ficam com elas.</p></div>
+        <p>O código é todo aberto: dá pra ler, mudar e hospedar o seu.</p><p class="inline"><a class="btn small ghost" href="https://github.com/Brasilianite/Bismuto" target="_blank" rel="noreferrer">${I.link}Código no GitHub</a></p>`)
+      + item('brasilianite', '', '', `<p>É quem faz o Bismuto. O nome vem da brasilianita, a pedra verde e amarela que nasceu em Minas, a mesma da logo.</p><p class="inline"><a class="btn small ghost" href="https://brasilianite.pages.dev/" target="_blank" rel="noreferrer">${I.link}Site</a><a class="btn small ghost" href="https://www.instagram.com/brasilianite.br/" target="_blank" rel="noreferrer">${I.insta}@brasilianite.br</a></p>`)
+      + item('versao', '', bz.native ? btn('appup', 'Procurar atualização') : '', `<div id="vers">${versRows()}</div>`)
+      + item('novidades', '', '', `<div id="news">${news ? news : wait(160)}</div>`),
+    dev: () => {
+      const f = S.cfg.dev.season;
+      const day = (id, name, art) => `<button type="button" class="${f === id ? 'on' : ''}" data-day="${id}" aria-pressed="${f === id}"><img src="/images/${BzThemes.logo(art)}" alt="" loading="lazy" /><span>${name}</span></button>`;
+      const today = BzThemes.season(new Date(), '');
+      return item('epoca', 'Veste o Bismuto pra qualquer data, só neste aparelho. Toque na logo do menu pra ver a animação dela', '', `<div class="days">${day('', 'Pelo calendário', today ? today.art : '')}${day('nenhuma', 'Dia comum', '')}${BzThemes.SEASONS.map((s) => day(s.id, s.name, s.art)).join('')}</div>`)
+        + (host && host.host ? item('servidor', 'Só aparece pra quem administra, aberto no computador que hospeda', '', `<dl class="kv">${hostRows()}</dl><p class="inline">${/^https:/.test(host.url) ? btn('h-copy', I.copy + 'Copiar o endereço') : ''}${host.backup && host.backup.dir ? btn('h-backup', I.down + 'Fazer cópia agora') : ''}${host.restart ? btn('h-restart', I.update + 'Reiniciar') : ''}</p>`) : '')
+        + (mine ? item('programa', { desligado: 'O Bismuto daqui foi ligado por fora do app', ligando: 'Ligando', ligado: 'O Bismuto está ligado por este app', desligando: 'Desligando' }[mine.state], '', `<dl class="kv"><dt>Pasta</dt><dd><code>${esc(mine.dir)}</code></dd></dl><label class="inline sw-row"><span>Ligar junto com o app</span><input type="checkbox" class="sw" data-app-auto ${mine.auto ? 'checked' : ''} /></label><p class="inline">${btn('a-dir', 'Abrir a pasta')}${btn('a-log', 'Ver o registro')}</p>`) : '')
+        + item('teste', 'Mostra um aviso com o som, do jeito que chega de verdade', btn('d-test', 'Testar'))
+        + item('diagnostico', 'Pra mandar quando algo der errado. Não tem nome, e-mail nem endereço', btn('d-copy', I.copy + 'Copiar'), `<pre id="diag">${esc(diag())}</pre>`)
+        + item('padrao', 'Tema, avisos, sons e o resto dos ajustes deste aparelho. Conta e conversas não mudam', btn('d-reset', 'Voltar'))
+        + item('desligar', 'Esta parte some, e a data volta pra do calendário', btn('d-off', 'Desligar'));
+    },
+  };
+  const volRows = () => {
+    const l = window.BzCall ? BzCall.volumes.list() : [];
+    return l.length ? l.map((v) => `<label class="snd-vol"><span>${v.scr ? 'Tela de ' : ''}${esc(v.name)}</span><input type="range" min="0" max="100" value="${Math.round(v.vol * 100)}" data-vol-of="${esc(v.key)}" /><b>${Math.round(v.vol * 100)}%</b></label>`).join('') + '<button type="button" class="link" data-x="vols">Voltar todos pro normal</button>' : '<p class="muted">Todo mundo no volume normal.</p>';
+  };
+  const LOAD = { conta: sessions, privacidade: blocks, sobre: about, dev };
+
+  function show(t) {
+    const was = tab;
+    tab = tabs().some(([k]) => k === t) ? t : 'conta';
+    if (was !== tab) BzMotion.swap($('.cfg-doc'));
+    $('#cfgTitle').textContent = TABS.find(([k]) => k === tab)[1];
+    $('#cfgSound').classList.toggle('hidden', tab !== 'avisos');
+    $('#cfgCall').classList.toggle('hidden', tab !== 'chamadas');
+    $('#cfgBody').innerHTML = DRAW[tab]();
+    if (!$('#cfgFoot').childElementCount) $('#cfgFoot').innerHTML = $('#cfgFoot2').innerHTML = BzAuth.foot();
+    if (tab === 'avisos') BzSounds.render();
+    if (tab === 'chamadas') BzDevices.render?.();
+    if (tab === 'conversas') bubble();
+    index();
+    LOAD[tab]?.();
+    // o que as outras partes vão precisar já vem agora
+    if (!seen) sessions();
+    if (!blocked) blocks();
+    if (!news) about();
   }
+
+  // ---------- índice e busca ----------
+  const find = $('#cfgFind');
+  /** O nome com o pedaço procurado marcado. */
+  function lit(name, words) {
+    const f = BzEmojis.fold(name);
+    if (f.length !== name.length) return esc(name);
+    const on = [...name].map(() => false);
+    for (const w of words) for (let i = f.indexOf(w); i >= 0; i = f.indexOf(w, i + 1)) on.fill(true, i, i + w.length);
+    return [...name].map((c, i) => `${on[i] && !on[i - 1] ? '<mark>' : ''}${esc(c)}${on[i] && !on[i + 1] ? '</mark>' : ''}`).join('');
+  }
+  function index() {
+    const words = BzEmojis.fold(find.value).split(/\s+/).filter(Boolean);
+    const out = tabs().map((t) => {
+      const [k, name] = t;
+      const hits = itemsOf(t).filter(([, [n, more]]) => { const all = BzEmojis.fold(`${name} ${n} ${more}`); return words.every((w) => all.includes(w)); });
+      if (words.length ? !hits.length : false) return '';
+      const open = words.length || k === tab;
+      return `<div class="ix ${k === tab ? 'on' : ''}"><a class="ix-1" href="/ajustes/${k}" ${k === tab ? 'aria-current="page"' : ''}><span>${lit(name, words)}</span></a>${open ? hits.map(([id, [n]]) => `<a class="ix-2" href="/ajustes/${k}#${id}"><span>${lit(n, words)}</span></a>`).join('') : ''}</div>`;
+    }).join('');
+    $('#page-config').classList.toggle('finding', !!words.length);
+    $('#cfgTabs').innerHTML = out || '<p class="muted">Nenhum título com isso.</p>';
+  }
+  find.addEventListener('input', index);
+  find.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && find.value) { e.preventDefault(); find.value = ''; index(); }
+    if (e.key === 'Enter') { e.preventDefault(); if (find.value.trim()) $('#cfgTabs .ix-2')?.click(); }
+  });
+  /** Vai até um título e dá um destaque nele. */
+  function jump(id) {
+    if (find.value) { find.value = ''; index(); }
+    const el = /^[a-z]+$/.test(id) && $('#md-' + id);
+    if (!el) return;
+    el.scrollIntoView({ block: 'start' });
+    el.classList.remove('lit');
+    void el.offsetWidth;
+    el.classList.add('lit');
+    for (const a of $$('#cfgTabs .ix-2')) a.classList.toggle('on', a.hash === '#' + id);
+  }
+
+  // ---------- o que vem do servidor ----------
+  const sessName = (a) => { const os = /Windows/.test(a) ? 'Windows' : /Android/.test(a) ? 'Android' : /iPhone|iPad/.test(a) ? 'iPhone ou iPad' : /Mac OS/.test(a) ? 'Mac' : /Linux/.test(a) ? 'Linux' : 'Aparelho'; const b = /^Bismuto\//.test(a) || /Electron/.test(a) ? 'App do Bismuto' : /Edg\//.test(a) ? 'Edge' : /OPR\//.test(a) ? 'Opera' : /Firefox/.test(a) ? 'Firefox' : /Chrome/.test(a) ? 'Chrome' : /Safari/.test(a) ? 'Safari' : 'Navegador'; return `${b} no ${os}`; };
+  const sessRows = (list) => list.map((s) => row(I.device, sessName(s.agent || ''), s.here ? 'Este aparelho' : `Usado ${ago(s.seen) === 'agora' ? 'agora' : 'há ' + ago(s.seen)}`, s.here ? '' : `<button type="button" class="small ghost" data-end="${esc(s.id)}">Encerrar</button>`)).join('') + (list.length > 1 ? '<button type="button" class="link" data-end="">Encerrar todos os outros</button>' : '');
+  const blockRows = (l) => (l.length ? l.map((p) => row(BzProfile.avatar(p, 's'), esc(p.name), '@' + p.handle, `<button type="button" class="small ghost" data-un="${p.handle}">Desbloquear</button>`)).join('') : '<p class="muted">Você não bloqueou ninguém.</p>');
+  const versRows = () => `<dl class="kv">${bz.native ? `<dt>App</dt><dd><code>${esc(bz.native.version)}</code></dd>` : ''}<dt>Servidor</dt><dd><code>${esc(version || '...')}</code></dd></dl>`;
+  /** Erro só aparece se a pessoa está olhando pra parte que faltou. */
+  const miss = (sel, e) => { if ($(sel + ' .skel')) put(sel, `<p class="muted">${esc(e.message)}</p>`); };
   async function sessions(list) {
-    try { list ||= await api('GET', 'sessions'); } catch (e) { return oops(e); }
-    const box = $('#sess');
-    if (!box) return;
-    const name = (a) => { const os = /Windows/.test(a) ? 'Windows' : /Android/.test(a) ? 'Android' : /iPhone|iPad/.test(a) ? 'iPhone ou iPad' : /Mac OS/.test(a) ? 'Mac' : /Linux/.test(a) ? 'Linux' : 'Aparelho'; const b = /^Bismuto\//.test(a) || /Electron/.test(a) ? 'App do Bismuto' : /Edg\//.test(a) ? 'Edge' : /OPR\//.test(a) ? 'Opera' : /Firefox/.test(a) ? 'Firefox' : /Chrome/.test(a) ? 'Chrome' : /Safari/.test(a) ? 'Safari' : 'Navegador'; return `${b} no ${os}`; };
-    box.innerHTML = list.map((s) => row(I.device, name(s.agent || ''), s.here ? 'Este aparelho' : `Usado ${ago(s.seen) === 'agora' ? 'agora' : 'há ' + ago(s.seen)}`, s.here ? '' : `<button type="button" class="small ghost" data-end="${esc(s.id)}">Encerrar</button>`)).join('') + (list.length > 1 ? '<button type="button" class="link" data-end="">Encerrar todos os outros</button>' : '');
+    try { seen = Array.isArray(list) ? list : await api('GET', 'sessions'); } catch (e) { return miss('#sess', e); }
+    put('#sess', sessRows(seen));
   }
   async function blocks() {
-    let l;
-    try { l = await api('GET', 'blocks'); } catch (e) { return oops(e); }
-    if ($('#blks')) $('#blks').innerHTML = l.length ? l.map((p) => row(BzProfile.avatar(p, 's'), esc(p.name), '@' + p.handle, `<button type="button" class="small ghost" data-un="${p.handle}">Desbloquear</button>`)).join('') : '<p class="muted">Você não bloqueou ninguém.</p>';
+    try { blocked = await api('GET', 'blocks'); } catch (e) { return miss('#blks', e); }
+    put('#blks', blockRows(blocked));
   }
+  async function about() {
+    try {
+      const [text, c] = await Promise.all([fetch('/novidades.md').then((r) => { if (!r.ok) throw new Error('Não consegui abrir as novidades agora'); return r.text(); }), api('GET', 'config')]);
+      version = c.version || '';
+      news = BzNotes.versions(text).map((v, i) => `<details class="ver" ${i ? '' : 'open'}><summary><h3>${esc(v.name)}</h3><span class="muted">${esc(v.date)}</span>${I.next}</summary>${BzNotes.html(v.body)}</details>`).join('');
+    } catch (e) { return miss('#news', e); }
+    put('#vers', versRows());
+    if ($('#news .skel')) put('#news', news); // já aberta, fica como a pessoa deixou
+  }
+
+  // ---------- cor das minhas mensagens ----------
+  function bubble() {
+    const now = S.cfg.chat.bubble || '';
+    const known = !now || BUBBLES.some(([h]) => h === now);
+    for (const b of $$('[data-bub]')) { const on = b.dataset.bub === now; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
+    const any = $('.minha-any');
+    if (any) { any.classList.toggle('on', !known); any.style.setProperty('--c', known ? 'transparent' : now); }
+  }
+  function setBubble(c, keep = true) {
+    if (keep) bz.saveConfig({ chat: { bubble: c } }); else S.cfg.chat.bubble = c;
+    applyLook();
+    bubble();
+  }
+
+  // ---------- desenvolvedor ----------
+  const hostRows = () => {
+    const h = host;
+    const up = h.up < 3600 ? plural(Math.max(1, Math.round(h.up / 60)), 'minuto', 'minutos') : h.up < 172800 ? plural(Math.round(h.up / 3600), 'hora', 'horas') : plural(Math.round(h.up / 86400), 'dia', 'dias');
+    const at = h.backup && h.backup.at ? ago(Date.parse(h.backup.at)) : '';
+    return [
+      ['Endereço', h.url ? `<code>${esc(h.url)}</code>` : 'Só neste computador'], ['Porta', `<code>${h.port}</code>`], ['Ligado há', up], ['Pessoas conectadas', h.online], ['Memória', `${Math.round(h.mem / 1048576)} MB`],
+      ['Node', `<code>${esc(h.node)}</code>`], ['Dados', `<code>${esc(h.data)}</code>`], ['Cópia', h.backup && h.backup.dir ? (h.backup.error ? esc(h.backup.error) : at ? (at === 'agora' ? 'Feita agora' : `Feita há ${at}`) : 'Fazendo a primeira') : 'Desligada'],
+      ['TURN', h.turn ? 'Ligado' : 'Desligado: em algumas redes a chamada não conecta'], ['Busca de GIFs', h.gifs ? 'Ligada' : 'Falta a chave no <code>.env</code>'],
+    ].map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
+  };
+  const diag = () => [
+    `servidor: ${version || '?'}`, `app: ${bz.native ? bz.native.version : 'não'}`, `navegador: ${navigator.userAgent}`,
+    `janela: ${innerWidth}x${innerHeight}, escala ${devicePixelRatio}`, `tema: ${S.look}, data: ${S.season || 'nenhuma'}`, `conversas: ${BzChat.ready ? 'abertas' : 'fechadas'}`,
+    `movimento reduzido: ${matchMedia('(prefers-reduced-motion: reduce)').matches ? 'sim' : 'não'}`, `avisos: ${web()}`,
+  ].join('\n');
+  async function dev() {
+    const was = JSON.stringify([host, mine]);
+    const [h, m] = await Promise.all([S.me.admin ? api('GET', 'admin/host').catch(() => null) : null, bz.native && bz.native.host ? bz.native.host().catch(() => null) : null]);
+    host = h;
+    mine = m;
+    if (tab !== 'dev' || JSON.stringify([host, mine]) === was) return;
+    const y = scrollY;
+    $('#cfgBody').innerHTML = DRAW.dev();
+    index();
+    window.scrollTo(0, y);
+  }
+  let taps = 0;
+  let last = 0;
+  /** Seis cliques seguidos em Sobre. Devolve true quando liberou agora. */
+  function tap() {
+    taps = Date.now() - last < 2500 ? taps + 1 : 1;
+    last = Date.now();
+    if (S.cfg.dev.on) { if (taps === 6) saveChip('O modo de desenvolvedor já está ligado'); return false; }
+    if (taps < 3) return false;
+    if (taps < 6) { saveChip(taps === 5 ? 'Falta 1 clique' : `Faltam ${6 - taps} cliques`, '', 1500); return false; }
+    taps = 0;
+    bz.saveConfig({ dev: { on: true } });
+    saveChip('Modo de desenvolvedor ligado');
+    go('/ajustes/dev');
+    return true;
+  }
+  /** Espera o servidor voltar e recarrega. */
+  async function comeBack() {
+    for (let i = 0; i < 60; i++) { await new Promise((r) => setTimeout(r, i ? 2000 : 1500)); try { const c = await (await fetch('/api/config')).json(); if (c.version) return location.reload(); } catch { /* ainda voltando */ } }
+    throw new Error('O Bismuto demorou pra voltar. Olhe o registro do servidor');
+  }
+  const DEV = {
+    'h-copy': async () => { await navigator.clipboard.writeText(host.url); saveChip('Endereço copiado'); },
+    'h-backup': async () => { host = await api('POST', 'admin/host', { do: 'backup' }); show('dev'); saveChip(host.backup.error || 'Cópia feita', host.backup.error ? 'err' : ''); },
+    'h-restart': async () => {
+      if (!(await ask({ title: 'Reiniciar o servidor?', text: 'O Bismuto fica fora do ar por alguns segundos pra todo mundo, e as chamadas podem cair. O endereço continua o mesmo.', action: 'Reiniciar' }))) return;
+      await api('POST', 'admin/host', { do: 'restart' });
+      saveChip('Reiniciando', 'busy', 60000);
+      await comeBack();
+    },
+    'a-dir': () => bz.native.hostDo('pasta'),
+    'a-log': () => bz.native.hostDo('registro'),
+    'd-test': () => {
+      BzSounds.play('notif');
+      BzApp.toast({ title: 'É assim que chega', body: 'Um aviso de teste' });
+      if (S.cfg.notify !== false) bz.notify({ title: 'Aviso de teste', body: 'Se você está lendo, funcionou', tag: 'teste', path: '/ajustes/dev', silent: true });
+    },
+    'd-copy': async () => { await navigator.clipboard.writeText(diag()); saveChip('Copiado'); },
+    'd-reset': async () => {
+      if (!(await ask({ title: 'Voltar os ajustes ao padrão?', text: 'Vale só pra este aparelho. O modo de desenvolvedor continua ligado.', action: 'Voltar ao padrão' }))) return;
+      store.set('cfg', { dev: { on: true } });
+      location.reload();
+    },
+    'd-off': () => { bz.saveConfig({ dev: { on: false, season: '' } }); applyLook(); go('/ajustes/sobre'); saveChip('Desligado'); },
+  };
+
   const page = $('#page-config');
+  page.addEventListener('input', (e) => { if (e.target.matches('[data-bub-any]')) setBubble(e.target.value, false); if (e.target.matches('[data-vol-of]')) { BzCall.volumes.set(e.target.dataset.volOf, e.target.value / 100); e.target.nextElementSibling.textContent = e.target.value + '%'; } });
   page.addEventListener('change', async (e) => {
     const k = e.target.dataset.c;
+    if (e.target.matches('[data-bub-any]')) return setBubble(e.target.value);
+    if (e.target.matches('[data-app-auto]')) return void bz.native.hostDo(e.target.checked ? 'ligar-junto' : 'nao-ligar').then(() => saveChip('Salvo'));
     if (k) {
       const [a, b] = k.split('.');
       await bz.saveConfig(b ? { [a]: { [b]: e.target.checked } } : { [a]: e.target.checked });
-      if (a === 'look') { applyLook(); show(tab); }
+      if (a === 'look') applyLook();
     }
     if (e.target.name === 'dm') { try { BzApp.setMe(await api('PUT', 'me', { prefs: { dm: e.target.value } })); saveChip('Salvo'); } catch (x) { oops(x); } }
   });
   page.addEventListener('click', async (e) => {
+    if (e.target.closest('a[href="/ajustes/sobre"]') || (tab === 'sobre' && e.target.closest('#cfgTitle'))) { if (tap()) { e.preventDefault(); e.stopPropagation(); } return; }
     const t = e.target.closest('[data-theme-set]');
-    if (t) { await BzMotion.fade(() => { bz.saveConfig({ look: { theme: t.dataset.themeSet } }); applyLook(); show(tab); }); return; }
+    if (t) { await BzMotion.fade(() => { bz.saveConfig({ look: { theme: t.dataset.themeSet } }); applyLook(); for (const b of $$('[data-theme-set]')) { const on = b === t; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); } }); return; }
+    const c = e.target.closest('[data-bub]');
+    if (c) return setBubble(c.dataset.bub);
+    const day = e.target.closest('[data-day]');
+    if (day) { bz.saveConfig({ dev: { season: day.dataset.day } }); applyLook(); for (const b of $$('[data-day]')) { b.classList.toggle('on', b === day); b.setAttribute('aria-pressed', b === day); } $('#diag').textContent = diag(); BzApp.right(); return; }
     const end = e.target.closest('[data-end]');
     if (end) return void busy(end, async () => { sessions(await api('DELETE', 'sessions', { id: end.dataset.end })); saveChip('Encerrado'); });
     const un = e.target.closest('[data-un]');
@@ -83,6 +358,8 @@ const BzSettings = (() => {
     const x = e.target.closest('[data-x]');
     if (!x) return;
     const k = x.dataset.x;
+    if (Object.hasOwn(DEV, k)) return void busy(x, async () => DEV[k]());
+    if (k === 'vols') { BzCall.volumes.clear(); put('#vols', volRows()); }
     if (k === 'edit') BzPeople.edit();
     if (k === 'mood') BzPeople.mood();
     if (k === 'vault') BzChat.passwordDialog();
@@ -101,19 +378,20 @@ const BzSettings = (() => {
   });
 
   // ---------- administração ----------
+  let upd = ''; // a última resposta sobre atualização: procurar no GitHub demora
   async function admin(el) {
     el.innerHTML = BzPages.head('Administração') + '<div class="skel" style="height:300px"></div>';
     let d;
-    try { d = await api('GET', 'admin'); } catch (e) { el.innerHTML = BzPages.head('Administração') + `<div class="card empty"><b>${esc(e.message)}</b></div>`; return; }
+    try { d = await api('GET', 'admin'); } catch (e) { el.innerHTML = BzPages.head('Administração') + `<div class="card empty"><b>${esc(e.message)}</b></div>`; return false; }
     const draw = () => {
       el.innerHTML = `${BzPages.head('Administração')}<div class="card stats"><span><b>${count(d.n.people)}</b>${d.n.people === 1 ? 'usuário' : 'usuários'}</span><span title="Quem abriu o Bismuto nos últimos 7 dias"><b>${count(d.n.week)}</b>${d.n.week === 1 ? 'usuário ativo' : 'usuários ativos'} na semana</span><span><b>${count(d.n.posts)}</b>${d.n.posts === 1 ? 'publicação' : 'publicações'}</span></div>
         ${d.reports.length ? `<div class="card"><h2>Denúncias</h2>${d.reports.map((r) => `<div class="rep"><p><b>${esc(r.by ? r.by.name : 'Alguém')}</b> denunciou ${r.post ? 'uma publicação de ' : ''}<a href="/@${r.user.handle}">@${r.user.handle}</a> <time class="muted">${ago(r.at)}</time></p><p>${esc(r.reason)}</p>${r.post ? `<a class="p-quote" href="/p/${r.post.id}"><span class="p-text">${esc(r.post.text || 'Publicação sem texto')}</span></a>` : ''}<div class="inline"><button type="button" class="small ghost" data-rep="${r.id}">Resolvida</button>${r.post ? `<button type="button" class="small ghost" data-rmp="${r.post.id}">${I.trash}Apagar publicação</button>` : ''}</div></div>`).join('')}</div>` : ''}
         <div class="card"><h2>Entrada</h2><label class="inline sw-row"><span>Cadastro aberto<small>Qualquer pessoa com e-mail confirmado cria conta. Desligado, só com convite</small></span><input type="checkbox" class="sw" data-adm="open" ${d.open ? 'checked' : ''} /></label><label class="inline sw-row"><span>Todo mundo pode convidar<small>Desligado, só quem administra cria convites</small></span><input type="checkbox" class="sw" data-adm="invites" ${d.invites === 'all' ? 'checked' : ''} /></label><button type="button" class="small ghost" data-invite>${I.invite}Criar convite</button></div>
-        <div class="card"><h2>Atualização</h2><div id="upd"><div class="skel" style="height:54px"></div></div></div>
+        <div class="card"><h2>Atualização</h2><div id="upd">${upd || '<div class="skel" style="height:54px"></div>'}</div></div>
         <div class="card"><h2>Servidor</h2>${row(I.phone, 'Chamadas', d.turn ? 'Com TURN: funcionam em qualquer rede' : 'Sem TURN: em algumas redes de celular ou empresa a chamada não conecta. O README mostra como ligar', '')}${row(I.copy, 'Cópia de segurança', d.backup && d.backup.dir ? (d.backup.error ? esc(d.backup.error) : `${d.backup.at ? `Última ${ago(Date.parse(d.backup.at) || d.backup.at) === 'agora' ? 'agora' : 'há ' + ago(Date.parse(d.backup.at) || d.backup.at)}` : 'Fazendo a primeira'}, na pasta ${esc(d.backup.dir)}`) : 'Desligada no bismuto.config.json', '')}</div>
         <div class="card"><h2>Pessoas</h2>${d.people.length > 8 ? '<input type="search" placeholder="Procurar" aria-label="Procurar pessoa" data-q />' : ''}<div class="plist" data-pl></div></div>`;
       people('');
-      update();
+      return update();
     };
     const people = (q) => { const f = BzEmojis.fold(q); $('[data-pl]', el).innerHTML = d.people.filter((p) => BzEmojis.fold(p.name + ' ' + p.handle).includes(f)).map((p) => `<div class="prow">${face(p, 's')}<a class="b" href="/@${p.handle}"><b>${esc(p.name)}${p.admin ? BzProfile.ADMIN : ''}</b><small>@${p.handle}${p.banned ? ', suspensa' : ''}, visto há ${ago(p.seen)}</small></a>${p.me ? '' : `<button type="button" class="ib" data-pm="${p.handle}" aria-label="Opções de ${esc(p.name)}">${I.dots}</button>`}</div>`).join(''); };
     async function update(force) {
@@ -122,7 +400,7 @@ const BzSettings = (() => {
       try { u = await api('GET', 'admin/update' + (force ? '?force' : '')); } catch (e) { box.innerHTML = `<p class="muted">${esc(e.message)}</p>`; return; }
       if (!box.isConnected) return;
       const repo = `<a href="https://github.com/Brasilianite/Bismuto" target="_blank" rel="noreferrer">GitHub</a>`;
-      box.innerHTML = !u.git ? `<p class="muted">Este servidor não foi baixado com o git, então atualize baixando a versão nova no ${repo}.</p>`
+      box.innerHTML = upd = !u.git ? `<p class="muted">Este servidor não foi baixado com o git, então atualize baixando a versão nova no ${repo}.</p>`
         : u.behind ? `<p>Tem ${plural(u.behind, 'novidade', 'novidades')} no ${repo}. Atualize quando quiser, nada muda sozinho.</p><ul class="know">${u.news.slice(0, 8).map((n) => `<li>${esc(n)}</li>`).join('')}</ul><button type="button" class="small" data-up>${I.update}Atualizar agora</button>`
           : `<div class="inline"><span>Tudo em dia (${esc(u.version || d.version)}), direto do ${repo}.</span><span class="spacer"></span><button type="button" class="small ghost" data-chk>Conferir</button></div>`;
     }
@@ -153,9 +431,9 @@ const BzSettings = (() => {
         ]);
       }
     };
-    draw();
+    return draw();
   }
   let chatState = '';
   bz.on('chat-state', (s) => { if (s === chatState) return; chatState = s; if (tab === 'conversas' && document.body.dataset.page === 'config') show(tab); });
-  return { show, admin, TABS };
+  return { show, jump, admin, TABS };
 })();

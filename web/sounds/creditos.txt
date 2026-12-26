@@ -1,0 +1,16 @@
+Sons da chamada do Bismuto
+
+Gravações do Wikimedia Commons, cortadas e comprimidas:
+
+risada.mp3     "approx 800 laugh 1", de lonemonk (freesound.org), licença CC BY 3.0
+               https://commons.wikimedia.org/wiki/File:72842_lonemonk_approx-800-laugh-1.wav
+plateia.mp3    "approx 800 laughter and clapter 1", de lonemonk (freesound.org), licença CC BY 3.0
+               https://commons.wikimedia.org/wiki/File:72844_lonemonk_approx-800-laughter-and-clapter-1.wav
+trombone.mp3   "Sad Trombone", de Joe Lamb, licença CC BY 3.0
+               https://commons.wikimedia.org/wiki/File:Sad_Trombone-Joe_Lamb-665429450.ogg
+rufo.mp3       "Drum Roll Intro", de Iwan Sounds and DIY, licença CC0
+               https://commons.wikimedia.org/wiki/File:Drum_Roll_Intro.ogg
+
+CC BY 3.0: https://creativecommons.org/licenses/by/3.0/
+
+Os outros sons foram feitos por código, em tools/make-sounds.js.

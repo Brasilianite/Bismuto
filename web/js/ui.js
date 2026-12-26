@@ -8,9 +8,15 @@ const store = {
 };
 
 // ---------- ajustes deste aparelho ----------
-const DEFAULTS = { look: { theme: 'auto', seasons: true, snow: true, mouse: true }, notify: true, sounds: {}, call: {}, chat: { links: true, enterSends: true, animations: true }, feed: { tab: 'foryou', autoplay: true } };
+const DEFAULTS = { look: { theme: 'bismuto', v: 2, seasons: true, snow: true, mouse: true }, dev: { on: false, season: '' }, notify: true, sounds: {}, call: {}, chat: { links: true, enterSends: true, animations: true, bubble: '' }, feed: { tab: 'foryou', autoplay: true } };
 const mix = (a, b) => { const out = { ...a }; for (const [k, v] of Object.entries(b || {})) out[k] = v && typeof v === 'object' && !Array.isArray(v) ? { ...(a[k] || {}), ...v } : v; return out; };
-let S = { me: null, cfg: mix(DEFAULTS, store.get('cfg', {})), look: 'claro', season: '' };
+/** O padrão antigo era "igual ao aparelho" e ficava gravado sem ninguém escolher: passa uma vez pro Bismuto. */
+function savedConfig() {
+  const c = store.get('cfg', {}) || {};
+  if (c.look && !c.look.v && c.look.theme === 'auto') c.look.theme = DEFAULTS.look.theme;
+  return mix(DEFAULTS, c);
+}
+let S = { me: null, cfg: savedConfig(), look: 'bismuto', season: '' };
 let currentTab = '';
 
 // ---------- ícones ----------
@@ -449,13 +455,28 @@ async function shareLink(url, title) {
 }
 
 // ---------- aparência ----------
+/** A data que veste o Bismuto agora, ou null se não é nenhuma ou se a pessoa desligou. */
+const seasonNow = () => (S.cfg.look.seasons === false && !BzThemes.force ? null : BzThemes.season());
+/** A cor que a pessoa escolheu pras próprias mensagens, com o texto que dá mais contraste em cima dela. */
+function applyBubble() {
+  const c = /^#[0-9a-f]{6}$/i.test(S.cfg.chat.bubble || '') ? S.cfg.chat.bubble : '';
+  const el = document.documentElement;
+  el.toggleAttribute('data-bubble', !!c);
+  if (!c) return;
+  const [r, g, b] = [1, 3, 5].map((i) => { const v = parseInt(c.slice(i, i + 2), 16) / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+  const dark = 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.179;
+  el.style.setProperty('--bubble', c);
+  el.style.setProperty('--bubble-ink', dark ? '#10131b' : '#ffffff');
+}
 function applyLook() {
   const c = S.cfg.look;
-  S.look = c.theme === 'auto' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'escuro' : 'claro') : c.theme;
-  const now = c.seasons === false ? null : BzThemes.season();
+  S.look = c.theme === 'auto' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'bismuto' : 'claro') : c.theme;
+  BzThemes.force = S.cfg.dev.on ? S.cfg.dev.season : '';
+  const now = seasonNow();
   S.season = now ? now.art : '';
   BzThemes.mouse = c.mouse !== false && matchMedia('(pointer: fine)').matches;
   BzThemes.apply(S.look, S.season);
+  applyBubble();
   navigator.serviceWorker?.controller?.postMessage({ t: 'logo', src: '/images/' + BzThemes.logo(S.season) }); // a da página de sem internet
   if (window.BzSnow) BzSnow.sync();
   if (window.BzCall) BzCall.look();

@@ -26,6 +26,12 @@ function cleanMeta(d) {
   const links = (Array.isArray(d.links) ? d.links : []).slice(0, 10).map((l) => ({ label: s(l && l.label, 60), url: s(l && l.url, 500) })).filter((l) => /^https?:\/\/[^\s<>"]+$/i.test(l.url));
   return { name: s(d.name, 60), photo: isPhoto(d.photo) ? d.photo : '', desc: s(d.desc, 500), links };
 }
+/** Stickers do grupo, na ordem. Também vêm de outra pessoa. */
+function cleanStickers(d) {
+  const size = (n) => Math.min(4096, Math.max(1, Math.round(Number(n)) || 1));
+  return (Array.isArray(d && d.list) ? d.list : []).filter((x) => x && /^[0-9a-f]{32}$/.test(x.id) && /^[A-Za-z0-9_-]{43}$/.test(x.key) && /^image\/(png|webp|gif)$/.test(x.type) && x.size > 0)
+    .slice(0, 60).map((x) => ({ id: x.id, key: x.key, name: String(x.name || '').trim().slice(0, 40), type: x.type, size: Number(x.size), w: size(x.w), h: size(x.h) }));
+}
 
 class ChatClient {
   /** store: { load() -> objeto|null, save(objeto) }, assíncronos; socket: BzLive; emit(evento) */
@@ -360,6 +366,40 @@ class ChatClient {
       if (!meta || !key) continue;
       (this.resealed ||= {})[c.id] = last.e;
       this.api('PUT', 'convs/' + c.id, { meta: this.sealMeta(c.id, last.e, key, meta) }).catch(() => {});
+      const own = c.stickers && this.stickersOf(c);
+      if (own) this.api('PUT', 'convs/' + c.id, { stickers: this.sealStickers(c, last.e, key, own) }).catch(() => {});
+    }
+  }
+  /** null: não consegui abrir. */
+  stickersOf(c) {
+    if (!c.stickers) return [];
+    const r = this.openEnv(c.id, `stk|${c.id}`, c.stickers.env, c.by);
+    if (!r.data) return null;
+    const there = new Set(c.stickers.files.map((f) => f.id));
+    return cleanStickers(r.data).filter((x) => there.has(x.id));
+  }
+  sealStickers(c, e, key, list) {
+    return { ver: (c.stickers ? c.stickers.ver : 0) + 1, files: list.map((x) => x.id), env: { e, ...C.seal(this.id, key, `stk|${c.id}|${e}`, { list }) } };
+  }
+  /** Muda os stickers do grupo: add [{ blob, name, type, size, w, h }], remove [ids], names { id: nome }. */
+  async stickers(conv, { add = [], remove = [], names = {} }) {
+    const fresh = [];
+    for (const f of add) {
+      const up = await this.upload(f);
+      fresh.push({ ...up, name: f.name, type: f.type, size: f.size, w: f.w, h: f.h });
+    }
+    for (let i = 0; ; i++) {
+      await this.overview();
+      const { e, key } = await this.sendKey(conv);
+      const c = this.conv(conv);
+      const now = this.stickersOf(c);
+      if (!now) throw err('Você ainda não consegue abrir os stickers deste grupo');
+      const list = [...now, ...fresh].filter((x) => !remove.includes(x.id)).map((x) => ({ ...x, name: names[x.id] ?? x.name }));
+      try {
+        return await this.api('PUT', 'convs/' + conv, { stickers: this.sealStickers(c, e, key, list) });
+      } catch (x) {
+        if (x.code !== 'stickers' || i > 2) throw x; // outra pessoa mexeu junto: refaz em cima da lista nova
+      }
     }
   }
   sealMeta(conv, e, key, meta) { return { e, ...C.seal(this.id, key, `meta|${conv}|${e}`, cleanMeta(meta)) }; }
@@ -386,6 +426,10 @@ class ChatClient {
       const mine = !!last && !!this.keyOf(c.id, last.e);
       const meta = this.metaOf(c) || { name: '', photo: '', desc: '', links: [] };
       const name = c.type === 'dm' ? '' : meta.name || 'Grupo';
+      const stickers = (this.stickersOf(c) || []).map(({ key, ...x }) => {
+        this.files.set(x.id, { key, size: x.size, type: x.type, name: x.name });
+        return { ...x, by: c.stickers.files.find((f) => f.id === x.id).by };
+      });
       let mentions = 0;
       if (c.unread && c.type !== 'dm' && mine) {
         const slot = [c.reads[o.me] || 0, c.last && c.last.id, c.unread, last.e].join('|');
@@ -398,7 +442,7 @@ class ChatClient {
         }
       }
       return {
-        id: c.id, type: c.type, ...meta, name, by: c.by, hideOld: c.hideOld, quiet: c.quiet, ttl: c.ttl, at: c.at, members: c.members, reads: c.reads, got: c.got || {}, unread: c.unread, mentions, call: c.call,
+        id: c.id, type: c.type, ...meta, name, stickers, by: c.by, admins: c.admins || [], perms: c.perms || {}, hideOld: c.hideOld, quiet: c.quiet, ttl: c.ttl, at: c.at, members: c.members, reads: c.reads, got: c.got || {}, unread: c.unread, mentions, call: c.call,
         last: c.last && this.message(c.last, false),
         locked: !!last && !mine,
         // quem é da conversa mas ainda não consegue ler: alguém precisa deixar entrar. E quem trocou de chave, mesmo que já
@@ -438,7 +482,7 @@ class ChatClient {
     const parts = [];
     for (const f of files || []) {
       if (!f.up) f.up = await this.upload(f, (p) => onProgress && onProgress(f.name, p));
-      parts.push({ ...f.up, name: String(f.name).slice(-160), size: f.size, type: f.type, w: f.w || 0, h: f.h || 0, dur: f.dur || 0, voice: !!f.voice });
+      parts.push({ ...f.up, name: String(f.name).slice(-160), size: f.size, type: f.type, w: f.w || 0, h: f.h || 0, dur: f.dur || 0, voice: !!f.voice, ...(f.sticker ? { sticker: true } : {}) });
     }
     cid ||= hex(16);
     for (let i = 0; ; i++) {
@@ -556,7 +600,7 @@ class ChatClient {
     return v.id;
   }
   /** Muda o grupo. `meta` é { name, photo, desc, links } inteiro, ou nada pra deixar como está. */
-  async group(conv, { meta, hideOld, quiet, ttl, add = [], remove = [] }) {
+  async group(conv, { meta, hideOld, quiet, ttl, perms, admins, add = [], remove = [] }) {
     await this.overview();
     for (const d of add) this.extra.add(d);
     for (const dev of add) {
@@ -565,10 +609,13 @@ class ChatClient {
     }
     const only = add.length > 0 && (hideOld ?? !!this.conv(conv).hideOld);
     if (only) {
-      meta ||= this.metaOf(this.conv(conv)); // quem entra só tem a chave nova, então o nome vai cifrado com ela
+      // quem entra só tem a chave nova, então o nome vai cifrado com ela. Se eu não posso mudar o nome, quem criou refaz (reseal)
+      const g = this.conv(conv);
+      const boss = g.by === this.over.me || (g.admins || []).includes(this.over.me);
+      if (boss || (g.perms || {}).edit !== 'admin') meta ||= this.metaOf(g);
       await this.rotate(conv);
     }
-    const body = { hideOld, quiet, ttl, remove, add: [] };
+    const body = { hideOld, quiet, ttl, perms, admins, remove, add: [] };
     if (meta) {
       const { e, key } = await this.sendKey(conv);
       body.meta = this.sealMeta(conv, e, key, meta);

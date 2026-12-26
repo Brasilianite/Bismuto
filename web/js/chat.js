@@ -36,6 +36,9 @@ const BzChat = (() => {
     hand: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.500"/><path d="M2.500 20a6.500 6.500 0 0 1 13 0M19 8v6M16 11h6"/></svg>',
     x: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
     back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
+    plus: '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
+    star: '<svg viewBox="0 0 24 24"><path d="M12 3.500l2.600 5.400 5.900.8-4.300 4.100 1 5.900-5.200-2.800-5.200 2.800 1-5.900-4.300-4.100 5.900-.8z"/></svg>',
+    sticker: '<svg viewBox="0 0 24 24"><path d="M20 13V7a3 3 0 0 0-3-3H7a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h6z"/><path d="M13 20v-4a3 3 0 0 1 3-3h4M9 9.500h.01M14 9.500h.01M8.500 13a3.500 3.500 0 0 0 3 1.500"/></svg>',
     user: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.500 21a7.500 7.500 0 0 1 15 0"/></svg>',
   };
 
@@ -157,8 +160,8 @@ const BzChat = (() => {
     const diff = Math.round((new Date(n.getFullYear(), n.getMonth(), n.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 86400000);
     return diff === 0 ? 'Hoje' : diff === 1 ? 'Ontem' : d.toLocaleDateString('pt-BR', diff < 7 ? { weekday: 'long' } : { day: '2-digit', month: '2-digit', year: 'numeric' });
   }
-  const fileLabel = (f) => (kind(f) === 'audio' ? 'Áudio' : kind(f) === 'image' ? 'Foto' : kind(f) === 'video' ? 'Vídeo' : f.name);
-  const fileIcon = (f) => ({ audio: IC.mic, image: IC.photo, video: IC.cam })[kind(f)] || IC.file;
+  const fileLabel = (f) => (f.sticker ? 'Sticker' : kind(f) === 'audio' ? 'Áudio' : kind(f) === 'image' ? 'Foto' : kind(f) === 'video' ? 'Vídeo' : f.name);
+  const fileIcon = (f) => (f.sticker ? IC.sticker : { audio: IC.mic, image: IC.photo, video: IC.cam }[kind(f)] || IC.file);
   /** Aviso do sistema. O texto é montado aqui, não vem da mensagem. */
   const isNote = (m) => !!m.call && !m.deleted && !m.locked;
   const noteText = (m) => `${m.from === data.me ? 'Você' : nameOf(m.from)} começou uma chamada`;
@@ -183,18 +186,20 @@ const BzChat = (() => {
       const m = c.last;
       const by = !m || m.deleted || isNote(m) ? '' : m.from === data.me ? 'Você: ' : c.type === 'dm' ? '' : nameOf(m.from).split(' ')[0] + ': ';
       const time = m ? (dayName(m.at) === 'Hoje' ? hour(m.at) : dayName(m.at) === 'Ontem' ? 'Ontem' : new Date(m.at).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })) : '';
-      return `<button type="button" class="ch-row ${c.id === cur ? 'active' : ''} ${c.unread ? 'unread' : ''}" data-conv="${esc(c.id)}" title="${esc(titleOf(c))}">${convAv(c)}
+      return `<button type="button" class="ch-row ${c.id === cur ? 'active' : ''} ${c.unread ? 'unread' : ''}" data-k="c${esc(c.id)}" data-conv="${esc(c.id)}" title="${esc(titleOf(c))}">${convAv(c)}
         <span class="b"><b>${esc(titleOf(c))}</b><span>${m ? esc(by) + previewHtml(m) : 'Nenhuma mensagem ainda'}</span></span>
         <span class="e"><small>${time}</small><span class="st">${isMuted(c) ? `<i title="Silenciada">${IC.bellOff}</i>` : ''}${c.unread ? `<em class="${isMuted(c) && !c.mentions ? 'quiet' : ''}">${c.mentions ? '@' : ''}${c.unread}</em>` : ''}</span></span></button>`;
     };
     const person = (p) => {
       const s = BzProfile.status(p);
-      return `<button type="button" class="ch-row" data-dm="${esc(p.id)}" title="${esc(p.name)}"><span class="avwrap">${personAv(p.id)}${BzProfile.dot(p)}</span><span class="b"><b>${esc(p.name)}</b>${s.line ? `<span>${esc(s.line)}</span>` : ''}</span></button>`;
+      return `<button type="button" class="ch-row" data-k="p${esc(p.id)}" data-dm="${esc(p.id)}" title="${esc(p.name)}"><span class="avwrap">${personAv(p.id)}${BzProfile.dot(p)}</span><span class="b"><b>${esc(p.name)}</b>${s.line ? `<span>${esc(s.line)}</span>` : ''}</span></button>`;
     };
     const hit = (m) => `<button type="button" class="ch-row" data-hit="${m.id}" data-in="${esc(m.conv)}">${personAv(m.from)}<span class="b"><b>${esc(nameOf(m.from))}</b><span>${esc(snippet(m, words))}</span></span><span class="e"><small>${new Date(m.at).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}</small></span></button>`;
-    $('#chList').innerHTML = (convs.map(row).join('') || (words.length ? '' : `<div class="ch-start"><span class="big">${IC.chat}</span><b>Suas conversas aparecem aqui</b><p>Chame alguém pelo perfil ou monte um grupo. Tudo é cifrado de ponta a ponta.</p></div>`))
+    // quem recebeu mensagem sobe até o topo. Enquanto a pessoa busca, troca direto
+    const put = words.length || S.cfg.chat.animations === false ? BzMotion.html : BzMotion.list;
+    put($('#chList'), (convs.map(row).join('') || (words.length ? '' : `<div class="ch-start"><span class="big">${IC.chat}</span><b>Suas conversas aparecem aqui</b><p>Chame alguém pelo perfil ou monte um grupo. Tudo é cifrado de ponta a ponta.</p><button type="button" data-newg>${IC.hand}Criar grupo</button></div>`))
       + (rest.length ? `<h4>Pessoas</h4>${rest.map(person).join('')}` : '')
-      + (found && words.length ? `<h4>Mensagens</h4>${found.map(hit).join('') || '<div class="muted">Nenhuma mensagem com isso</div>'}` : '');
+      + (found && words.length ? `<h4>Mensagens</h4>${found.map(hit).join('') || '<div class="muted">Nenhuma mensagem com isso</div>'}` : ''));
   }
   function snippet(m, words) {
     const text = m.text || m.files.map((f) => f.name).join(', ');
@@ -220,6 +225,7 @@ const BzChat = (() => {
   }
   $('#chQ').addEventListener('input', runSearch);
   $('#chList').addEventListener('click', async (e) => {
+    if (e.target.closest('[data-newg]')) return groupDialog(null);
     const b = e.target.closest('.ch-row');
     if (!b) return;
     if (b.dataset.conv) return open(b.dataset.conv);
@@ -258,6 +264,7 @@ const BzChat = (() => {
     page.classList.toggle('in', !!c);
     renderWarn();
     renderInfo();
+    $('#chFoot').classList.toggle('shut', !!c && !can(c, 'post'));
     if (!c) { $('#chHead').innerHTML = ''; return; }
     let sub;
     if (c.type === 'dm') {
@@ -270,7 +277,7 @@ const BzChat = (() => {
     // o botão do grupo vem primeiro: assim os outros ficam no mesmo lugar em qualquer conversa
     $('#chHead').innerHTML = `<button type="button" class="ch-ib ch-back" data-h="back" title="Voltar pras conversas" aria-label="Voltar pras conversas">${IC.back}</button><button type="button" class="ch-who" data-h="info" title="${c.type === 'dm' ? 'Ver perfil e opções' : 'Ver o grupo e opções'}" aria-label="${c.type === 'dm' ? 'Ver perfil e opções' : 'Ver o grupo e opções'}">${convAv(c)}</button><div class="b"><b>${esc(titleOf(c))}</b><span title="${esc(sub)}">${esc(sub)}</span></div>
       ${c.type !== 'dm' ? `<button type="button" class="ch-ib" data-h="group" title="Configurações do grupo" aria-label="Configurações do grupo">${IC.gear}</button>` : ''}
-      ${c.call ? `<button type="button" class="small${inCall(c) ? ' ghost' : ''}" data-h="call">${inCall(c) ? 'Na chamada' : 'Entrar na chamada'} (${c.call.people.length})</button>` : `<button type="button" class="ch-ib" data-h="call" title="Chamada de voz, câmera e tela"><svg viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></svg></button>`}
+      ${c.call ? `<button type="button" class="small${inCall(c) ? ' ghost' : ''}" data-h="call">${inCall(c) ? 'Na chamada' : 'Entrar na chamada'} (${c.call.people.length})</button>` : !can(c, 'call') ? '' : `<button type="button" class="ch-ib" data-h="call" title="Chamada de voz, câmera e tela"><svg viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></svg></button>`}
       <button type="button" class="ch-ib" data-h="safe" title="Códigos de segurança"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></button>
       <button type="button" class="ch-ib" data-h="mute" title="${isMuted(c) ? 'Voltar a avisar' : 'Silenciar os avisos desta conversa'}">${isMuted(c) ? IC.bellOff : IC.bell}</button>`;
   }
@@ -305,7 +312,7 @@ const BzChat = (() => {
     const c = conv();
     if (!c) info = null;
     const was = !infoBox.classList.contains('hidden');
-    infoBox.classList.toggle('hidden', !info);
+    if (info) infoBox.classList.remove('hidden'); else BzMotion.hide(infoBox, { transform: 'translateX(24px)' });
     page.classList.toggle('with-info', !!info);
     if (was !== !!info) fitSide();
     if (!info) return;
@@ -317,10 +324,23 @@ const BzChat = (() => {
   const infoTop = (title, back) => `<header>${back ? '<button type="button" class="ch-ib" data-i="back" title="Voltar pro grupo" aria-label="Voltar pro grupo"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>' : ''}<b>${title}</b><button type="button" class="ch-ib" data-i="close" title="Fechar" aria-label="Fechar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>`;
   const TTL = [[0, 'Nunca'], [3600, '1 hora'], [86400, '24 horas'], [7 * 86400, '7 dias'], [30 * 86400, '30 dias'], [90 * 86400, '90 dias']];
   const ttlName = (s) => (TTL.find(([v]) => v === s) || [0, plural(Math.max(1, Math.round(s / 3600)), 'hora', 'horas')])[1];
+  // o que dá pra deixar só com os administradores. O servidor confere, menos os sons, que vão direto entre os aparelhos
+  const PERMS = {
+    post: ['Escrever mensagens', 'desligado, vira um grupo de avisos'], edit: ['Mudar nome, foto e descrição'], add: ['Chamar gente'], sticker: ['Adicionar stickers'], call: ['Começar chamadas'], fx: ['Tocar sons na chamada'],
+  };
+  const canAddTo = (c) => can(c, 'sticker') && c.stickers.length < MAX_STICKERS;
+  const stickerImg = (x) => `<img src="${esc(fileUrl(x.id))}" alt="${esc(x.name || 'Sticker')}" loading="lazy" />`;
+  const stickerBox = (c) => (c.stickers.length || can(c, 'sticker') ? `<h4>Stickers do grupo${c.stickers.length ? ` (${c.stickers.length})` : ''}</h4>
+      <div class="stks">${c.stickers.map((x) => `<button type="button" data-i="sticker" data-id="${esc(x.id)}" title="${esc(x.name || 'Sticker')}">${stickerImg(x)}</button>`).join('')}${canAddTo(c) ? `<button type="button" class="add" data-i="addsticker" title="Adicionar stickers" aria-label="Adicionar stickers">${IC.plus}</button>` : ''}</div>
+      ${c.stickers.length ? '' : '<div class="muted">Ponha as imagens e os GIFs do grupo. Eles aparecem no botão de GIF e na chamada.</div>'}` : '');
   /** O que o administrador decide pra todo mundo. Quem não é vê como está. */
   function groupRules(c) {
-    if (!isBoss(c)) return `${c.quiet ? '<div class="muted">Este grupo começa com os avisos desligados. Ligue os seus em Opções.</div>' : ''}${c.ttl ? `<div class="muted">As mensagens somem depois de ${ttlName(c.ttl)}.</div>` : ''}`;
-    return `<h4>Pra todo mundo do grupo</h4>
+    const shut = Object.keys(PERMS).filter((k) => c.perms[k] === 'admin');
+    if (!isBoss(c)) return `${shut.length ? `<div class="muted">Só os administradores podem: ${shut.map((k) => PERMS[k][0].toLowerCase()).join(', ')}.</div>` : ''}${c.quiet ? '<div class="muted">Este grupo começa com os avisos desligados. Ligue os seus em Opções.</div>' : ''}${c.ttl ? `<div class="muted">As mensagens somem depois de ${ttlName(c.ttl)}.</div>` : ''}`;
+    return `<h4>O que todo mundo pode fazer</h4>
+      ${Object.entries(PERMS).map(([k, [name, hint]]) => `<label class="inline sw-row"><input type="checkbox" class="sw" data-g="perm" data-k="${k}" ${c.perms[k] === 'admin' ? '' : 'checked'} /> <span>${name}${hint ? `<small>${hint}</small>` : ''}</span></label>`).join('')}
+      <div class="muted">Desligado, só os administradores podem.</div>
+      <h4>Pra todo mundo do grupo</h4>
       <label class="inline sw-row"><input type="checkbox" class="sw" data-g="quiet" ${c.quiet ? 'checked' : ''} /> <span>Começar com os avisos desligados<small>quem quiser liga os seus, e menção avisa sempre</small></span></label>
       <label>Mensagens temporárias <select data-g="ttl">${(TTL.some(([v]) => v === c.ttl) ? TTL : [...TTL, [c.ttl, ttlName(c.ttl)]]).map(([v, n]) => `<option value="${v}" ${v === c.ttl ? 'selected' : ''}>${v ? 'Somem depois de ' + n : 'Não somem'}</option>`).join('')}</select><small class="muted">Vale pras enviadas daqui pra frente. Elas e os anexos se apagam pra todo mundo e no servidor.</small></label>`;
   }
@@ -338,20 +358,23 @@ const BzChat = (() => {
       ${mine ? '' : `<div class="ch-iacts">${infoAct('dm', IC.chat, 'Mensagem', p && p.key !== 'none' || dm ? '' : off)}${infoAct('voice', IC.phone, 'Ligar', off)}${infoAct('video', IC.cam, 'Vídeo', off)}</div>`}
       ${blocked ? '<div class="ch-iblk">Você bloqueou essa pessoa. Ela não vê seu perfil nem suas publicações e não consegue te mandar mensagem nem ligar. Nos grupos, tudo continua igual.</div>' : ''}
       ${common.length && !mine ? `<h4>Grupos em comum</h4>${common.map((g) => `<button type="button" class="ch-ir" data-i="open" data-id="${esc(g.id)}">${convAv(g)}<span>${esc(titleOf(g))}</span></button>`).join('')}` : ''}
+      ${c.type === 'group' && !mine && c.members.includes(dev) && dev !== c.by && isBoss(c) && (c.by === data.me || !c.admins.includes(dev)) ? `<h4>Neste grupo</h4>${c.by === data.me ? infoRow('admin', IC.star, c.admins.includes(dev) ? 'Tirar de administrador' : 'Tornar administrador') : ''}${infoRow('kick', IC.out, 'Tirar do grupo', 'bad')}` : ''}
       ${p ? infoRow('profile', IC.user, 'Ver o perfil') : ''}${mine ? '' : `<h4>Opções</h4>${dm ? muteRow(dm) + infoRow('safe', IC.lock, 'Códigos de segurança') : ''}${p ? infoRow('block', IC.ban, blocked ? 'Desbloquear' : 'Bloquear', blocked ? '' : 'bad') : ''}`}
     </div>`;
   }
   function groupInfo(c) {
-    const who = [...c.members].sort((a, b) => (b === c.by) - (a === c.by) || nameOf(a).localeCompare(nameOf(b)));
+    const who = [...c.members].sort((a, b) => (b === c.by) - (a === c.by) || isBoss(c, b) - isBoss(c, a) || nameOf(a).localeCompare(nameOf(b)));
     const edit = canEdit(c);
     const pic = groupAv(c.photo);
+    const mute = c.call || can(c, 'call') ? '' : 'Só os administradores começam chamadas';
     return `${infoTop('Grupo')}<div class="ch-ibody">
-      <div class="ch-ihero">${edit ? `<button type="button" class="ch-ipic" data-i="photo" title="Mudar a foto do grupo" aria-label="Mudar a foto do grupo">${pic}<i>${IC.photo}</i></button>` : pic}<h2>${esc(titleOf(c))}</h2><span class="muted">${c.members.length} pessoa(s)</span>${c.desc ? `<div class="tx">${format(c.desc, c)}</div>` : ''}</div>
-      <div class="ch-iacts">${infoAct('voice', IC.phone, 'Ligar')}${infoAct('video', IC.cam, 'Vídeo')}${edit ? infoAct('edit', IC.edit, 'Editar') : ''}</div>
+      <div class="ch-ihero">${edit ? `<button type="button" class="ch-ipic" data-i="photo" title="Mudar a foto do grupo" aria-label="Mudar a foto do grupo">${pic}<i>${IC.photo}</i></button>` : pic}<h2>${esc(titleOf(c))}</h2><span class="muted">${plural(c.members.length, 'pessoa', 'pessoas')}</span>${c.desc ? `<div class="tx">${format(c.desc, c)}</div>` : ''}</div>
+      <div class="ch-iacts">${infoAct('voice', IC.phone, 'Ligar', mute)}${infoAct('video', IC.cam, 'Vídeo', mute)}${edit || can(c, 'add') ? infoAct('edit', IC.edit, 'Editar') : ''}</div>
       ${c.links.length ? `<div class="ch-lk">${c.links.map((l) => `<a href="${esc(l.url)}" target="_blank" rel="noreferrer" title="${esc(l.url)}">${IC.link}${esc(l.label || l.url)}</a>`).join('')}</div>` : ''}
+      ${stickerBox(c)}
       <h4>Opções</h4>${edit ? infoRow('photo', IC.photo, 'Mudar a foto') + (c.photo ? infoRow('nophoto', IC.trash, 'Tirar a foto') : '') : ''}${muteRow(c)}${infoRow('safe', IC.lock, 'Códigos de segurança')}${infoRow('leave', IC.out, 'Sair do grupo', 'bad')}
       ${groupRules(c)}
-      <h4>Pessoas</h4>${who.map((d) => `<button type="button" class="ch-ir" data-i="person" data-id="${esc(d)}"><span class="avwrap">${personAv(d)}${people[d] ? BzProfile.dot(people[d]) : ''}</span><span>${esc(nameOf(d))}${d === data.me ? ' (você)' : ''}</span>${d === c.by ? '<small class="muted">administrador</small>' : ''}</button>`).join('')}
+      <h4>Pessoas</h4>${who.map((d) => `<button type="button" class="ch-ir" data-i="person" data-id="${esc(d)}"><span class="avwrap">${personAv(d)}${people[d] ? BzProfile.dot(people[d]) : ''}</span><span>${esc(nameOf(d))}${d === data.me ? ' (você)' : ''}</span>${d === c.by ? '<small class="muted">criou o grupo</small>' : isBoss(c, d) ? '<small class="muted">administrador</small>' : ''}</button>`).join('')}
       ${c.hideOld ? '<div class="muted">Quem entra não vê as mensagens antigas.</div>' : ''}
     </div>`;
   }
@@ -377,6 +400,19 @@ const BzChat = (() => {
     if (what === 'edit') return groupDialog(c);
     if (what === 'photo') return pickPhoto((p) => groupPhoto(c.id, p));
     if (what === 'nophoto') return groupPhoto(c.id, '');
+    if (what === 'addsticker') return addStickers(c.id);
+    if (what === 'sticker') return stickerDialog(c, b.dataset.id);
+    if (what === 'admin' || what === 'kick') {
+      const kick = what === 'kick';
+      const was = c.admins.includes(dev);
+      if (!(await ask({ title: kick ? 'Tirar do grupo?' : was ? 'Tirar de administrador?' : 'Tornar administrador?', text: kick ? 'A pessoa deixa de receber as mensagens daqui pra frente.' : was ? 'A pessoa continua no grupo, sem poder mudar as regras.' : 'A pessoa vai poder mudar as regras, tirar gente e escrever sempre. Só você tira um administrador.', items: [nameOf(dev)], action: kick ? 'Tirar' : was ? 'Tirar' : 'Tornar' }))) return;
+      try {
+        await op('group', c.id, kick ? { remove: [dev] } : { admins: was ? c.admins.filter((d) => d !== dev) : [...c.admins, dev] });
+        if (kick) info = {};
+        await refresh();
+      } catch (x) { oops(x); }
+      return;
+    }
     if (what === 'leave') {
       if (await ask({ title: 'Sair do grupo?', text: 'Pra voltar, alguém de dentro precisa te chamar de novo.', items: [titleOf(c)], action: 'Sair' })) try { await op('group', c.id, { remove: [data.me] }); await refresh(); } catch (x) { oops(x); }
       return;
@@ -406,7 +442,7 @@ const BzChat = (() => {
     const k = e.target.dataset.g;
     if (!k) return;
     try {
-      await op('group', cur, k === 'quiet' ? { quiet: e.target.checked } : { ttl: Number(e.target.value) });
+      await op('group', cur, k === 'perm' ? { perms: { [e.target.dataset.k]: e.target.checked ? 'all' : 'admin' } } : k === 'quiet' ? { quiet: e.target.checked } : { ttl: Number(e.target.value) });
       saveChip('Grupo atualizado');
     } catch (x) { oops(x); }
     await refresh().catch(() => {});
@@ -476,6 +512,10 @@ const BzChat = (() => {
   function media(f, many) {
     const k = kind(f);
     const src = esc(fileUrl(f.id));
+    if (f.sticker && k === 'image') {
+      const z = 170 / Math.max(f.w || 1, f.h || 1);
+      return `<button type="button" class="ci" data-img="${esc(f.id)}" data-name="${esc(f.name)}" title="${esc(f.name.replace(/\.\w+$/, ''))}" style="width:${Math.round((f.w || 1) * z)}px;aspect-ratio:${f.w || 1}/${f.h || 1}"><img src="${src}" alt="Sticker ${esc(f.name.replace(/\.\w+$/, ''))}" data-f="${esc(f.id)}" loading="lazy" /></button>`;
+    }
     if (k === 'image' && !/svg/.test(f.type)) {
       const fit = f.w && f.h && !many ? ` style="width:${Math.round(f.w * Math.min(1, 340 / f.w, 320 / f.h))}px;aspect-ratio:${f.w}/${f.h}"` : '';
       return `<button type="button" class="ci" data-img="${esc(f.id)}" data-name="${esc(f.name)}"${fit}><img src="${src}" alt="${esc(f.name)}" data-f="${esc(f.id)}" loading="lazy" /></button>`;
@@ -488,6 +528,7 @@ const BzChat = (() => {
     <div class="t">${f.voice ? '' : `<b>${esc(f.name)}</b>`}<input type="range" min="0" max="1000" value="0" aria-label="Posição do áudio" /><small>${f.dur ? clock(f.dur) : ''}</small></div>
     <button type="button" class="sp" title="Velocidade">${player.playbackRate}x</button>${f.voice ? '' : `<button type="button" class="ch-ib" data-save="${esc(f.id)}" data-name="${esc(f.name)}" title="Baixar">${IC.down}</button>`}`;
 
+  const isSticker = (m) => !m.text && m.files.length === 1 && !!m.files[0].sticker;
   const isGif = (m) => !!m.gif && S.cfg.chat.links !== false;
   // escrito igual ao que o navegador devolve: reagir não redesenha, então o GIF não recomeça
   function gifHtml(g) {
@@ -572,7 +613,7 @@ const BzChat = (() => {
     const visual = m.files.filter((f) => kind(f) === 'image');
     const rest = m.files.filter((f) => kind(f) !== 'image');
     const q = m.quote;
-    return `<article class="cm ${mine ? 'mine' : ''} ${cont ? 'cont' : ''} ${m.deleted ? 'gone' : ''}" data-id="${m.id}">
+    return `<article class="cm ${mine ? 'mine' : ''} ${cont ? 'cont' : ''} ${m.deleted ? 'gone' : ''} ${isSticker(m) ? 'stk' : ''}" data-id="${m.id}">
       ${mine || solo ? '' : cont ? '<span class="avgap"></span>' : `<button type="button" class="ch-who" data-who="${esc(m.from)}" title="Ver perfil e opções" aria-label="Perfil de ${esc(nameOf(m.from))}">${personAv(m.from)}</button>`}
       <div class="bw"><div class="bb">
         ${mine || solo || cont ? '' : `<b class="nm" style="color:color-mix(in srgb, ${esc(colors[m.from] || 'var(--text)')} 72%, var(--text))">${esc(nameOf(m.from))}</b>`}
@@ -657,7 +698,7 @@ const BzChat = (() => {
   function renderDown() {
     const c = conv();
     const show = c && msgs.length && (newer || !atEnd());
-    $('#chDown').classList.toggle('hidden', !show);
+    if (show) $('#chDown').classList.remove('hidden'); else BzMotion.hide($('#chDown'));
     $('#chDown').innerHTML = `${IC.end}${c && c.unread ? plural(c.unread, 'nova', 'novas') : 'Ir pro fim'}`;
   }
 
@@ -679,6 +720,7 @@ const BzChat = (() => {
       newFrom = c.unread ? c.reads[data.me] || 0 : 0;
       if (c.unread && !newFrom) newFrom = 0.5; // nunca abriu: tudo é novo
       paint();
+      if (S.cfg.chat.animations !== false) BzMotion.swap(box, { y: 0, ms: 180 });
       const line = $('.sepd.new', box);
       if (at) flash(at);
       else if (line) line.scrollIntoView({ block: 'start' });
@@ -815,7 +857,8 @@ const BzChat = (() => {
   function renderTyping() {
     const now = Date.now();
     const list = Object.entries(typing[cur] || {}).filter(([, t]) => t > now).map(([d]) => nameOf(d).split(' ')[0]);
-    $('#chTyping').textContent = list.length ? `${list.join(', ')} ${list.length > 1 ? 'estão' : 'está'} digitando…` : '';
+    const dots = S.cfg.chat.animations === false ? '…' : '<i class="dots" aria-hidden="true"><b></b><b></b><b></b></i>';
+    BzMotion.html($('#chTyping'), list.length ? `${esc(list.join(', '))} ${list.length > 1 ? 'estão' : 'está'} digitando${dots}` : '');
   }
   setInterval(renderTyping, 2000);
 
@@ -967,7 +1010,7 @@ const BzChat = (() => {
     const mine = (e) => (m.reactions[e] || []).includes(data.me);
     const item = (t, icon, label, cls = '') => `<button type="button" role="menuitem" class="mi ${cls}" data-t="${t}">${icon}${label}</button>`;
     pop.innerHTML = `<div class="qr">${quick().map((e) => `<button type="button" data-q="${esc(e)}" class="${mine(e) ? 'on' : ''}" title="Reagir com ${esc(e)}">${esc(e)}</button>`).join('')}<button type="button" data-q="" title="Escolher outro emoji" aria-label="Escolher outro emoji"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div>
-      ${item('reply', IC.reply, 'Responder')}${m.text ? item('copy', IC.copy, 'Copiar texto') : ''}${m.files.length ? item('save', IC.down, m.files.length > 1 ? 'Baixar arquivos' : 'Baixar arquivo') : ''}${m.from === data.me ? (m.gif ? '' : item('edit', IC.edit, 'Editar')) + item('del', IC.trash, 'Apagar pra todos', 'bad') : ''}`;
+      ${item('reply', IC.reply, 'Responder')}${m.text ? item('copy', IC.copy, 'Copiar texto') : ''}${m.files.length ? item('save', IC.down, m.files.length > 1 ? 'Baixar arquivos' : 'Baixar arquivo') : ''}${m.from === data.me ? (m.gif || isSticker(m) ? '' : item('edit', IC.edit, 'Editar')) + item('del', IC.trash, 'Apagar pra todos', 'bad') : ''}`;
     pop.showPopover();
     const zoom = pop.currentCSSZoom || 1;
     const p = pop.getBoundingClientRect();
@@ -1040,7 +1083,7 @@ const BzChat = (() => {
   function renderCtx() {
     const d = draft();
     const m = d.edit || d.reply;
-    $('#chCtx').classList.toggle('hidden', !m);
+    if (m) $('#chCtx').classList.remove('hidden'); else BzMotion.hide($('#chCtx'));
     if (m) $('#chCtx').innerHTML = `<div><b>${d.edit ? 'Editando' : 'Respondendo ' + esc(m.from === data.me ? 'você' : nameOf(m.from))}</b><span>${previewHtml(m)}</span></div><button type="button" class="ch-ib" title="Cancelar (Esc)" aria-label="Cancelar">${IC.x}</button>`;
   }
   function cancelCtx() {
@@ -1059,10 +1102,12 @@ const BzChat = (() => {
     ta.focus();
   }
 
-  function renderAtts() {
+  let attN = 0;
+  const renderAtts = () => BzMotion.flip([$('#chAtts')], putAtts);
+  function putAtts() {
     const list = draft().files;
     $('#chAtts').classList.toggle('hidden', !list.length);
-    $('#chAtts').innerHTML = list.map((a, i) => `<div class="at">${kind(a) === 'image' ? `<img src="${a.url}" alt="" />` : `<i>${fileIcon(a)}</i>`}<span><b title="${esc(a.file.name)}">${esc(a.file.name)}</b><small>${bytes(a.file.size)}</small></span><button type="button" data-rm="${i}" title="Tirar" aria-label="Tirar">${IC.x}</button></div>`).join('');
+    $('#chAtts').innerHTML = list.map((a, i) => `<div class="at" data-k="${a.k ||= ++attN}">${kind(a) === 'image' ? `<img src="${a.url}" alt="" />` : `<i>${fileIcon(a)}</i>`}<span><b title="${esc(a.file.name)}">${esc(a.file.name)}</b><small>${bytes(a.file.size)}</small></span><button type="button" data-rm="${i}" title="Tirar" aria-label="Tirar">${IC.x}</button></div>`).join('');
   }
   $('#chAtts').addEventListener('click', (e) => {
     const b = e.target.closest('[data-rm]');
@@ -1088,7 +1133,7 @@ const BzChat = (() => {
     } catch {} // formato desconhecido: vai sem a medida
   }
   function attach(files) {
-    if (!cur) return;
+    if (!cur || !can(conv(), 'post')) return;
     const d = draft();
     if (d.edit) return saveChip('Termine a edição antes de anexar', 'err', 3000);
     for (const file of files) {
@@ -1141,7 +1186,7 @@ const BzChat = (() => {
       const files = [];
       for (const a of d.files) {
         await a.ready;
-        files.push({ blob: a.file, name: a.file.name, size: a.file.size, type: a.type, w: a.w, h: a.h, dur: a.dur, voice: a.voice });
+        files.push({ blob: a.file, name: a.file.name, size: a.file.size, type: a.type, w: a.w, h: a.h, dur: a.dur, voice: a.voice, sticker: a.sticker });
       }
       const m = await op('send', id, { text: d.text, files, reply: d.reply && d.reply.id, mentions: mentionsIn(d.text, conv(id)), call: d.call, gif: d.gif, when: d.when });
       if (d.when) {
@@ -1153,7 +1198,7 @@ const BzChat = (() => {
       for (const a of d.files) if (a.url) URL.revokeObjectURL(a.url);
       onEvent({ t: 'msg', m });
     } catch (e) {
-      if (d.gif) return saveChip(`O GIF não foi: ${e.message}`, 'err', 6000);
+      if (d.gif || d.sticker) return saveChip(`O ${d.gif ? 'GIF' : 'sticker'} não foi: ${e.message}`, 'err', 6000);
       // volta tudo pro campo, sem perder o que já estiver sendo escrito
       const n = draft(id);
       if (id === cur && !n.edit) n.text = ta.value;
@@ -1228,8 +1273,8 @@ const BzChat = (() => {
     onClose: () => { if (!document.activeElement || document.activeElement === document.body || document.activeElement === $('#chEmoji')) ta.focus(); },
   });
 
-  // ---------- GIFs ----------
-  const gif = { pop: $('#gifPop'), list: $('#gifList'), q: $('#gifQ'), items: [], page: 0, next: false, run: null, timer: null, cols: [0, 0] };
+  // ---------- GIFs e stickers ----------
+  const gif = { tab: localStorage.getItem('bz.gifTab') === 'stk' ? 'stk' : 'gif', pop: $('#gifPop'), list: $('#gifList'), q: $('#gifQ'), items: [], page: 0, next: false, run: null, timer: null, cols: [0, 0] };
   const gifNote = (html) => { gif.list.innerHTML = `<div class="muted gif-note">${html}</div>`; };
   async function loadGifs(first) {
     if (first) { Object.assign(gif, { items: [], page: 0, next: true, run: null, cols: [0, 0] }); gifNote('Procurando…'); }
@@ -1259,22 +1304,124 @@ const BzChat = (() => {
     } finally { if (gif.run === run) gif.run = null; }
   }
   function openGifs() {
-    clearTimeout(gif.timer);
-    gif.q.value = '';
-    const on = data && S.me.gifs;
-    gif.q.disabled = !on;
-    if (!on) gifNote(noGifs());
+    if (!data) return;
     BzEmojis.place(gif.pop, $('#chGif'));
-    if (on) { loadGifs(true); gif.q.focus(); }
+    showTab(gif.tab);
+  }
+  function showTab(tab) {
+    clearTimeout(gif.timer);
+    gif.tab = tab;
+    localStorage.setItem('bz.gifTab', tab);
+    gif.q.value = '';
+    gif.run = null;
+    gif.next = false;
+    for (const b of $('#gifTabs').children) { b.classList.toggle('on', b.dataset.gt === tab); b.setAttribute('aria-pressed', b.dataset.gt === tab); }
+    const own = tab === 'stk';
+    const on = own || S.me.gifs;
+    gif.q.placeholder = own ? 'Buscar sticker' : 'Buscar no KLIPY';
+    gif.q.disabled = !on;
+    $('#gifBy').classList.toggle('off', own);
+    if (own) drawStickers();
+    else if (on) loadGifs(true);
+    else gifNote(noGifs());
+    if (on && matchMedia('(hover: hover)').matches) gif.q.focus();
+  }
+  $('#gifTabs').onclick = (e) => { const b = e.target.closest('[data-gt]'); if (b) showTab(b.dataset.gt); };
+  /** Os do grupo aberto vêm primeiro. Os dos outros grupos também valem aqui. */
+  function drawStickers() {
+    const words = BzEmojis.fold(gif.q.value).split(/\s+/).filter(Boolean);
+    const here = conv();
+    const groups = data.convs.filter((c) => c.type === 'group').sort((a, b) => (b === here) - (a === here) || titleOf(a).localeCompare(titleOf(b)));
+    const html = groups.map((c) => {
+      const l = c.stickers.filter((x) => words.every((w) => BzEmojis.fold(x.name).includes(w)));
+      const add = c === here && !words.length && canAddTo(c);
+      return l.length || add ? `<h4>${esc(titleOf(c))}</h4><div class="stks">${l.map((x) => `<button type="button" data-stk="${esc(x.id)}" data-in="${esc(c.id)}" title="${esc(x.name || 'Sticker')}" aria-label="Enviar o sticker ${esc(x.name)}">${stickerImg(x)}</button>`).join('')}${add ? `<button type="button" class="add" data-stkadd title="Adicionar stickers" aria-label="Adicionar stickers">${IC.plus}</button>` : ''}</div>` : '';
+    }).join('');
+    if (html) gif.list.innerHTML = html;
+    else gifNote(words.length ? 'Nenhum sticker com esse nome' : 'Os stickers dos seus grupos aparecem aqui. Crie um grupo e ponha os seus.');
+  }
+  const MAX_STICKERS = 60;
+  /** Imagem parada fica leve e sem os dados da câmera. A que se mexe vai como está. */
+  async function prepareSticker(file) {
+    const name = file.name.replace(/\.\w+$/, '').replace(/[_-]+/g, ' ').trim().slice(0, 40);
+    const url = URL.createObjectURL(file);
+    try {
+      const img = await loadImage(url);
+      const [w, h] = [img.naturalWidth || 384, img.naturalHeight || 384];
+      const moves = file.type === 'image/gif' || (file.type === 'image/webp' && new TextDecoder('latin1').decode(await file.slice(0, 64).arrayBuffer()).includes('ANIM'));
+      if (moves) {
+        if (file.size > 500 * 1024) throw new Error(`${file.name} é grande demais: sticker animado pode ter até 500 KB`);
+        return { blob: file, name, type: file.type, size: file.size, w, h };
+      }
+      for (let side = 384; ; side = Math.round(side * 0.75)) {
+        const k = Math.min(1, side / Math.max(w, h));
+        const cv = Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(w * k)), height: Math.max(1, Math.round(h * k)) });
+        cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+        const blob = await toBlob(cv, 'image/webp', 0.9); // o iPhone devolve PNG, que também serve
+        if (blob.size <= 500 * 1024) return { blob, name, type: blob.type, size: blob.size, w: cv.width, h: cv.height };
+      }
+    } finally { URL.revokeObjectURL(url); }
+  }
+  async function addStickers(id) {
+    const files = await chooseFiles('image/*', true);
+    const room = MAX_STICKERS - conv(id).stickers.length;
+    if (!files.length) return;
+    if (files.length > room) saveChip(`Só cabem mais ${plural(room, 'sticker', 'stickers')} neste grupo`, 'err', 4000);
+    const add = [];
+    for (const f of files.slice(0, room)) try { add.push(await prepareSticker(f)); } catch (e) { oops(e); }
+    if (!add.length) return;
+    saveChip('Cifrando e enviando os stickers…', 'busy', 60000);
+    try {
+      await op('stickers', id, { add });
+      await refresh();
+      saveChip(add.length > 1 ? 'Stickers no grupo' : 'Sticker no grupo');
+    } catch (e) { oops(e); }
+  }
+  function stickerDialog(c, id) {
+    const x = c.stickers.find((s) => s.id === id);
+    if (!x) return;
+    const edit = can(c, 'sticker');
+    const mine = edit && (x.by === data.me || isBoss(c));
+    openDlg(`<h2>Sticker</h2><div class="stk-big">${stickerImg(x)}</div>
+      <label>Nome <input id="stkName" maxlength="40" value="${esc(x.name)}" placeholder="Pra achar na busca" ${edit ? '' : 'disabled'} /></label>
+      <div class="muted">Adicionado por ${esc(x.by === data.me ? 'você' : nameOf(x.by))}</div>
+      <div class="foot">${mine ? `<button type="button" class="ghost bad" id="stkDel">${IC.trash}Tirar</button>` : ''}<button value="no" class="ghost" formnovalidate>Fechar</button>${edit ? '<button type="button" id="stkOk">Salvar</button>' : ''}</div>`).showModal();
+    if (edit) $('#stkOk').onclick = () => runDlg(async () => { await op('stickers', c.id, { names: { [id]: $('#stkName').value.trim() } }); });
+    if (edit) $('#stkName').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); $('#stkOk').click(); } };
+    if (mine) $('#stkDel').onclick = () => runDlg(async () => { await op('stickers', c.id, { remove: [id] }); });
+  }
+  const stickerFiles = new Map(); // já abertos: mandar de novo não baixa outra vez
+  async function sendSticker(from, id) {
+    const d = draft();
+    if (d.edit) return saveChip('Termine a edição antes de mandar um sticker', 'err', 3000);
+    const x = conv(from).stickers.find((s) => s.id === id);
+    const [to, reply2] = [cur, d.reply];
+    if (!x) return;
+    d.reply = null;
+    renderCtx();
+    gif.pop.hidePopover();
+    ta.focus();
+    try {
+      if (!stickerFiles.has(id)) {
+        const r = await fetch(fileUrl(id) + '?all');
+        if (!r.ok || !r.headers.get('X-Bismuto')) throw new Error('Não consegui abrir o sticker. Recarregue a página e tente de novo');
+        stickerFiles.set(id, new File([await r.blob()], `${x.name || 'sticker'}.${x.type.split('/')[1]}`, { type: x.type }));
+      }
+      const file = stickerFiles.get(id);
+      queue = queue.then(() => deliver(to, { text: '', reply: reply2, sticker: true, files: [{ file, type: file.type, w: x.w, h: x.h, sticker: true }] }));
+    } catch (e) { oops(e); }
   }
   let gifWas = false; // o clique fora fecha antes do click: sem isso, o botão reabriria na hora
   $('#chGif').addEventListener('pointerdown', () => { gifWas = gif.pop.matches(':popover-open'); });
   $('#chGif').addEventListener('click', () => { if (!gifWas && cur) openGifs(); gifWas = false; });
   window.addEventListener('resize', () => { if (gif.pop.matches(':popover-open')) gif.pop.hidePopover(); });
   gif.pop.addEventListener('toggle', (e) => { if (e.newState === 'closed') { clearTimeout(gif.timer); gif.run = null; gif.next = false; gif.list.innerHTML = ''; } }); // fechado não fica animando
-  gif.q.addEventListener('input', () => { clearTimeout(gif.timer); gif.timer = setTimeout(() => loadGifs(true), 450); });
+  gif.q.addEventListener('input', () => { clearTimeout(gif.timer); if (gif.tab === 'stk') return drawStickers(); gif.timer = setTimeout(() => loadGifs(true), 450); });
   gif.list.addEventListener('scroll', () => { if (gif.list.scrollHeight - gif.list.scrollTop - gif.list.clientHeight < 300) loadGifs(); }, { passive: true });
   gif.list.addEventListener('click', (e) => {
+    if (e.target.closest('[data-stkadd]')) { gif.pop.hidePopover(); return addStickers(cur); }
+    const s = e.target.closest('[data-stk]');
+    if (s) return sendSticker(s.dataset.in, s.dataset.stk);
     const b = e.target.closest('[data-gif]');
     if (!b) return;
     const d = draft();
@@ -1493,8 +1640,9 @@ const BzChat = (() => {
   });
 
   // ---------- grupos ----------
-  const isBoss = (c) => c.by === data.me;
-  const canEdit = (c) => c.type === 'group';
+  const isBoss = (c, who = data.me) => c.by === who || c.admins.includes(who);
+  const can = (c, what, who) => c.type === 'dm' || isBoss(c, who) || c.perms[what] !== 'admin';
+  const canEdit = (c) => c.type === 'group' && can(c, 'edit');
   function openDlg(html) {
     const dlg = $('#chDlg');
     $('#chDlgBody').innerHTML = html;
@@ -1502,26 +1650,29 @@ const BzChat = (() => {
     return dlg;
   }
   async function runDlg(fn) {
-    try { const r = await fn(); $('#chDlg').close(); await refresh(); if (typeof r === 'string') open(r); } catch (e) { oops(e); }
+    try { const r = await fn(); $('#chDlg').close(); await refresh(); if (typeof r === 'string') { if (matchMedia('(min-width: 761px)').matches) info = {}; open(r); } } catch (e) { oops(e); }
   }
   /** Cria um grupo ou, com `c`, muda o que ele tem e quem está nele. */
   function groupDialog(c) {
     const boss = !c || isBoss(c);
+    const edit = !c || canEdit(c);
+    const invite = !c || can(c, 'add');
     const list = data.people.filter((p) => p.id !== data.me && !p.banned && !p.blocked).sort((a, b) => a.name.localeCompare(b.name));
     const old = { name: c ? c.name : '', photo: (c && c.photo) || '', desc: (c && c.desc) || '', links: (c && c.links) || [] };
     let photo = old.photo;
     const linkRow = (l = {}) => `<div class="ch-lkr"><input data-l="label" maxlength="60" placeholder="Nome do link" aria-label="Nome do link" value="${esc(l.label || '')}" /><input data-l="url" maxlength="500" placeholder="https://" aria-label="Endereço do link" value="${esc(l.url || '')}" /><button type="button" class="ch-ib" data-l="del" title="Tirar o link" aria-label="Tirar o link">${IC.x}</button></div>`;
     const dlg = openDlg(`<h2>${c ? 'Editar grupo' : 'Novo grupo'}</h2>
+      <fieldset class="bare" ${edit ? '' : 'disabled'}>
       <div class="ch-gph"><button type="button" id="chGPic" title="Escolher a foto do grupo" aria-label="Escolher a foto do grupo"></button><div><button type="button" class="small ghost" id="chGPut">Escolher foto</button><button type="button" class="small ghost" id="chGDel">Tirar foto</button></div></div>
       <label>Nome <input id="chGName" maxlength="60" value="${esc(old.name)}" placeholder="Ex.: Churrasco de sábado" /></label>
       <label>Descrição <textarea id="chGDesc" maxlength="500" rows="2" placeholder="Pra que serve o grupo">${esc(old.desc)}</textarea></label>
-      <div class="ch-lks"><span>Links</span><div id="chGLinks">${old.links.map(linkRow).join('')}</div><button type="button" class="small ghost" id="chGLink">Adicionar link</button></div>
+      <div class="ch-lks"><span>Links</span><div id="chGLinks">${old.links.map(linkRow).join('')}</div><button type="button" class="small ghost" id="chGLink">Adicionar link</button></div></fieldset>
       <div class="ch-pick">${list.map((p) => {
     const inn = !!c && c.members.includes(p.id);
-    const cant = inn ? !boss : p.key !== 'ok';
+    const cant = inn ? !boss || (c.by !== data.me && isBoss(c, p.id)) : p.key !== 'ok' || !invite;
     return `<label class="inline"><input type="checkbox" value="${esc(p.id)}" ${inn ? 'checked' : ''} ${cant ? 'disabled' : ''} />${personAv(p.id)}<span>${esc(p.name)}${p.key === 'none' ? ' <small class="muted">ainda não abriu as conversas</small>' : p.key === 'changed' ? ' <small class="err">a chave mudou, confirme na conversa com ela</small>' : ''}</span></label>`;
   }).join('') || '<div class="muted">Siga alguém primeiro pra poder montar um grupo</div>'}</div>
-      <label class="inline sw-row"><input type="checkbox" class="sw" id="chGHide" ${c && c.hideOld ? 'checked' : ''} ${boss ? '' : 'disabled'} /> <span>Esconder as mensagens antigas<small>quem entrar daqui pra frente só vê o que vier depois${boss ? '' : `. Só ${esc(nameOf(c.by))} muda isso e tira pessoas`}</small></span></label>
+      <label class="inline sw-row"><input type="checkbox" class="sw" id="chGHide" ${c && c.hideOld ? 'checked' : ''} ${boss ? '' : 'disabled'} /> <span>Esconder as mensagens antigas<small>quem entrar daqui pra frente só vê o que vier depois${boss ? '' : `. Só os administradores mudam isso e tiram pessoas`}</small></span></label>
       <div class="foot"><button value="no" class="ghost" formnovalidate>Cancelar</button><button type="button" id="chGOk">${c ? 'Salvar' : 'Criar'}</button></div>`);
     const drawPhoto = () => {
       $('#chGPic').innerHTML = `${groupAv(photo)}<i>${IC.photo}</i>`;
@@ -1554,7 +1705,7 @@ const BzChat = (() => {
         ...(JSON.stringify(meta) === JSON.stringify(old) ? {} : { meta }),
         ...(boss && hideOld !== c.hideOld ? { hideOld } : {}),
         add: picked.filter((p) => !c.members.includes(p)),
-        remove: c.members.filter((m) => m !== data.me && !picked.includes(m) && people[m]),
+        remove: c.members.filter((m) => !picked.includes(m) && list.some((p) => p.id === m)), // quem não aparece na lista (bloqueado) fica
       }));
     };
     $('#chGOk').onclick = ok;
@@ -1670,7 +1821,7 @@ const BzChat = (() => {
     get vault() { return !!data && data.vault; },
     resetReactions() { uses = {}; localStorage.removeItem('bz.reactions'); },
     get current() { return cur; },
-    conv, nameOf, titleOf, personAv,
+    conv, nameOf, titleOf, personAv, can, fileUrl,
     get me() { return data && data.me; },
     get sid() { return data && data.sid; },
     isMuted: (id) => !!conv(id) && isMuted(conv(id)),
