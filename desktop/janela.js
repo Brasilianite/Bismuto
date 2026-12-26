@@ -41,15 +41,26 @@ if (window.top === window && /^(https?|file):$/.test(location.protocol)) {
   let isFull = false;
   const full = (on) => { isFull = on; if (!root) return; root.style.setProperty('--bar', on ? '0px' : MAC ? 'env(titlebar-area-height, 36px)' : 36 / webFrame.getZoomFactor() + 'px'); bar.style.display = on ? 'none' : ''; };
   let was = '';
+  /* As cores do tema da página, pra as janelas do app (avisos, escolher a tela, sem conexão) saírem iguais. */
+  const COLORS = ['--bg', '--bg-2', '--panel', '--panel-2', '--line', '--line-2', '--text', '--text-2', '--muted', '--brand-text', '--lima', '--floresta', '--oliva'];
+  const colors = () => { const css = getComputedStyle(root); return { light: root.hasAttribute('data-light'), ...Object.fromEntries(COLORS.map((k) => [k, css.getPropertyValue(k).trim()])) }; };
+  const dress = () => {
+    const c = ipcRenderer.sendSync('cores');
+    if (!c) return;
+    for (const k of COLORS) if (c[k]) root.style.setProperty(k, c[k]);
+    root.toggleAttribute('data-light', !!c.light);
+  };
   // janelinha aberta escurece o fundo, e aí os botões ficam claros
   const tint = () => {
     const dark = !root.hasAttribute('data-light') || !!document.querySelector('dialog[open]');
     // o site já se vestiu? então dá pra saber se a pessoa quer o mouse da marca
     const mouse = root.dataset.season === undefined ? null : !!root.style.getPropertyValue('--cur-arrow');
-    if (was !== (was = `${dark} ${mouse}`)) ipcRenderer.send('barra', dark, mouse);
+    const look = mouse === null ? null : colors();
+    if (was !== (was = JSON.stringify([dark, mouse, look]))) ipcRenderer.send('barra', dark, mouse, look);
   };
   const start = () => {
     root = document.documentElement;
+    if (location.protocol === 'file:') dress();
     if (/\/aviso\.html$/.test(location.pathname)) { root.classList.toggle('sem-mouse', !ipcRenderer.sendSync('mouse')); return; } // aviso não tem faixa
     bar = document.createElement('div');
     bar.className = 'bz-barra';
@@ -60,7 +71,7 @@ if (window.top === window && /^(https?|file):$/.test(location.protocol)) {
     if (location.protocol === 'file:') root.classList.toggle('sem-mouse', !ipcRenderer.sendSync('mouse'));
     full(isFull);
     document.body.append(bar);
-    new MutationObserver(tint).observe(root, { subtree: true, attributes: true, attributeFilter: ['data-light', 'data-season', 'open'] });
+    new MutationObserver(tint).observe(root, { subtree: true, attributes: true, attributeFilter: ['data-light', 'data-theme', 'data-season', 'open'] });
     tint();
     window.addEventListener('resize', () => full(isFull)); // mudar o tamanho da letra não muda a faixa
   };

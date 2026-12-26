@@ -19,7 +19,7 @@ const calls = new WeakSet(); // as janelinhas da chamada e da transmissão
 const ICON = path.join(__dirname, process.platform === 'win32' ? 'icon.ico' : 'icon.png');
 let win = null;
 let tray = null;
-const tell = createNotices({ owner: () => win, icon: ICON });
+const tell = createNotices({ owner: () => win, icon: ICON, back: () => color('--panel', '#202635') });
 let quitting = false;
 let unread = 0;
 const home = () => (cfg.url ? new URL(cfg.url).origin : '');
@@ -170,12 +170,22 @@ const moves = {
 };
 ipcMain.on('janela', (e, what) => { if (win && bar && e.sender === bar.webContents && Object.hasOwn(moves, what)) moves[what](); });
 ipcMain.on('mouse', (e) => { e.returnValue = cfg.mouse !== false; });
+// As cores do último tema que a pessoa usou: { light, '--bg': '#151925', ... }. Vêm da página, então só entra cor.
+const color = (k, or) => cfg.cores?.[k] || or;
+function keepColors(c) {
+  const next = { light: !!c.light };
+  for (const [k, v] of Object.entries(c).slice(0, 30)) if (/^--[a-z0-9-]{1,20}$/.test(k) && /^#[0-9a-f]{6}$/i.test(v)) next[k] = v;
+  if (!next['--bg'] || !next['--text'] || JSON.stringify(next) === JSON.stringify(cfg.cores)) return;
+  save({ cores: next });
+  win.setBackgroundColor(next['--bg']);
+}
+ipcMain.on('cores', (e) => { e.returnValue = (fromTela(e) && cfg.cores) || null; });
 function createWindow() {
   const b = cfg.bounds || {};
   win = new BrowserWindow({
     width: b.width || 1280, height: b.height || 840, minWidth: 380, minHeight: 560, title: 'Bismuto', icon: ICON,
     titleBarStyle: 'hidden', titleBarOverlay: MAC,
-    backgroundColor: '#151925', autoHideMenuBar: true, show: !process.argv.includes('--escondido'),
+    backgroundColor: color('--bg', '#151925'), autoHideMenuBar: true, show: !process.argv.includes('--escondido'),
     webPreferences: { preload: path.join(__dirname, 'janela.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: false },
   });
   if (!MAC) addBar();
@@ -292,7 +302,7 @@ let picking = null;
 async function pickScreen(cb, audio) {
   if (picking) picking.done(null);
   const list = await desktopCapturer.getSources({ types: ['screen', 'window'], thumbnailSize: { width: 320, height: 180 } });
-  const w = new BrowserWindow({ parent: win || undefined, modal: true, width: 760, height: 560, resizable: false, minimizable: false, title: 'Compartilhar a tela', frame: false, icon: ICON, backgroundColor: '#151925', autoHideMenuBar: true, webPreferences: { preload: path.join(__dirname, 'janela.js'), contextIsolation: true, sandbox: true } });
+  const w = new BrowserWindow({ parent: win || undefined, modal: true, width: 760, height: 560, resizable: false, minimizable: false, title: 'Compartilhar a tela', frame: false, icon: ICON, backgroundColor: color('--bg', '#151925'), autoHideMenuBar: true, webPreferences: { preload: path.join(__dirname, 'janela.js'), contextIsolation: true, sandbox: true } });
   const canHear = !!audio && process.platform === 'win32';
   let over = false;
   const done = (id, sound) => {
@@ -341,11 +351,12 @@ ipcMain.on('lembrar', (e, login) => {
   save({ entrada: { em: home(), dados: safeStorage.encryptString(JSON.stringify({ mail: login.mail, pass: login.pass })).toString('base64') } });
 });
 ipcMain.on('atualizar', (e) => { if (fromHome(e) || fromTela(e)) look(true); });
-/** A página diz se o fundo é escuro e, quando é o site, se a pessoa quer o mouse da marca. */
-ipcMain.on('barra', (e, isDark, mouse) => {
+/** A página diz se o fundo é escuro e, quando é o site, se a pessoa quer o mouse da marca e as cores do tema. */
+ipcMain.on('barra', (e, isDark, mouse, look) => {
   if (!win || e.sender !== win.webContents) return;
   dark = !!isDark;
   if (typeof mouse === 'boolean' && fromHome(e) && mouse !== (cfg.mouse !== false)) save({ mouse });
+  if (look && typeof look === 'object' && fromHome(e)) keepColors(look);
   paint();
 });
 /** O último Bismuto em que a pessoa entrou, pra tela de sem conexão. */

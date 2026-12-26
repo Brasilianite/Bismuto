@@ -6,8 +6,8 @@
 const { BrowserWindow, ipcMain } = require('electron');
 const path = require('path');
 
-/** owner(): a janela do app, pra o aviso abrir no meio dela. */
-function createNotices({ owner, icon }) {
+/** owner(): a janela do app, pra o aviso abrir no meio dela. back(): a cor de fundo, do tema da pessoa. */
+function createNotices({ owner, icon, back }) {
   const open = new Map(); // webContents.id -> { w, data, done }
   function tell({ icon: kind = 'certo', title, text = '', buttons = ['Pronto'], cancel = buttons.length - 1 }) {
     for (const o of open.values()) if (o.data.title === title) { o.w.focus(); return o.answer; } // o mesmo aviso duas vezes: mostra o que já está aberto
@@ -15,7 +15,7 @@ function createNotices({ owner, icon }) {
     const on = parent && parent.isVisible() && !parent.isMinimized() ? parent : undefined;
     const w = new BrowserWindow({
       parent: on, modal: !!on, width: 440, height: 340, useContentSize: true, show: false, frame: false, resizable: false, minimizable: false, maximizable: false, fullscreenable: false,
-      title, icon, backgroundColor: '#202635',
+      title, icon, backgroundColor: back(),
       webPreferences: { preload: path.join(__dirname, 'janela.js'), contextIsolation: true, sandbox: true, nodeIntegration: false },
     });
     const id = w.webContents.id;

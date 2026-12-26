@@ -17,5 +17,7 @@ window.tela.notice().then(async (d) => {
   addEventListener('keydown', (e) => { if (e.key === 'Escape') window.tela.answer(d.cancel); });
   await document.fonts.ready;
   box.firstChild.focus();
-  window.tela.ready(document.querySelector('main').getBoundingClientRect().height);
+  const main = document.querySelector('main');
+  window.tela.ready(main.getBoundingClientRect().height);
+  main.classList.add('toda'); // o Windows arredonda o tamanho da janela: a borda vai até onde ela for
 });
