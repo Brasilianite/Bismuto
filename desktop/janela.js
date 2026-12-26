@@ -10,6 +10,8 @@ if (location.protocol === 'file:') {
     retry: (enter) => ipcRenderer.invoke('tentar', enter === 'agora' ? enter : !!enter),
     host: () => ipcRenderer.invoke('casa'),
     hostOn: () => ipcRenderer.invoke('ligar'),
+    guide: (what, data) => ipcRenderer.invoke('guia', String(what), data === undefined ? '' : String(data)),
+    onStep: (fn) => ipcRenderer.on('guia-passo', (_e, text) => fn(String(text))),
     update: () => ipcRenderer.send('atualizar'),
     last: () => ipcRenderer.invoke('ultimo'),
     auto: (on) => ipcRenderer.send('sozinho', !!on),

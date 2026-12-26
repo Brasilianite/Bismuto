@@ -3,23 +3,26 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.join(__dirname, '..');
+/** Onde ficam a configuração e os dados. O app de computador traz o programa dentro dele e guarda isso numa pasta à parte. */
+const homeOf = (env) => (env.BISMUTO_HOME ? path.resolve(env.BISMUTO_HOME) : ROOT);
 
-/** O .env da pasta do projeto: uma linha NOME=valor pra cada. */
+/** O .env da pasta: uma linha NOME=valor pra cada. */
 function dotenv() {
   let text = '';
-  try { text = fs.readFileSync(path.join(ROOT, '.env'), 'utf8'); } catch { return {}; } // sem .env
+  try { text = fs.readFileSync(path.join(homeOf(process.env), '.env'), 'utf8'); } catch { return {}; } // sem .env
   return Object.fromEntries([...text.matchAll(/^\uFEFF?[ \t]*([A-Z_]+)[ \t]*=[ \t]*(.*?)[ \t]*\r?$/gm)].map(([, k, v]) => [k, v.replace(/^(["'])(.*)\1$/, '$2')]).filter(([, v]) => v));
 }
 
 function loadConfig(env = { ...dotenv(), ...process.env }) {
-  const file = path.resolve(env.BISMUTO_CONFIG || path.join(ROOT, 'bismuto.config.json'));
+  const base = homeOf(env);
+  const file = path.resolve(env.BISMUTO_CONFIG || path.join(base, 'bismuto.config.json'));
   let c = {};
   if (fs.existsSync(file)) {
     try { c = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '')); } catch (e) { throw new Error(`Tem um erro de digitação em ${path.basename(file)}: ${e.message}`); }
   }
   const s = (v) => String(v ?? '').trim();
   const fb = c.firebase || {};
-  const dataDir = path.resolve(ROOT, s(env.BISMUTO_DATA || c.dataDir) || 'data');
+  const dataDir = path.resolve(base, s(env.BISMUTO_DATA || c.dataDir) || 'data');
   const backup = env.BISMUTO_BACKUP || c.backupDir;
   return {
     port: Number(env.BISMUTO_PORT || env.PORT || c.port) || 8790,
@@ -36,7 +39,7 @@ function loadConfig(env = { ...dotenv(), ...process.env }) {
     emulator: s(env.FIREBASE_AUTH_EMULATOR_HOST), // só pra desenvolver: aceita login sem assinatura
     turn: { keyId: s(env.BISMUTO_TURN_KEY_ID || c.turn?.keyId), token: s(env.BISMUTO_TURN_TOKEN || c.turn?.token) },
     // segunda cópia dos dados: na pasta backup, do lado da data, se não escolherem outra. false desliga
-    backupDir: backup === false || backup === 'off' ? '' : path.resolve(ROOT, s(backup) || path.join(path.dirname(dataDir), 'backup')),
+    backupDir: backup === false || backup === 'off' ? '' : path.resolve(base, s(backup) || path.join(path.dirname(dataDir), 'backup')),
     klipy: s(env.BISMUTO_KLIPY), // chave da busca de GIFs
     // túnel da Cloudflare, ligado por iniciar.js: 'off', 'quick' (endereço de teste) ou o token de um túnel com nome
     tunnel: { token: s(env.BISMUTO_TUNNEL_TOKEN || c.tunnel?.token), quick: s(env.BISMUTO_TUNNEL || (typeof c.tunnel === 'string' ? c.tunnel : '')) === 'quick' },

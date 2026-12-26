@@ -42,7 +42,7 @@ function createServer(cfg = loadConfig(), { onRestart = () => process.exit(RESTA
   const allow = createLimiter();
   const ice = createIce(cfg.turn);
   const meeting = createMeeting({ db, firebase: cfg.firebase, authEmulator: cfg.emulator });
-  const updater = createUpdater({ root: ROOT });
+  const updater = createUpdater({ root: ROOT, app: !!process.env.BISMUTO_HOME });
   const live = createLive({
     onChange(user, on) {
       if (!on) db.run('UPDATE users SET seen = ? WHERE id = ?', Date.now(), user);

@@ -64,8 +64,10 @@ async function enter() {
 }
 // ---------- o Bismuto hospedado neste computador ----------
 let label = '';
-window.tela.host().then((h) => { $('versao').textContent = 'Versão ' + h.version; $('ligar').textContent = label = h.set ? 'Ligar o Bismuto deste computador' : 'Hospedar neste computador'; });
+window.tela.host().then((h) => { set = h.set; $('versao').textContent = 'Versão ' + h.version; $('ligar').textContent = label = h.set ? 'Ligar o Bismuto deste computador' : 'Hospedar neste computador'; });
+let set = false; // já escolheu onde ele mora
 $('ligar').onclick = async () => {
+  if (!set) return void (location.href = 'hospedar.html');
   $('erro').textContent = '';
   $('ligar').disabled = $('ok').disabled = true;
   $('ligar').textContent = 'Ligando...';

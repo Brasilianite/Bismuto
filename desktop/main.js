@@ -7,10 +7,11 @@ const { app, BrowserWindow, Menu, Notification, Tray, WebContentsView, clipboard
 const fs = require('fs');
 const path = require('path');
 const { createNotices } = require('./aviso');
-const { createHost } = require('./servidor');
+const { createHost, isOwn } = require('./servidor');
 const { createBridge } = require('./ponte');
 const { move } = require('./mudanca');
 const meeting = require('./encontro');
+const setup = require('./instalar');
 
 const TELA = path.join(__dirname, 'tela', 'index.html');
 const CFG = path.join(app.getPath('userData'), 'bismuto.json');
@@ -135,23 +136,28 @@ async function getCard(tries = 0) {
 }
 // ---------- hospedar neste computador ----------
 const LOG = path.join(app.getPath('userData'), 'servidor.log');
-const host = createHost({ log: LOG, answers: () => ask(local(), 2500), changed: () => { if (tray) drawTray(); } });
+const PROGRAM = app.isPackaged ? path.join(process.resourcesPath, 'servidor') : path.join(__dirname, '..');
+const tunnel = (onProgress) => setup.getTunnel({ dir: path.join(app.getPath('userData'), 'tunel'), onProgress });
+const host = createHost({ log: LOG, answers: () => ask(local(), 2500), changed: () => { if (tray) drawTray(); }, program: PROGRAM, tunnel: () => tunnel() });
 /** A pasta do Bismuto. Pergunta só na primeira vez, ou se ela sumiu. */
 async function house(again = false) {
   if (!again && cfg.casa && host.isHouse(cfg.casa)) return true;
   const { canceled, filePaths } = await dialog.showOpenDialog(win, { title: 'Onde está a pasta do Bismuto?', buttonLabel: 'Usar esta pasta', defaultPath: cfg.casa, properties: ['openDirectory'] });
   if (canceled || !filePaths[0]) return false;
-  if (!host.isHouse(filePaths[0])) throw new Error('Não achei o Bismuto nessa pasta. Escolha a que tem o arquivo iniciar.js');
-  host.addBackup(filePaths[0]);
-  save({ casa: filePaths[0], porta: host.portOf(filePaths[0]), ligar: cfg.ligar ?? true });
+  if (!host.isHouse(filePaths[0])) throw new Error('Não achei o Bismuto nessa pasta. Escolha a que tem o arquivo iniciar.js ou o bismuto.config.json');
+  settle(filePaths[0]);
   return true;
 }
+const settle = (dir) => { host.addBackup(dir); save({ casa: dir, porta: host.portOf(dir), ligar: cfg.ligar ?? true }); };
 async function hostOn() {
   if (!(await house())) return false;
   save({ porta: host.portOf(cfg.casa) });
   await host.start(cfg.casa);
   return true;
 }
+/** Quem nunca hospedou passa pela explicação e pela instalação guiada. */
+const GUIDE = path.join(__dirname, 'tela', 'hospedar.html');
+const guide = () => { show(); win.loadFile(GUIDE).catch(() => {}); };
 const hostAlone = () => hostOn().catch((e) => tell({ icon: 'erro', title: 'Não consegui ligar o Bismuto', text: e.message }));
 /** Só sai depois de confirmar: desligar tira o Bismuto do ar pra todo mundo. */
 async function leave() {
@@ -341,7 +347,7 @@ function drawTray() {
       { label: 'Ligar junto com o app', type: 'checkbox', checked: !!cfg.ligar, click: (i) => save({ ligar: i.checked }) },
       { label: 'Ver o registro', enabled: fs.existsSync(LOG), click: () => shell.openPath(LOG) },
       { label: 'Trocar a pasta', enabled: host.state === 'desligado', click: () => house(true).then(() => drawTray(), (e) => tell({ icon: 'erro', title: 'Essa pasta não serve', text: e.message })) },
-    ] : [{ label: 'Hospedar neste computador', click: hostAlone }]),
+    ] : [{ label: 'Hospedar neste computador', click: guide }]),
     { type: 'separator' },
     { label: 'Sair', click: leave },
   ]));
@@ -446,13 +452,52 @@ ipcMain.handle('casa', (e) => (fromTela(e) ? { set: !!cfg.casa, version: app.get
 ipcMain.handle('ligar', async (e) => {
   if (!fromTela(e)) return { error: 'Não permitido' };
   try {
-    if (!(await hostOn())) return {}; // desistiu de escolher a pasta
-    const w = await who(local());
-    if (!w) throw new Error('O Bismuto ligou, mas não respondeu. Tente de novo');
-    const url = await use(w);
-    win?.loadURL(url + (host.invite ? 'convite/' + host.invite : '')).catch(() => {});
-    return { ok: true };
+    return await enterHost();
   } catch (x) { return { error: x.message }; }
+});
+async function enterHost() {
+  if (!(await hostOn())) return {}; // desistiu de escolher a pasta
+  const w = await who(local());
+  if (!w) throw new Error('O Bismuto ligou, mas não respondeu. Tente de novo');
+  const url = await use(w);
+  win?.loadURL(url + (host.invite ? 'convite/' + host.invite : '')).catch(() => {});
+  return { ok: true };
+}
+/*
+ * A instalação guiada (tela/hospedar.html). A tela só pede: o que vale é conferido aqui, e nada é gravado antes do fim.
+ */
+let fire = null; // os dados do Firebase que a pessoa colou, já conferidos
+const guideDo = {
+  estado: () => ({ found: setup.findOwn(app.getPath('home')), dir: setup.newDir(app.getPath('home')) }),
+  certeza: async () => ({ ok: await tell({ icon: 'pergunta', title: 'Tem certeza que quer hospedar?', text: 'Você passa a cuidar deste Bismuto: ele só fica no ar com este computador e o app ligados, e tudo o que publicarem fica guardado aqui.\n\nSe você só quer entrar no Bismuto de alguém, não precisa disso.', buttons: ['Quero hospedar', 'Agora não'] }) === 0 }),
+  abrir: (what) => { const u = setup.page(what, fire?.projectId); if (u) outside(u); return {}; },
+  dados: async (text) => { fire = null; const f = setup.parse(text); await setup.checkKey(f); fire = f; return { ok: true, project: f.projectId }; },
+  login: async () => { await setup.checkLogin(fire); return { ok: true }; },
+  regras: () => { clipboard.writeText(fs.readFileSync(path.join(PROGRAM, 'firestore.rules'), 'utf8')); return { ok: true }; },
+  ponto: async () => { await setup.checkStore(fire); return { ok: true }; },
+  pasta: async () => ((await house(true)) ? enterHost() : {}),
+  usar: () => { const dir = setup.findOwn(app.getPath('home')); if (!dir) throw new Error('Não achei mais essa pasta'); settle(dir); return enterHost(); },
+  voltar: () => { load(); return {}; },
+  async instalar() {
+    if (!fire) throw new Error('Faltam os dados do Firebase. Volte e cole de novo');
+    const say = (text) => { if (win?.webContents.getURL().startsWith('file:')) win.webContents.send('guia-passo', text); };
+    say('Preparando o túnel...');
+    await tunnel((n) => say(`Baixando o túnel da Cloudflare, ${Math.floor(n * 100)}%`));
+    // se a última tentativa parou no meio, continua na mesma pasta
+    const dir = cfg.casa && isOwn(cfg.casa) ? cfg.casa : setup.newDir(app.getPath('home'));
+    say('Criando a pasta do seu Bismuto...');
+    await setup.write(dir, fire);
+    settle(dir);
+    say('Ligando o seu Bismuto...');
+    return enterHost();
+  },
+};
+let guiding = false; // um passo por vez: dois cliques não instalam duas vezes
+ipcMain.handle('guia', async (e, what, data) => {
+  if (!fromTela(e) || !Object.hasOwn(guideDo, what)) return { error: 'Não permitido' };
+  if (guiding) return {};
+  guiding = true;
+  try { return await guideDo[what](data); } catch (x) { return { error: x.message }; } finally { guiding = false; }
 });
 /*
  * Os ajustes de desenvolvedor de quem hospeda por aqui. A página só fala com o servidor deste computador se foi ele que a

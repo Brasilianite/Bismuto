@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'" />
+  <title>Hospedar um Bismuto</title>
+  <link rel="stylesheet" href="estilo.css" />
+</head>
+<body class="guia">
+  <main>
+    <p id="conta" hidden></p>
+
+    <section data-p="sobre">
+      <h1>Hospedar um Bismuto</h1>
+      <p>Hospedar é criar um Bismuto novo, seu, que funciona neste computador. Você convida as pessoas, e a primeira conta, a sua, administra tudo.</p>
+      <ul>
+        <li><b>O computador precisa ficar ligado,</b> com o app aberto. Desligou, o Bismuto sai do ar pra todo mundo.</li>
+        <li><b>Os dados ficam com você.</b> Publicações, fotos e contas vão pra pasta <span id="dir"></span>. Cuidar dela é por sua conta.</li>
+        <li><b>Ele é separado dos outros.</b> Contas e conversas de outro Bismuto não aparecem no seu.</li>
+        <li><b>Precisa de uma conta Google,</b> pra criar um projeto grátis no Firebase, que confere quem está entrando.</li>
+        <li><b>As pessoas entram por um link</b> da Cloudflare, que o app cria sozinho. Ele muda quando o Bismuto liga de novo.</li>
+      </ul>
+      <p>Só quer entrar no Bismuto de alguém? Volte e cole o endereço ou o convite.</p>
+      <div id="achei" hidden><p>Já tem um Bismuto neste computador, em <b id="onde"></b>.</p><button type="button" id="usar">Ligar esse Bismuto</button></div>
+      <div class="acoes"><button type="button" id="quero">Quero hospedar</button><button type="button" class="ghost" id="voltar">Voltar</button></div>
+      <button type="button" class="link" id="pasta">Já tenho a pasta do Bismuto</button>
+    </section>
+
+    <section data-p="projeto" hidden>
+      <h2>Crie o projeto no Firebase</h2>
+      <ol>
+        <li>Abra o Firebase e entre com a sua conta Google.</li>
+        <li>Clique em criar um projeto e dê um nome, como "meu-bismuto".</li>
+        <li>O Google Analytics não é necessário: pode desligar.</li>
+      </ol>
+      <button type="button" class="ghost" data-abrir="projeto">Abrir o Firebase</button>
+      <div class="acoes"><button type="button" data-ir="dados">Já criei</button><button type="button" class="ghost" data-ir="sobre">Voltar</button></div>
+    </section>
+
+    <section data-p="dados" hidden>
+      <h2>Copie os dados do projeto</h2>
+      <ol>
+        <li>Nas configurações do projeto, desça até "Seus aplicativos" e clique no ícone da Web, <b>&lt;/&gt;</b>.</li>
+        <li>Dê um nome qualquer e registre. Não precisa do Firebase Hosting.</li>
+        <li>Copie o código que aparece, com o <b>firebaseConfig</b>, e cole aqui.</li>
+      </ol>
+      <button type="button" class="ghost" data-abrir="web">Abrir as configurações</button>
+      <label>Código do Firebase <textarea id="codigo" rows="7" spellcheck="false" autocomplete="off" placeholder="const firebaseConfig = {&#10;  apiKey: &quot;...&quot;,&#10;  ..."></textarea></label>
+      <div class="acoes"><button type="button" data-conferir="dados" data-ir="login">Conferir</button><button type="button" class="ghost" data-ir="projeto">Voltar</button></div>
+    </section>
+
+    <section data-p="login" hidden>
+      <h2>Ligue o login</h2>
+      <ol>
+        <li>Abra o Authentication e, se aparecer, clique em "Vamos começar".</li>
+        <li>Na aba "Método de login", escolha <b>E-mail/senha</b>, ative a primeira opção e salve.</li>
+        <li>Se quiser o botão do Google também, ative <b>Google</b> na mesma lista. Em "Configurações", "Domínios autorizados", coloque <b>localhost</b>.</li>
+      </ol>
+      <button type="button" class="ghost" data-abrir="login">Abrir o Authentication</button>
+      <div class="acoes"><button type="button" data-conferir="login" data-ir="banco">Conferir</button><button type="button" class="ghost" data-ir="dados">Voltar</button></div>
+    </section>
+
+    <section data-p="banco" hidden>
+      <h2>Ligue o ponto de encontro</h2>
+      <p>O link do seu Bismuto muda quando ele liga de novo. Com este passo, o app das pessoas acha o link novo sozinho. Sem ele, você manda o link novo pra elas toda vez.</p>
+      <ol>
+        <li>Abra o Firestore Database e crie o banco, no <b>modo de produção</b>. A região de São Paulo fica mais perto.</li>
+        <li>Na aba "Regras", apague o que estiver lá, cole as regras do Bismuto e clique em "Publicar".</li>
+      </ol>
+      <div class="dois"><button type="button" class="ghost" data-abrir="banco">Abrir o Firestore</button><button type="button" class="ghost" id="regras">Copiar as regras</button></div>
+      <div class="acoes"><button type="button" data-conferir="ponto" data-ir="instalar">Conferir e instalar</button><button type="button" class="ghost" data-ir="login">Voltar</button></div>
+      <button type="button" class="link" data-ir="instalar">Instalar sem isso</button>
+    </section>
+
+    <section data-p="instalar" hidden>
+      <h2>Montando o seu Bismuto</h2>
+      <p id="passo" role="status"></p>
+      <p>Quando terminar, ele abre aqui pra você criar a primeira conta, que administra tudo.</p>
+      <div class="acoes" id="falhou" hidden><button type="button" id="de-novo">Tentar de novo</button><button type="button" class="ghost" data-ir="dados">Rever os dados</button></div>
+    </section>
+
+    <p id="erro" role="alert"></p>
+  </main>
+  <script src="hospedar.js"></script>
+</body>
+</html>

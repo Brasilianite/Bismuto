@@ -16,7 +16,11 @@
   "build": {
     "appId": "br.brasilianite.bismuto",
     "productName": "Bismuto",
-    "files": ["main.js", "aviso.js", "servidor.js", "ponte.js", "encontro.js", "mudanca.js", "janela.js", "barra.js", "tela/**", "icon.png", "icon.ico"],
+    "files": ["main.js", "aviso.js", "servidor.js", "instalar.js", "ponte.js", "encontro.js", "mudanca.js", "janela.js", "barra.js", "tela/**", "icon.png", "icon.ico"],
+    "extraResources": [
+      { "from": "..", "to": "servidor", "filter": ["iniciar.js", "package.json", "firestore.rules", "server/**", "web/**"] },
+      { "from": "../node_modules/ws", "to": "servidor/node_modules/ws" }
+    ],
     "directories": { "output": "dist" },
     "win": { "target": "nsis", "icon": "icon.ico" },
     "nsis": { "oneClick": true, "perMachine": false, "artifactName": "Bismuto-Setup-${version}.${ext}", "createDesktopShortcut": true, "installerLanguages": ["pt_BR"], "language": "1046" },

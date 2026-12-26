@@ -98,3 +98,22 @@ input { user-select: text; }
 .fim { display: flex; justify-content: flex-end; gap: 10px; }
 .fim label { margin-right: auto; display: flex; flex-direction: row; align-items: center; gap: 10px; min-height: 40px; font-size: 16px; cursor: var(--cur-hand, pointer); }
 .fim input { width: 20px; min-height: 0; height: 20px; accent-color: var(--lima); }
+.guia { display: grid; justify-items: center; align-items: safe center; padding: calc(var(--bar, 36px) + 24px) 32px 32px; }
+.guia main, .guia section { display: flex; flex-direction: column; gap: 16px; }
+.guia main { width: min(560px, 100%); }
+.guia section { animation: chega .22s cubic-bezier(.2, .8, .2, 1); }
+.guia h1 { font-size: 38px; line-height: 1.15; }
+.guia h2 { font-size: 30px; line-height: 1.2; }
+.guia :is(h1, h2):focus { outline: none; }
+.guia ul, .guia ol { padding-left: 24px; display: flex; flex-direction: column; gap: 10px; color: var(--text-2); }
+.guia li b, .guia p b { color: var(--text); }
+.guia li::marker { color: var(--brand-text); }
+.guia #dir, .guia #onde { overflow-wrap: anywhere; user-select: text; }
+.guia textarea { width: 100%; padding: 12px 16px; border: 1px solid var(--line-2); border-radius: 14px; background: var(--bg-2); color: inherit; font: 15px/1.4 Consolas, monospace; resize: vertical; user-select: text; cursor: var(--cur-text, text); }
+.guia .ghost[data-abrir] { align-self: flex-start; }
+.acoes, .dois { display: flex; flex-wrap: wrap; gap: 10px; }
+.acoes { margin-top: 6px; }
+.guia .link { align-self: flex-start; padding: 0; }
+#conta { color: var(--brand-text); }
+#achei { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 20px; background: var(--panel); }
+@media (prefers-reduced-motion: reduce) { .guia section { animation: none; } }

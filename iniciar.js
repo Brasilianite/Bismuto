@@ -42,7 +42,7 @@ function startTunnel() {
   // o token vai por variável de ambiente: na linha de comando qualquer programa da máquina leria
   const env = { ...process.env, ...(cfg.tunnel.token ? { TUNNEL_TOKEN: cfg.tunnel.token } : {}) };
   const at = Date.now();
-  tunnel = spawn('cloudflared', args, { env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+  tunnel = spawn(process.env.BISMUTO_CLOUDFLARED || 'cloudflared', args, { env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
   const read = (chunk) => {
     const text = String(chunk);
     const m = /https:\/\/[a-z0-9-]+\.trycloudflare\.com/.exec(text);

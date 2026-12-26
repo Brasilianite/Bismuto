@@ -1,19 +1,25 @@
 /*
  * Liga o Bismuto hospedado neste computador, sem terminal: roda o iniciar.js da pasta dele, que cuida do servidor e do
  * túnel. Usa o Node que já vem dentro do app. Se o app fechar, ou cair, o servidor desliga junto.
+ * A pasta pode ser uma cópia do projeto ou uma criada pela instalação guiada (instalar.js), que só tem a configuração e
+ * os dados: aí quem roda é o servidor que veio com o app.
  */
 const { spawn, execFile } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 
-/** A pasta é mesmo a do Bismuto? */
-function isHouse(dir) {
+/** Uma cópia do projeto. */
+function isCopy(dir) {
   try { return JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')).name === 'bismuto' && fs.existsSync(path.join(dir, 'iniciar.js')); } catch { return false; }
 }
 const confOf = (dir) => {
   try { return JSON.parse(fs.readFileSync(process.env.BISMUTO_CONFIG || path.join(dir, 'bismuto.config.json'), 'utf8').replace(/^\uFEFF/, '')) || {}; } catch { return {}; } // vale o de sempre
 };
 const portOf = (dir) => Number(process.env.BISMUTO_PORT || confOf(dir).port) || 8790;
+/** Uma pasta só com a configuração e os dados. */
+const isOwn = (dir) => !!dir && fs.existsSync(path.join(dir, 'bismuto.config.json')) && !fs.existsSync(path.join(dir, 'package.json'));
+/** A pasta é mesmo a do Bismuto? */
+const isHouse = (dir) => isCopy(dir) || isOwn(dir);
 /** Cria a pasta das cópias de segurança, do lado dos dados. O servidor é que copia. Quem escolheu outra, ou desligou, fica com o que escolheu. */
 function addBackup(dir) {
   const c = confOf(dir);
@@ -21,8 +27,8 @@ function addBackup(dir) {
   fs.mkdirSync(path.join(path.dirname(path.resolve(dir, process.env.BISMUTO_DATA || c.dataDir || 'data')), 'backup'), { recursive: true });
 }
 
-/** answers(): o Bismuto daqui já responde? changed(): a situação mudou. */
-function createHost({ log, answers, changed }) {
+/** answers(): o Bismuto daqui já responde? changed(): a situação mudou. program: o servidor que veio com o app. tunnel(): o cloudflared. */
+function createHost({ log, answers, changed, program, tunnel }) {
   let kid = null;
   let state = 'desligado'; // desligado | ligando | ligado | desligando
   let site = ''; // endereço na internet, quando o túnel liga
@@ -51,8 +57,15 @@ function createHost({ log, answers, changed }) {
     fs.writeFileSync(log, '');
     tail = [];
     site = invite = '';
-    await prepare(dir);
-    const k = (kid = spawn(process.execPath, [path.join(dir, 'iniciar.js')], { cwd: dir, env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' }, stdio: ['ignore', 'pipe', 'pipe', 'ipc'], windowsHide: true }));
+    const own = isOwn(dir);
+    const from = own ? program : dir;
+    await prepare(from);
+    const env = { ...process.env, ELECTRON_RUN_AS_NODE: '1' };
+    if (own) {
+      env.BISMUTO_HOME = dir;
+      if (confOf(dir).tunnel) await tunnel().then((exe) => { env.BISMUTO_CLOUDFLARED = exe; }, (e) => write(`[túnel] ${e.message}\n`)); // sem ele, liga só neste computador
+    }
+    const k = (kid = spawn(process.execPath, [path.join(from, 'iniciar.js')], { cwd: dir, env, stdio: ['ignore', 'pipe', 'pipe', 'ipc'], windowsHide: true }));
     k.stdout.on('data', write);
     k.stderr.on('data', write);
     k.on('message', (m) => { if (m && m.publicUrl) { site = String(m.publicUrl); changed(); } });
@@ -87,4 +100,4 @@ function createHost({ log, answers, changed }) {
   }
   return { start, stop, isHouse, portOf, addBackup, get state() { return state; }, get site() { return site; }, get invite() { return invite; }, get running() { return !!kid; }, get starting() { return starting; } };
 }
-module.exports = { createHost };
+module.exports = { createHost, isOwn, isHouse, confOf };

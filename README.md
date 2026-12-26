@@ -18,7 +18,27 @@ Você liga o Bismuto no seu computador, chama as pessoas por convite, e as publi
 - **Logo vestida pra cada data**, com neve no Natal que junta no fundo da tela.
 - Tema claro e escuro, no computador e no celular, e um app pro Windows.
 
-## Ligar pela primeira vez
+## Cada Bismuto é separado
+
+Não existe um Bismuto central. Cada pessoa que hospeda tem o seu, com as próprias contas, publicações e conversas, e a conta de um não entra no outro. Baixar o app ou este código não leva ninguém pro servidor de outra pessoa.
+
+- **Quer entrar no de alguém?** Peça o endereço e um convite pra quem hospeda.
+- **Quer ter o seu?** Siga abaixo. O login usa um projeto do Firebase, e cada Bismuto precisa do próprio.
+
+## Hospedar pelo app do Windows
+
+É o jeito mais fácil: não precisa baixar o projeto, instalar o Node.js nem mexer em arquivo.
+
+1. Instale o app, em [Releases](https://github.com/Brasilianite/Bismuto/releases).
+2. Na primeira tela, clique em **Hospedar neste computador**. O app explica o que é hospedar e pede pra confirmar.
+3. Siga os passos do Firebase. O app confere cada um antes de continuar.
+4. No fim ele baixa o túnel da Cloudflare, liga o servidor e abre a tela pra você criar a primeira conta, que administra tudo.
+
+A configuração, os dados e as cópias de segurança ficam na pasta `Bismuto`, dentro da sua pasta de usuário. O servidor se atualiza junto com o app. O ícone perto do relógio desliga, copia o endereço da internet e mostra o registro. Fechar a janela não desliga nada. Sair do app desliga.
+
+O resto deste README serve pra quem hospeda pelo código. As opções do `bismuto.config.json` e do `.env` valem pros dois: no app, os arquivos ficam nessa pasta `Bismuto`.
+
+## Hospedar pelo código
 
 Precisa do [Node.js](https://nodejs.org) 22.13 ou mais novo.
 
@@ -34,7 +54,7 @@ Copie `bismuto.config.example.json` pra `bismuto.config.json` e preencha com o F
 npm start
 ```
 
-No Windows, dá pra ligar pelo app: em **Hospedar neste computador**, escolha a pasta do Bismuto uma vez. Daí em diante ele liga junto com o app, sem terminal, e o ícone perto do relógio desliga, copia o endereço da internet e mostra o registro. Fechar a janela não desliga nada. Sair do app desliga. O arquivo `Iniciar Bismuto.bat` continua funcionando pra quem prefere.
+No Windows, o app também liga essa cópia: em **Hospedar neste computador**, clique em **Já tenho a pasta do Bismuto** e escolha ela uma vez. Daí em diante ele liga junto com o app, sem terminal. O arquivo `Iniciar Bismuto.bat` continua funcionando pra quem prefere.
 
 Na primeira vez aparece um link de convite no terminal. **A conta criada por ele administra o Bismuto**, então abra você. O resto das pessoas entra pelos convites que vocês criarem.
 
@@ -115,7 +135,8 @@ Ligue o Bismuto de novo e pronto, os GIFs funcionam pra todo mundo.
 
 Tudo vem deste repositório, e nada é instalado sem você mandar.
 
-- **Servidor:** em Administração aparece quando saiu coisa nova, com o que mudou e o botão de atualizar.
+- **Servidor instalado pelo app:** vem dentro do app e se atualiza junto com ele.
+- **Servidor ligado pelo código:** em Administração aparece quando saiu coisa nova, com o que mudou e o botão de atualizar.
 - **App do Windows:** avisa quando sai uma versão em [Releases](https://github.com/Brasilianite/Bismuto/releases) e pergunta se quer atualizar. Dá pra deixar pra depois.
 
 Pra publicar uma versão do app, escreva as novidades em `desktop/notas.md`, crie a etiqueta e o GitHub monta o instalador:

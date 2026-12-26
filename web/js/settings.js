@@ -401,7 +401,7 @@ const BzSettings = (() => {
       try { u = await api('GET', 'admin/update' + (force ? '?force' : '')); } catch (e) { box.innerHTML = `<p class="muted">${esc(e.message)}</p>`; return; }
       if (!box.isConnected) return;
       const repo = `<a href="https://github.com/Brasilianite/Bismuto" target="_blank" rel="noreferrer">GitHub</a>`;
-      box.innerHTML = upd = !u.git ? `<p class="muted">Este servidor não foi baixado com o git, então atualize baixando a versão nova no ${repo}.</p>`
+      box.innerHTML = upd = u.app ? '<p class="muted">Este servidor veio dentro do app e se atualiza junto com ele. Procure a versão nova pelo app.</p>' : !u.git ? `<p class="muted">Este servidor não foi baixado com o git, então atualize baixando a versão nova no ${repo}.</p>`
         : u.behind ? `<p>Tem ${plural(u.behind, 'novidade', 'novidades')} no ${repo}. Atualize quando quiser, nada muda sozinho.</p><ul class="know">${u.news.slice(0, 8).map((n) => `<li>${esc(n)}</li>`).join('')}</ul><button type="button" class="small" data-up>${I.update}Atualizar agora</button>`
           : `<div class="inline"><span>Tudo em dia (${esc(u.version || d.version)}), direto do ${repo}.</span><span class="spacer"></span><button type="button" class="small ghost" data-chk>Conferir</button></div>`;
     }
