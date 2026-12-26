@@ -40,12 +40,14 @@ function createLive({ onChange = () => {} } = {}) {
         all?.delete(conn);
         if (!all || all.size) return;
         conns.delete(user);
+        if (closed) return; // desligando: o banco já vai ter fechado quando o tempo acabar
         leaving.set(user, setTimeout(() => { leaving.delete(user); onChange(user, false); }, GRACE_MS));
       });
       conn.send({ t: 'oi' });
       if (fresh) onChange(user, true);
     });
   }
+  let closed = false;
   const beat = setInterval(() => {
     for (const all of conns.values()) for (const c of all) {
       if (!c.alive) { c.kill(); continue; }
@@ -66,6 +68,7 @@ function createLive({ onChange = () => {} } = {}) {
     /** Derruba as conexões de uma pessoa: todas, ou só as destas sessões. */
     drop(user, hashes) { for (const c of [...(conns.get(user) || [])]) if (!hashes || hashes.includes(c.hash)) c.close(4001); },
     close() {
+      closed = true;
       clearInterval(beat);
       for (const t of leaving.values()) clearTimeout(t);
       for (const all of conns.values()) for (const c of all) c.kill();
