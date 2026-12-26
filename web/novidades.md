@@ -1,0 +1,106 @@
+# Novidades do Bismuto
+
+## 1.0.7, 26/12/2026
+
+Ajustes novos com busca, grupos com stickers e administradores, e reações com som nas chamadas.
+
+- **Ajustes** refeitos como um documento, com busca nos títulos, e **todas as opções de chamada** num lugar só
+- **Sobre**, com a história do Bismuto e as novidades de cada versão
+- **Volume da transmissão** separado do volume da voz da pessoa
+- Quem compartilha a tela pode mandar o **som do computador**, e o som do Bismuto fica de fora pra ninguém se ouvir de volta
+- **Cor das suas mensagens** do jeito que você quiser, sem mudar o tema
+- **Grupos** com vários administradores, permissões e até 60 **stickers** próprios
+- **Reações na chamada**: 10 emojis e 13 sons, que dá pra desligar em Ajustes, Chamadas
+- As telas e as abas do perfil ficam prontas e não recarregam quando você volta. Pra buscar de novo, tem o botão de atualizar
+- **Animações** novas em todo o Bismuto: troca de tela, publicações, conversas, chamadas e momentos
+- O tema **Bismuto** agora é o padrão. Quem já tinha escolhido outro continua com ele
+
+### Pra quem hospeda
+
+- Pra estas novidades valerem pra todo mundo, atualize também o servidor, em Administração
+- No computador que hospeda, seis cliques em Sobre abrem os ajustes de desenvolvedor, com o estado do servidor, cópia na hora e religar
+
+## 1.0.6, 26/12/2026
+
+Temas novos, credenciais lembradas e chamadas que conectam melhor.
+
+- **13 temas** com nomes de pedras e ligas, seis claros e sete escuros, que mudam todas as cores
+- **Lembrar minhas credenciais** na tela de entrar. No app, elas ficam cifradas neste computador
+- Uma **janela só da transmissão**, no botão "Abrir numa janela" em cima da tela que alguém compartilhou
+- A chamada às vezes ficava em "conectando" pra sempre, porque os dois lados tentavam abrir a ligação ao mesmo tempo. Corrigido
+- O Bismuto prefere a **câmera do computador** quando o celular também aparece como câmera
+- Os avisos do app, como o de versão nova, ganharam janela própria no lugar da caixa do Windows
+- Quem administra tem um **selo de Admin**, e dá pra tornar alguém admin pelo perfil da pessoa
+- Bolinha de offline, seu nome no canto abre o seu perfil, e só o texto das mensagens pode ser selecionado
+
+### Pra quem hospeda
+
+- Ao escolher a pasta do Bismuto no app, ele cria a pasta `backup` e guarda uma cópia dos dados nela
+- A chave da busca de GIFs agora fica no arquivo `.env`, na pasta do Bismuto. Se você tinha colado a sua na Administração, copie o `.env.example` com o nome `.env` e ponha ela lá
+- Pra estas novidades valerem pra todo mundo, atualize também o servidor, em Administração
+
+## 1.0.5, 25/12/2026
+
+O mouse da Brasilianite agora acompanha você no app inteiro.
+
+- O **mouse da marca** aparece na tela inicial, na de sem conexão e na de escolher o que compartilhar
+- Ele também vale na **faixa de cima da janela** e nos botões de minimizar, maximizar e fechar, que ganharam desenho próprio
+- Arrastar a janela, dois cliques pra maximizar e encostar no topo ou nos lados continuam funcionando
+- Quem desligou o Mouse da Brasilianite nas configurações continua com o do sistema
+
+O quadro de layouts do Windows 11, que abria no botão de maximizar, e encostar a janela nos cantos deixam de existir no Bismuto.
+
+## 1.0.4, 25/12/2026
+
+Quem hospeda o Bismuto agora liga ele pelo próprio app, sem terminal e sem arquivo .bat.
+
+- **Hospedar neste computador:** escolha a pasta do Bismuto uma vez e o app liga o servidor e o túnel
+- Ele **liga junto com o app** nas próximas vezes. Dá pra desmarcar no ícone perto do relógio
+- No mesmo ícone: ligar, desligar, copiar o endereço da internet e ver o registro
+- Fechar a janela não desliga nada. Sair do app desliga, e ele pergunta antes
+- **Procurar atualização** e a versão aparecem na tela inicial e na de sem conexão, sem precisar entrar em um servidor
+
+Pra hospedar pelo app, a pasta do Bismuto precisa estar atualizada também: em Administração ou com git pull.
+
+## 1.0.3, 25/12/2026
+
+Ficou sem conexão? O app mostra o último Bismuto em que você entrou e volta pra ele sozinho.
+
+- **Último servidor na tela de sem conexão**, com quando você entrou e se ele está no ar
+- **Entrar sozinho quando voltar:** já vem ligado. O app fica procurando e abre assim que ele responder
+- Se preferir, desligue: o app avisa que ele voltou e você entra quando quiser
+- Enquanto você escreve outro endereço, o app não te puxa de volta. E dá pra desistir e voltar pro último
+
+Se o endereço for de teste (terminado em trycloudflare.com), ele muda quando o Bismuto é ligado de novo. Nesse caso, peça o novo pra quem hospeda.
+
+## 1.0.2, 25/12/2026
+
+Conversas e chamadas voltam a funcionar quando alguém troca de aparelho, e a tela de conversas usa a janela toda.
+
+- **Conversa trancada tem solução:** se a chave de segurança de alguém mudou, aparece um aviso pra você confirmar e a conversa abre
+- **Chamada não fica mais presa em "conectando"** por causa da chave. Se for a internet que está bloqueando, ela diz o motivo
+- Conversas ocupam a janela inteira, e o menu fica no mesmo lugar em toda tela
+- Painel do perfil com os botões no tamanho certo
+- Buscar antes de as conversas abrirem não dá mais erro
+
+Estas correções vêm do servidor. Se você hospeda o seu próprio Bismuto, atualize ele também, em Administração.
+
+## 1.0.1, 25/12/2026
+
+O app agora acha o Bismuto sozinho quando o endereço muda, e ficou com cara de app de verdade.
+
+- **Abre mesmo quando o endereço do túnel muda**, no computador em que o Bismuto está hospedado
+- Sem a barra do Windows: os botões da janela ficam por cima da tela
+- Ícone novo, nítido em todos os tamanhos
+- Tela de sem conexão com a logo animada. Ela continua tentando e abre sozinha quando voltar
+- Dá pra trocar o endereço direto nessa tela
+
+## 1.0.0, 24/12/2026
+
+Primeira versão do Bismuto pro Windows.
+
+- Feed com fotos, vídeos, enquetes, reações, comentários, #assuntos e @menções
+- Momentos que somem em 24 horas
+- Conversas cifradas de ponta a ponta, grupos e chamadas com vídeo e tela
+- Avisos na bandeja do Windows
+- Quando sair uma versão nova, o app pergunta antes de atualizar
