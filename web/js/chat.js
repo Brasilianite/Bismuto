@@ -146,7 +146,7 @@ const BzChat = (() => {
   const other = (c) => c.members.find((m) => m !== data.me) || data.me;
   const nameOf = (id) => (people[id] ? people[id].name : 'Conta apagada');
   const titleOf = (c) => (c.type === 'dm' ? nameOf(other(c)) : c.name);
-  const personAv = (id, cls = '') => BzProfile.avatar(people[id] || { name: '?' }, cls, colors[id]);
+  const personAv = (id, cls = '') => BzProfile.avatar(people[id] || { name: '?' }, cls);
   const groupAv = (photo) => `<span class="av grp">${photo ? `<img src="${esc(photo)}" alt="" />` : IC.people}</span>`;
   const convAv = (c) => (c.type === 'dm'
     ? `<span class="avwrap">${personAv(other(c))}${BzProfile.dot(people[other(c)])}</span>`

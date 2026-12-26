@@ -46,7 +46,7 @@ function createSocial({ site = () => '', db, media, live, preview = async () => 
     if (!live.online(u.id) || u.presence === 'invisible' || apart(u.id, me)) return 'offline';
     return u.presence;
   }
-  const mini = (u, me) => ({ id: u.id, handle: u.handle, name: u.name, photo: src(u.photo), color: u.color, on: presenceOf(u, me) });
+  const mini = (u, me) => ({ id: u.id, handle: u.handle, name: u.name, photo: src(u.photo), on: presenceOf(u, me) });
   /** O que as conversas mostram de cada pessoa. */
   function people(me, ids) {
     return ids.map(userRow).filter(Boolean).map((u) => {
@@ -577,7 +577,6 @@ function createSocial({ site = () => '', db, media, live, preview = async () => 
       if (l) { try { const x = new URL(l); if (!/^https?:$/.test(x.protocol) || !x.hostname.includes('.')) throw 0; l = x.href; } catch { throw fail(400, 'Esse link não parece um endereço válido'); } }
       set.link = l;
     }
-    if (b.color !== undefined) set.color = /^#[0-9a-f]{6}$/i.test(b.color) ? b.color : '';
     if (b.presence !== undefined) { if (!PRESENCE.includes(b.presence)) throw fail(400, 'Status inválido'); set.presence = b.presence; }
     if (b.mood !== undefined) { set.mood = line(b.mood, 80); set.mood_until = b.moodHours > 0 ? now() + Math.min(168, Number(b.moodHours)) * HOUR : 0; }
     if (b.prefs !== undefined) set.prefs = JSON.stringify({ dm: b.prefs?.dm === 'follow' ? 'follow' : 'all' });

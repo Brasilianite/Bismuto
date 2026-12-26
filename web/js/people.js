@@ -125,7 +125,6 @@ const BzPeople = (() => {
       <label>Seu @<input name="handle" maxlength="20" value="${esc(me.handle)}" autocapitalize="off" autocomplete="off" spellcheck="false" /><span class="hint muted" data-hh></span></label>
       <label>Sobre você<textarea name="bio" rows="3" maxlength="200" placeholder="O que você curte, onde vive, o que faz">${esc(me.bio)}</textarea></label>
       <label>Link<input name="link" maxlength="200" value="${esc(me.link)}" placeholder="seusite.com" inputmode="url" /></label>
-      <div class="fld">Sua cor<div class="picks">${BzProfile.COLORS.map((c) => `<button type="button" style="--c:${c}" data-c="${c}" class="${BzProfile.colorOf(me) === c ? 'on' : ''}" aria-label="Cor ${c}"></button>`).join('')}</div></div>
       <div class="foot"><button value="no" class="ghost">Cancelar</button><button type="button" data-ok>Salvar</button></div>`);
     const f = $('form', dlg);
     handleCheck(f.handle, $('[data-hh]', dlg), me.handle);
@@ -143,11 +142,9 @@ const BzPeople = (() => {
     $('[data-cover]', dlg).onclick = () => pic('cover');
     $('[data-nophoto]', dlg).onclick = () => { ch.photo = ''; $('.ed-av .av', dlg).outerHTML = BzProfile.avatar({ ...me, photo: '' }, 'xl'); };
     $('[data-nocover]', dlg).onclick = () => { ch.cover = ''; $('[data-cover]', dlg).innerHTML = facets(me.id) + `<i>${I.camera}</i>`; };
-    $('.picks', dlg).onclick = (e) => { const b = e.target.closest('[data-c]'); if (!b) return; ch.color = b.dataset.c; for (const x of $$('.picks button', dlg)) x.classList.toggle('on', x === b); if (!me.photo && ch.photo === undefined) $('.ed-av .av', dlg).outerHTML = BzProfile.avatar({ ...me, color: ch.color }, 'xl'); };
     $('[data-ok]', dlg).onclick = (e) => busy(e.target, async () => {
       const body = {};
       for (const k of ['name', 'handle', 'bio', 'link']) if (f[k].value.trim() !== me[k]) body[k] = f[k].value.trim();
-      if (ch.color) body.color = ch.color;
       for (const k of ['photo', 'cover']) if (ch[k] !== undefined) body[k] = ch[k] ? await upload(ch[k]) : '';
       const was = me.handle;
       BzApp.setMe(await api('PUT', 'me', body));

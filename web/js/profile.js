@@ -21,9 +21,8 @@ window.BzProfile = (() => {
     const p = String(name || '?').trim().split(/\s+/);
     return (([...p[0]][0] || '?') + (p.length > 1 ? [...p[p.length - 1]][0] : '')).toUpperCase();
   }
-  const validColor = (c) => (/^#[0-9a-f]{6}$/i.test(c || '') ? c.toLowerCase() : '');
-  /** Cor de quem não escolheu: sempre a mesma pra mesma pessoa. */
-  const colorOf = (p) => validColor(p && p.color) || COLORS[[...String((p && p.id) || '')].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7) % COLORS.length];
+  /** Ninguém escolhe: é sempre a mesma pra mesma pessoa. Aparece atrás das iniciais e no nome em grupos. */
+  const colorOf = (p) => COLORS[[...String((p && p.id) || '')].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7) % COLORS.length];
   /** { id: cor } */
   const colors = (list) => Object.fromEntries(list.map((p) => [p.id, colorOf(p)]));
   /** Preto ou branco em cima da cor, o que der pra ler. */
@@ -32,12 +31,12 @@ window.BzProfile = (() => {
     return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.2 ? '#26352b' : '#fff';
   }
   /** Foto ou iniciais. `cls` controla o tamanho. */
-  function avatar(p, cls = '', color = '') {
-    const c = validColor(color) || colorOf(p);
+  function avatar(p, cls = '') {
+    const c = colorOf(p);
     const photo = /^\/media\/[\w-]+$/.test((p && p.photo) || '') ? p.photo : '';
     return `<span class="av ${cls}" style="background:${c};color:${ink(c)}">${photo ? `<img src="${photo}" alt="" draggable="false" loading="lazy" />` : esc(initials(p && p.name))}</span>`;
   }
   /** Selo de quem administra o Bismuto. */
   const ADMIN = '<span class="adm" title="Administra este Bismuto"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7.500 3v5.500c0 4.500-3 8-7.500 9.500-4.500-1.500-7.500-5-7.500-9.500V6z"/><path d="M9 12l2.200 2.200L15.500 10"/></svg>Admin</span>';
-  return { ADMIN, COLORS, PRESENCE, presence, presenceLabel, dot, status, colors, colorOf, ink, avatar };
+  return { ADMIN, PRESENCE, presence, presenceLabel, dot, status, colors, ink, avatar };
 })();
