@@ -606,7 +606,7 @@ body[data-page="config"] .right { display: none; }
 .ix-1::before, .cfg-doc h1::before { content: "#"; content: "#" / ""; }
 .ix-2::before, .cfg-doc h2::before { content: "##"; content: "##" / ""; }
 .cfg-doc h3::before { content: "###"; content: "###" / ""; }
-.ix a::before, .cfg-doc :is(h1, h2, h3)::before { flex-shrink: 0; margin-right: .42em; color: var(--brand-text); font-family: var(--mono); font-weight: 400; font-size: .82em; letter-spacing: -.06em; }
+.ix a::before, .cfg-doc :is(h1, h2, h3)::before { flex-shrink: 0; margin-right: .35em; color: var(--brand-text); font-weight: 700; font-size: 1em; -webkit-text-stroke: .03em currentColor; letter-spacing: .07em; }
 .ix a::before { margin-right: 0; }
 .cfg-doc { min-width: 0; }
 .cfg-doc h1 { padding-bottom: 12px; font-size: 34px; line-height: 1.15; border-bottom: 1px solid var(--line-2); }
