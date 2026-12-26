@@ -1,7 +1,8 @@
-# Publica o app de computador. Crie a etiqueta da versão e mande pro GitHub:
+# Publica os apps, do Windows e do Android. Crie a etiqueta da versão e mande pro GitHub:
 #   git tag v1.0.1 && git push origin v1.0.1
-# O instalador e o latest.yml entram na página de versões, e é de lá que os apps instalados ficam sabendo.
-name: App de computador
+# Os arquivos entram na página de versões, e é de lá que os apps instalados ficam sabendo.
+# O APK precisa dos segredos ANDROID_CHAVE e ANDROID_CHAVE_SENHA (tools/chave-android.js). Sem eles, sai só o do Windows.
+name: Apps
 on:
   push:
     tags: ['v*']
@@ -29,3 +30,35 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ github.ref_name }}
+
+  android:
+    needs: windows # a página de versões já existe, e um erro aqui não segura o do Windows
+    runs-on: ubuntu-latest
+    env:
+      CHAVE: ${{ secrets.ANDROID_CHAVE }}
+      BISMUTO_CHAVE_SENHA: ${{ secrets.ANDROID_CHAVE_SENHA }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - if: env.CHAVE == ''
+        run: echo "::warning::O APK não foi feito. Faltam os segredos ANDROID_CHAVE e ANDROID_CHAVE_SENHA. Rode npm run chave-android e siga o que ele mostrar."
+      - if: env.CHAVE != ''
+        uses: actions/checkout@v4
+      - if: env.CHAVE != ''
+        uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - if: env.CHAVE != ''
+        uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - if: env.CHAVE != ''
+        run: npm ci && npm run test:android
+      - if: env.CHAVE != ''
+        run: |
+          npm version --prefix desktop --no-git-tag-version --allow-same-version "$TAG"
+          echo "$CHAVE" | base64 -d > "$RUNNER_TEMP/bismuto.jks"
+          cd android && BISMUTO_CHAVE="$RUNNER_TEMP/bismuto.jks" ./gradlew --console=plain :app:assembleRelease
+          rm "$RUNNER_TEMP/bismuto.jks"
+          cp app/build/outputs/apk/release/app-release.apk "../Bismuto-${TAG#v}.apk"
+      - if: env.CHAVE != ''
+        run: gh release upload "$TAG" "Bismuto-${TAG#v}.apk" --clobber
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

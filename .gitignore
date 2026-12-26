@@ -7,3 +7,8 @@ bismuto.config.json
 *.log
 firebase-debug.log
 .firebaserc
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+*.jks

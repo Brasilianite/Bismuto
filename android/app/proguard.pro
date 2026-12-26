@@ -1,0 +1,5 @@
+-dontwarn org.bouncycastle.**
+-dontwarn okhttp3.internal.platform.**
+-dontwarn org.conscrypt.**
+-dontwarn org.openjsse.**
+-dontwarn javax.naming.**

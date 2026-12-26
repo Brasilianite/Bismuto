@@ -4,3 +4,5 @@
 *.ico binary
 *.woff2 binary
 web/vendor/*.js linguist-vendored -diff
+*.jar binary
+*.mp3 binary

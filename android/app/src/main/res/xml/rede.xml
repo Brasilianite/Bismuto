@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sem cifra só dentro do próprio aparelho, na ponte. Pra fora é sempre https. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+    <domain-config cleartextTrafficPermitted="true"><domain includeSubdomains="true">localhost</domain></domain-config>
+</network-security-config>

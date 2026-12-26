@@ -86,7 +86,7 @@ const bz = (() => {
     if (e.data && e.data.t === 'go') go(e.data.path);
   });
 
-  const native = window.bismuto || null; // só no app de computador
+  const native = window.bismuto || null; // só nos apps. No de celular, native.mobile
   return {
     native,
     on: (name, fn) => { (on[name] ||= []).push(fn); },
@@ -109,13 +109,19 @@ const bz = (() => {
     soundRead: (id) => load('sound:' + id).catch(() => null),
     soundWrite: (id, data) => save('sound:' + id, data).then(() => true, () => false),
     ice: () => api('GET', 'ice').catch(() => ({ iceServers: [] })),
+    /** Guarda um arquivo feito aqui na página. No celular o app pergunta onde. */
+    async download(blob, name) {
+      if (native && native.save) return native.save(blob, name);
+      const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: name });
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+      return true;
+    },
     async chatSave({ id, name }) {
       try {
         const r = await fetch('/_chat/f/' + id + '?all');
         if (!r.ok || !r.headers.get('X-Bismuto')) throw 0;
-        const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(await r.blob()), download: name || 'arquivo' });
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+        await this.download(await r.blob(), name || 'arquivo');
         return { ok: true };
       } catch { return { ok: false, error: 'Não consegui baixar o arquivo. Recarregue a página e tente de novo' }; }
     },
@@ -123,6 +129,7 @@ const bz = (() => {
     async notify({ title, body = '', icon = '/images/icon-192.png', tag = '', path = '/', silent = false, ringing = false }) {
       if (S.cfg.notify === false || (S.me && S.me.presence === 'dnd')) return;
       if (document.visibilityState === 'visible' && document.hasFocus()) return ringing ? undefined : BzApp.toast({ title, body, path }); // a chamada já tem o cartão dela
+      if (native && native.notify) return native.notify({ title, body, tag, path, ringing });
       if (!('Notification' in window) || Notification.permission !== 'granted') return;
       const opts = { body, icon, tag, silent, data: { path }, badge: '/images/icon-192.png' };
       if (native) { new Notification(title, opts).onclick = () => { native.show(); go(path); }; return; }

@@ -1,0 +1,51 @@
+import groovy.json.JsonSlurper
+
+plugins { id 'com.android.application' }
+
+// a versão é a mesma do app de computador: 1.2.3 vira 10203
+def version = new JsonSlurper().parse(file('../../desktop/package.json')).version
+def (major, minor, patch) = version.tokenize('.')*.toInteger()
+def key = System.getenv('BISMUTO_CHAVE') // o arquivo da chave que assina. Veja tools/chave-android.js
+
+android {
+    namespace 'br.brasilianite.bismuto'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'br.brasilianite.bismuto'
+        minSdk 26
+        targetSdk 36
+        versionName version
+        versionCode major * 10000 + minor * 100 + patch
+    }
+    signingConfigs {
+        if (key) release {
+            storeFile file(key)
+            storePassword System.getenv('BISMUTO_CHAVE_SENHA')
+            keyAlias 'bismuto'
+            keyPassword System.getenv('BISMUTO_CHAVE_SENHA')
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard.pro'
+            if (key) signingConfig signingConfigs.release
+        }
+    }
+    buildFeatures { buildConfig true }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    // a tela de entrada usa o estilo, a letra e a logo do app de computador
+    sourceSets { main { assets.srcDirs += ['../../desktop/tela'] } }
+    testOptions { unitTests.all { testLogging { events 'passed', 'failed', 'skipped'; exceptionFormat 'full' } } }
+    lint { abortOnError false }
+}
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.14.0'
+    implementation 'androidx.core:core:1.16.0'
+    implementation 'com.squareup.okhttp3:okhttp:4.12.0'
+    implementation 'org.bouncycastle:bcprov-jdk18on:1.80'
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20240303'
+}

@@ -55,7 +55,7 @@ const BzAuth = (() => {
     const saved = store.get('login', null); // só no navegador: o e-mail de quem pediu pra lembrar
     frame(`${guest()}<h2>Entrar</h2>${google}<div class="or"><span>ou</span></div>
       <form data-f="login" novalidate><label>E-mail<input type="email" name="mail" autocomplete="username" value="${esc(mail || saved?.mail || '')}" required /></label>${pass('Senha', 'current-password')}
-        <label class="inline sw-row"><span>Lembrar minhas credenciais<small>${bz.native ? 'Ficam cifradas neste computador' : 'O navegador guarda a senha'}</small></span><input type="checkbox" class="sw" name="keep" ${saved ? 'checked' : ''} /></label><div class="g-msg" role="alert"></div><button>Entrar</button></form>
+        <label class="inline sw-row"><span>Lembrar minhas credenciais<small>${bz.native ? `Ficam cifradas neste ${bz.native.mobile ? 'celular' : 'computador'}` : 'O navegador guarda a senha'}</small></span><input type="checkbox" class="sw" name="keep" ${saved ? 'checked' : ''} /></label><div class="g-msg" role="alert"></div><button>Entrar</button></form>
       <div class="g-links"><button type="button" class="link" data-to="forgot">Esqueci a senha</button><button type="button" class="link" data-to="create">Criar conta com e-mail</button></div>`);
     if (!mail) recall($('form', el));
   }
@@ -168,7 +168,7 @@ const BzAuth = (() => {
     const b = e.target.closest('button');
     if (!b) return;
     const mail = $('[name=mail]', el)?.value || '';
-    if (b.dataset.to === 'create' && bz.native && cfg.signup) return void window.open(cfg.signup);
+    if (b.dataset.to === 'create' && bz.native && cfg.signup) return void window.open(cfg.signup.replace(/\/+$/, '') + '/criar-conta');
     if (b.dataset.to) clearInterval(poll);
     if (b.dataset.to) return ({ login, create, forgot })[b.dataset.to](mail);
     if (b.dataset.google !== undefined && !cfg.site && bz.native) return app(); // o Google não aceita entrar por dentro de um app

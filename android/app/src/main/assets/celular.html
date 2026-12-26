@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'" />
+  <title>Bismuto</title>
+  <link rel="stylesheet" href="estilo.css" />
+</head>
+<body class="inicio">
+  <form id="f">
+    <div class="logo" id="logo"><i></i><i></i><i></i><img src="logo.png" alt="" /></div>
+    <h1 id="titulo">Bismuto</h1>
+    <p id="dica">Cada Bismuto é de quem hospeda, com as próprias contas. Peça o endereço ou o convite pra quem cuida do seu e cole aqui.</p>
+    <section id="ultimo" aria-label="Último Bismuto em que você entrou" hidden><div class="srv"><i id="ponto"></i><div><small>Último em que você entrou</small><b id="host"></b><span id="estado" role="status"></span></div></div></section>
+    <label id="campo">Endereço <input id="url" inputmode="url" placeholder="bismuto.exemplo.com" autocomplete="off" autocapitalize="off" spellcheck="false" /></label>
+    <p id="erro" role="alert"></p>
+    <button id="ok">Entrar</button>
+    <button type="button" class="link" id="trocar" hidden>Trocar o endereço</button>
+    <p class="versao"><button type="button" class="link" id="atualizar">Procurar atualização</button></p>
+  </form>
+  <script src="celular.js"></script>
+</body>
+</html>
