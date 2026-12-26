@@ -31,6 +31,14 @@ const BzPeople = (() => {
     try { await api('POST', `users/${p.handle}/block`, { on: true }); saveChip(`@${p.handle} bloqueado`); if (location.pathname !== '/') go('/'); BzFeed.reload(); return true; } catch (e) { oops(e); return false; }
   }
 
+  /** Dá ou tira a administração, depois de confirmar. Devolve os dados novos da administração, ou null se não mudou. */
+  async function rank(p) {
+    const yes = p.admin ? await ask({ title: `Tirar ${first(p)} da administração?`, text: 'A pessoa continua com a conta dela, só deixa de administrar.', action: 'Tirar' })
+      : await ask({ title: `Tornar ${first(p)} admin?`, text: 'A pessoa vai poder apagar publicações, suspender contas, escolher outros admins e atualizar o Bismuto.', action: 'Tornar admin' });
+    if (!yes) return null;
+    try { const d = await api('PUT', 'admin/users/' + p.handle, { admin: !p.admin }); saveChip(p.admin ? `${first(p)} não administra mais` : `${first(p)} agora é admin`); return d; } catch (e) { oops(e); return null; }
+  }
+
   // ---------- perfil ----------
   let shown = null;
   async function page(el, handle, tab = '') {
@@ -44,7 +52,7 @@ const BzPeople = (() => {
       <div class="prof-in"><div class="prof-top"><button type="button" class="pic ${p.story ? 'ring ' + (p.story === 'new' ? '' : 'seen') : ''}" data-pic aria-label="${p.story ? 'Ver momento' : 'Ver foto'}">${face(p, 'xl', false)}</button><span class="spacer"></span>
         ${p.me ? `<button type="button" class="small ghost" data-edit>${I.edit}Editar perfil</button>` : p.blocked ? '<button type="button" class="small ghost" data-unblock>Desbloquear</button>' : `<button type="button" class="ib" data-talk title="Conversar" aria-label="Conversar">${I.chat}</button>${followBtn(p)}`}
         <button type="button" class="ib" data-more aria-label="Mais opções" aria-haspopup="menu">${I.dots}</button></div>
-        <h1>${esc(p.name)}</h1><div class="muted">@${p.handle}${p.follower ? '<span class="tag">Segue você</span>' : ''}${p.admin ? '<span class="tag">Administra</span>' : ''}</div>
+        <h1>${esc(p.name)}${p.admin ? BzProfile.ADMIN : ''}</h1><div class="muted">@${p.handle}${p.follower ? '<span class="tag">Segue você</span>' : ''}</div>
         ${p.mood ? `<p class="mood">${esc(p.mood)}</p>` : p.me ? '<button type="button" class="mood add" data-mood>Deixar um recado</button>' : ''}
         ${p.bio ? `<p class="bio">${rich(p.bio)}</p>` : ''}
         <div class="facts">${p.link ? `<a href="${esc(p.link)}" target="_blank" rel="noreferrer nofollow">${I.link}${esc(p.link.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''))}</a>` : ''}<span>${I.crystal}No Bismuto desde ${bday}</span></div>
@@ -80,6 +88,7 @@ const BzPeople = (() => {
         { icon: I.link, label: 'Copiar link do perfil', run: () => shareLink(`${siteUrl()}/@${p.handle}`, p.name) },
         p.me && { icon: I.save, label: 'Salvos', run: () => go('/salvos') },
         p.me && { icon: I.gear, label: 'Ajustes', run: () => go('/ajustes') },
+        S.me.admin && !p.me && { icon: I.shield, label: p.admin ? 'Tirar da administração' : 'Tornar administrador', run: async () => { if (await rank(p)) page(el, handle, tab); } },
         !p.me && { icon: I.flag, label: 'Denunciar', run: () => BzPosts.report({ user: p.handle }) },
         !p.me && !p.blocked && { icon: I.ban, label: 'Bloquear', bad: true, run: () => block(p) },
       ]);
@@ -171,7 +180,7 @@ const BzPeople = (() => {
   bz.on('live', (ev) => {
     if (ev.t !== 'person') return;
     for (const n of $$(`.avwrap[data-p="${ev.p.id}"]`)) n.innerHTML = BzProfile.avatar(ev.p, n.dataset.cls) + BzProfile.dot(ev.p);
-    if (ev.p.id === S.me.id && (ev.p.name !== S.me.name || ev.p.photo !== S.me.photo || ev.p.on !== S.me.presence)) BzApp.check();
+    if (ev.p.id === S.me.id && (ev.p.name !== S.me.name || ev.p.photo !== S.me.photo || ev.p.on !== S.me.presence || ev.p.admin !== S.me.admin)) BzApp.check();
   });
-  return { rows, followBtn, page, talk, block, edit, mood, presence, handleCheck };
+  return { rows, followBtn, page, talk, block, rank, edit, mood, presence, handleCheck };
 })();

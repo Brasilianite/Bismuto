@@ -65,7 +65,17 @@ window.BzCall = (() => {
       BzDevices.output(this.audio, vols[dev] ?? 1);
       this.audio.muted = !!call.deaf;
       pc.createDataChannel('bz'); // garante a ligação mesmo se ninguém tiver microfone
-      pc.onnegotiationneeded = () => this.offer();
+      // Só um lado abre a conversa. Se os dois oferecem juntos, quem cede desfaz a oferta no meio da procura de caminhos,
+      // e o Chromium às vezes não procura mais: os dois ficavam em "conectando" pra sempre.
+      this.wait = this.polite;
+      pc.onnegotiationneeded = () => this.wait || this.offer();
+      this.guard = setInterval(() => {
+        if (pc.connectionState !== 'new') return clearInterval(this.guard);
+        if (pc.signalingState === 'have-remote-offer') return;
+        this.wait = false;
+        pc.restartIce();
+        this.offer();
+      }, this.polite ? 8000 : 5000);
       pc.onicecandidate = (e) => e.candidate && this.send({ k: 'ice', ice: e.candidate.toJSON() });
       pc.ontrack = (e) => {
         const s = e.streams[0];
@@ -107,6 +117,7 @@ window.BzCall = (() => {
         const clash = d.desc.type === 'offer' && (this.making || pc.signalingState !== 'stable');
         this.ignore = !this.polite && clash;
         if (this.ignore) return;
+        this.wait = false;
         await pc.setRemoteDescription(d.desc);
         if (d.desc.type === 'offer') {
           await pc.setLocalDescription();
@@ -136,6 +147,7 @@ window.BzCall = (() => {
     }
     close() {
       this.closed = true;
+      clearInterval(this.guard);
       this.pc.close();
       this.audio.srcObject = null;
     }
@@ -365,22 +377,60 @@ window.BzCall = (() => {
   }
   /** Tema igual ao da página. */
   function look() {
-    if (pop) BzThemes.apply(S.look, S.season, pop.document.documentElement);
+    for (const w of [pop, cast && cast.w]) if (w) BzThemes.apply(S.look, S.season, w.document.documentElement);
   }
-  /** Janelinha que fica por cima das outras. O navegador deixa levar a chamada pra lá sem derrubar nada. */
+  /**
+   * Janelinha que fica por cima das outras, já com o visual daqui. No app quem põe ela por cima é o main.js; no navegador é
+   * o picture-in-picture de documento, que só deixa uma por vez: a segunda abre como janela comum. `from`: onde clicaram.
+   */
+  async function openWindow(title, cls, width, height, from = window) {
+    let w = null;
+    const pip = !bz.native && from.documentPictureInPicture;
+    if (pip && !pip.window) w = await pip.requestWindow({ width, height }).catch(() => null);
+    w ||= (bz.native ? window : from).open('about:blank', '', `popup,width=${width},height=${height}`);
+    if (!w) { note('Não consegui abrir a janela. Veja se o navegador bloqueou', 'err'); return null; }
+    const d = w.document;
+    d.title = title;
+    d.documentElement.lang = 'pt-BR';
+    for (const l of document.querySelectorAll('link[rel=stylesheet]')) d.head.append(Object.assign(d.createElement('link'), { rel: 'stylesheet', href: l.href }));
+    d.body.className = cls;
+    return w;
+  }
   async function popOut() {
     if (pop || !call) return;
     if (isFull()) await box.ownerDocument.exitFullscreen();
-    let w;
-    try { w = await documentPictureInPicture.requestWindow({ width: 460, height: 420 }); } catch { return note('Não consegui abrir a janela', 'err'); }
-    const d = w.document;
-    d.title = `Chamada (${Chat.titleOf(Chat.conv(call.conv))})`;
-    d.documentElement.lang = 'pt-BR';
-    for (const l of document.querySelectorAll('link[rel=stylesheet]')) d.head.append(Object.assign(d.createElement('link'), { rel: 'stylesheet', href: l.href }));
-    d.body.className = 'bzcall';
+    const w = await openWindow(`Chamada (${Chat.titleOf(Chat.conv(call.conv))})`, 'bzcall', 460, 420);
+    if (!w) return;
+    if (!call || pop) return w.close();
     pop = w;
     w.addEventListener('pagehide', () => { if (pop === w) popIn(); });
     look();
+    render();
+  }
+  // ---------- só a transmissão ----------
+  let cast = null; // { w, key, video }: a tela de alguém numa janela só dela. A chamada continua onde estava
+  async function castOut(key, from) {
+    if (cast) castIn();
+    const t = tiles.get(key);
+    const w = await openWindow($('.cl-nm', t).textContent.trim(), 'bzcast', 960, 560, from);
+    if (!w) return;
+    if (!call || cast || !tiles.has(key)) return w.close();
+    const video = Object.assign(w.document.createElement('video'), { autoplay: true, muted: true, playsInline: true });
+    const wide = () => (w.document.fullscreenElement ? w.document.exitFullscreen() : video.requestFullscreen()).catch(() => {});
+    video.ondblclick = wide;
+    video.title = 'Dois cliques: tela cheia';
+    w.document.body.append(video);
+    cast = { w, key, video };
+    w.addEventListener('pagehide', () => { if (cast && cast.w === w) castIn(); });
+    look();
+    render();
+  }
+  function castIn() {
+    const c = cast;
+    if (!c) return;
+    cast = null;
+    c.video.srcObject = null;
+    c.w.close();
     render();
   }
   function popIn() {
@@ -414,13 +464,14 @@ window.BzCall = (() => {
     let t = tiles.get(key);
     if (!t) {
       t = document.createElement('div');
-      t.innerHTML = `<div class="cl-av"></div><video autoplay playsinline muted></video><span class="cl-nm"></span>${opt.me || opt.scr ? '' : `<label class="cl-vol" title="Volume desta pessoa, só pra você"><input type="range" min="0" max="100" value="${(vols[dev] ?? 1) * 100}" aria-label="Volume de ${esc(Chat.nameOf(dev))}" /></label>`}`;
+      t.innerHTML = `<div class="cl-av"></div><video autoplay playsinline muted></video><span class="cl-nm"></span>${opt.scr ? '<button type="button" class="cl-out"></button>' : ''}${opt.me || opt.scr ? '' : `<label class="cl-vol" title="Volume desta pessoa, só pra você"><input type="range" min="0" max="100" value="${(vols[dev] ?? 1) * 100}" aria-label="Volume de ${esc(Chat.nameOf(dev))}" /></label>`}`;
       t.onclick = (e) => {
         if (e.target.closest('.cl-vol')) return;
+        if (e.target.closest('.cl-out')) return void (cast && cast.key === key ? castIn() : castOut(key, t.ownerDocument.defaultView));
         focus = t.classList.contains('big') ? '' : key;
         render();
       };
-      t.ondblclick = (e) => { if (!e.target.closest('.cl-vol')) { focus = key; toggleFull(); } };
+      t.ondblclick = (e) => { if (!e.target.closest('.cl-vol, .cl-out')) { focus = key; toggleFull(); } };
       const vol = $('.cl-vol input', t);
       if (vol) vol.oninput = () => {
         vols[dev] = vol.value / 100;
@@ -436,6 +487,14 @@ window.BzCall = (() => {
     t.dataset.dev = dev;
     const v = $('video', t);
     if (v.srcObject !== (stream || null)) v.srcObject = stream || null;
+    const out = $('.cl-out', t);
+    if (out) {
+      const away = !!cast && cast.key === key;
+      const title = away ? 'Trazer a transmissão de volta' : 'Abrir só a transmissão numa janela';
+      t.classList.toggle('away', away);
+      if (out.title !== title) { out.title = title; out.innerHTML = `${away ? IC.back : IC.pop}<span>${away ? 'Trazer de volta' : 'Abrir numa janela'}</span>`; out.setAttribute('aria-label', title); }
+      if (away && cast.video.srcObject !== stream) { cast.video.srcObject = stream; cast.video.play().catch(() => {}); }
+    }
     if (!stream && t.dataset.av !== dev) { t.dataset.av = dev; $('.cl-av', t).innerHTML = Chat.personAv(dev); }
     $('.cl-nm', t).innerHTML = `${opt.muted ? IC.micOff : ''}${opt.deaf ? IC.deafOn : ''}${opt.scr ? 'Tela de ' : ''}${esc(opt.me ? (opt.scr ? 'você' : 'Você') : Chat.nameOf(dev))}${opt.note ? ` (${opt.note})` : ''}`;
     return key;
@@ -446,6 +505,7 @@ window.BzCall = (() => {
       for (const t of tiles.values()) t.remove();
       tiles.clear();
       if (isFull()) box.ownerDocument.exitFullscreen().catch(() => {});
+      castIn();
       if (pop) popIn();
       else if (box.parentNode !== document.body) document.body.append(box);
       return;
@@ -464,6 +524,8 @@ window.BzCall = (() => {
       keep.add(tile(`${p.dev}:cam`, p.dev, (p.st.cam && p.streams.get(p.st.cam)) || null, { muted: !p.st.mic, deaf: p.st.deaf, note: st === 'connected' ? '' : p.stuck ? 'a rede não deixou conectar' : st === 'failed' || st === 'disconnected' ? 'reconectando' : 'conectando' }));
     }
     for (const [k, t] of tiles) if (!keep.has(k)) { t.remove(); tiles.delete(k); }
+    if (cast && !keep.has(cast.key)) castIn(); // parou de mostrar
+    if (cast && main === cast.key) main = null; // já está grande na janela dela
     if (focus && !keep.has(focus)) focus = null;
     main = focus ?? main;
     if (tiles.size < 2) main = '';
@@ -477,7 +539,7 @@ window.BzCall = (() => {
     el.clTitle.textContent = Chat.titleOf(c);
     el.clSize.classList.toggle('hidden', !!pop || full);
     set(el.clSize, small ? IC.chat : IC.chat, small ? 'Voltar pra conversa' : tall ? 'Mostrar a conversa' : 'Esconder a conversa');
-    el.clPop.classList.toggle('hidden', full || (!pop && !window.documentPictureInPicture));
+    el.clPop.classList.toggle('hidden', full || (!pop && !bz.native && !window.documentPictureInPicture));
     set(el.clPop, pop ? IC.back : IC.pop, pop ? 'Trazer de volta pro Bismuto' : 'Abrir numa janelinha por cima de tudo');
     el.clFull.classList.toggle('hidden', !!pop);
     set(el.clFull, full ? IC.unfull : IC.full, full ? 'Sair da tela cheia (Esc)' : 'Tela cheia');
@@ -495,7 +557,11 @@ window.BzCall = (() => {
     if (!call) return;
     el.clInfo.textContent = call.peers.size ? fmt(Date.now() - call.t0) : 'esperando alguém entrar';
   }
-  setInterval(info, 1000);
+  setInterval(() => {
+    info();
+    if (pop && pop.closed) popIn(); // fecharam a janela sem avisar
+    if (cast && cast.w.closed) castIn();
+  }, 1000);
   // quem está falando
   setInterval(() => {
     const talk = (dev, on) => { const t = tiles.get(`${dev}:cam`); if (t) t.classList.toggle('talk', on); };

@@ -79,7 +79,31 @@ window.BzDevices = (() => {
     ctx.resume();
     return mic;
   }
-  const openCam = () => navigator.mediaDevices.getUserMedia({ video: { deviceId: conf().camId ? { ideal: conf().camId } : undefined, width: { ideal: 1280 }, height: { ideal: 720 } } });
+  // câmera de mentira: a do celular ligado ao Windows ou a de um programa. O Windows costuma pôr ela na frente da do computador
+  const VIRTUAL = /virtual|phone|ipad|celular|droidcam|iriun|epoccam|\bcamo\b|\bobs\b/i;
+  const cams = async () => (await navigator.mediaDevices.enumerateDevices().catch(() => [])).filter((d) => d.kind === 'videoinput' && d.deviceId);
+  /** As do próprio aparelho, só quando também tem uma de mentira no meio. Sem ela, quem escolhe é o navegador. */
+  const ownCams = (list) => (list.some((d) => VIRTUAL.test(d.label)) ? list.filter((d) => d.label && !VIRTUAL.test(d.label)) : []);
+  const camera = (id) => navigator.mediaDevices.getUserMedia({ video: { ...(id ? { deviceId: { exact: id } } : {}), width: { ideal: 1280 }, height: { ideal: 720 } } });
+  /** A câmera escolhida nos ajustes ou, sem escolha, a do próprio aparelho antes das de mentira. */
+  async function openCam() {
+    let list = await cams();
+    const pick = list.find((d) => d.deviceId === conf().camId);
+    if (pick) {
+      try { return await camera(pick.deviceId); } catch (e) {
+        if (e.name === 'NotAllowedError') throw e;
+        throw new Error(`Não consegui abrir a câmera ${tidy(pick.label)}. Veja se outro programa está usando ela, ou escolha outra em Som e vídeo`);
+      }
+    }
+    if (!list.some((d) => d.label)) { // os nomes só aparecem depois que a pessoa deixa usar a câmera
+      const first = await camera();
+      list = await cams();
+      if (!VIRTUAL.test(first.getVideoTracks()[0].label) || !ownCams(list).length) return first;
+      halt(first);
+    }
+    for (const d of ownCams(list)) try { return await camera(d.deviceId); } catch (e) { if (e.name === 'NotAllowedError') throw e; } // presa em outro programa: a próxima
+    return camera();
+  }
   /** Saída e volume de um <audio>. `person`: o volume daquela pessoa, de 0 a 1. */
   function output(audio, person = 1) {
     audio.volume = Math.max(0, Math.min(1, person * ((conf().outVol ?? 100) / 100)));
@@ -104,7 +128,7 @@ window.BzDevices = (() => {
   const dlg = $('#avDlg');
   const box = $('#avBox');
   const home = box.parentElement;
-  const LISTS = { audioinput: ['micId', 'Microfone padrão'], audiooutput: ['outId', 'Saída padrão'], videoinput: ['camId', 'Câmera padrão'] };
+  const LISTS = { audioinput: ['micId', 'Microfone padrão'], audiooutput: ['outId', 'Saída padrão'], videoinput: ['camId', 'Automática'] };
   const TEST_MAX = 60000; // o teste dos Ajustes não deixa o microfone aberto esquecido
   const live = () => (window.BzCall && BzCall.current ? BzCall.live : null);
   let own = null; // microfone aberto só pro medidor
@@ -118,7 +142,8 @@ window.BzDevices = (() => {
     for (const [kind, [key, first]] of Object.entries(LISTS)) {
       const list = all.filter((d) => d.kind === kind && d.deviceId && !['default', 'communications'].includes(d.deviceId));
       const el = $(`[data-av=${key}]`, box);
-      el.innerHTML = `<option value="">${first}</option>` + list.map((d, i) => `<option value="${esc(d.deviceId)}">${esc(tidy(d.label) || `Aparelho ${i + 1}`)}</option>`).join('');
+      const auto = kind === 'videoinput' && (ownCams(list)[0] || list[0]); // qual abre sem escolher
+      el.innerHTML = `<option value="">${first}${auto && auto.label ? ` (${esc(tidy(auto.label))})` : ''}</option>` + list.map((d, i) => `<option value="${esc(d.deviceId)}">${esc(tidy(d.label) || `Aparelho ${i + 1}`)}</option>`).join('');
       el.value = conf()[key] || '';
       if (el.selectedIndex < 0) el.value = '';
     }

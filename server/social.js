@@ -29,7 +29,7 @@ const VIS = `p.deleted = 0 AND u.banned = 0
 const POSTS = 'posts p JOIN users u ON u.id = p.by';
 
 /** live: { online(id), send(id, evento), each(fn) }, preview(url) e gifs opcionais nos testes */
-function createSocial({ site = () => '', db, media, live, preview = async () => null, fetchImage = async () => null, cleanGif = () => null, now = Date.now }) {
+function createSocial({ site = () => '', db, media, live, preview = async () => null, fetchImage = async () => null, cleanGif = () => null, now = Date.now, hasGifs = false }) {
   db.raw.function('fold', { deterministic: true }, fold);
 
   // ---------- pessoas ----------
@@ -74,7 +74,7 @@ function createSocial({ site = () => '', db, media, live, preview = async () => 
   }
   const badgeList = (u) => { const have = parse(u.badges, {}); return BADGES.filter((b) => have[b.id]).map((b) => ({ id: b.id, at: have[b.id] })); };
   function self(u) {
-    return { ...profile(u, u.id), email: u.email, prefs: { dm: 'all', ...parse(u.prefs, {}) }, unseen: unseen(u.id), presence: u.presence, gifs: !!db.setting('klipy'), site: site() };
+    return { ...profile(u, u.id), email: u.email, prefs: { dm: 'all', ...parse(u.prefs, {}) }, unseen: unseen(u.id), presence: u.presence, gifs: hasGifs, site: site() };
   }
   function person(handle, me) {
     const u = byHandle(handle);
@@ -95,7 +95,7 @@ function createSocial({ site = () => '', db, media, live, preview = async () => 
     onPerson(id);
     const u = userRow(id);
     if (!u) return;
-    live.each((dev) => { if (dev === id || follows(dev, id) || follows(id, dev)) live.send(dev, { t: 'person', p: { ...mini(u, dev), mood: presenceOf(u, dev) === 'offline' && dev !== id ? '' : moodOf(u) } }); });
+    live.each((dev) => { if (dev === id || follows(dev, id) || follows(id, dev)) live.send(dev, { t: 'person', p: { ...mini(u, dev), ...(dev === id ? { admin: !!u.admin } : {}), mood: presenceOf(u, dev) === 'offline' && dev !== id ? '' : moodOf(u) } }); });
   }
 
   // ---------- entrada ----------
@@ -672,7 +672,7 @@ function createSocial({ site = () => '', db, media, live, preview = async () => 
     },
     admin(me) {
       return {
-        open: isOpen(), invites: db.setting('invites', 'all'), gifs: !!db.setting('klipy'),
+        open: isOpen(), invites: db.setting('invites', 'all'),
         n: { people: count('SELECT COUNT(*) n FROM users'), posts: count('SELECT COUNT(*) n FROM posts WHERE deleted = 0 AND parent IS NULL'), week: count('SELECT COUNT(*) n FROM users WHERE seen > ?', now() - 7 * DAY) },
         people: db.all('SELECT * FROM users ORDER BY created DESC LIMIT 500').map((u) => ({ ...mini(u, me), admin: !!u.admin, banned: !!u.banned, created: u.created, seen: u.seen, me: u.id === me })),
         reports: db.all('SELECT * FROM reports ORDER BY id DESC LIMIT 100').map((r) => { const p = r.post && postRow(r.post); return { id: r.id, reason: r.reason, at: r.at, by: mini(userRow(r.by), me), user: mini(userRow(r.user), me), post: p ? { id: p.id, text: p.text.slice(0, 300) } : null }; }),

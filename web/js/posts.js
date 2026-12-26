@@ -60,14 +60,14 @@ const BzPosts = (() => {
       ${p.audience === 'all' ? `<button type="button" data-a="repost" class="${p.reposted ? 'on' : ''}">${I.repost}<span>Republicar</span></button>` : ''}
       <button type="button" data-a="save" class="${p.saved ? 'on' : ''} last" aria-label="${p.saved ? 'Tirar dos salvos' : 'Salvar'}" title="${p.saved ? 'Tirar dos salvos' : 'Salvar'}">${p.saved ? I.saved : I.save}</button></div>`;
   }
-  const when = (p, link = true) => `${link ? `<a href="/p/${p.id}" title="${fullDate(p.at)}">` : `<span title="${fullDate(p.at)}">`}<time data-at="${p.at}">${ago(p.at)}</time>${link ? '</a>' : '</span>'}${p.edited ? '<span>editada</span>' : ''}${p.audience === 'friends' ? `<span class="aud" title="Só amigos">${I.friends}</span>` : ''}`;
+  const when = (p) => `<span title="${fullDate(p.at)}"><time data-at="${p.at}">${ago(p.at)}</time></span>${p.edited ? '<span>editada</span>' : ''}${p.audience === 'friends' ? `<span class="aud" title="Só amigos">${I.friends}</span>` : ''}`;
 
   /** O cartão de uma publicação. `full`: página dela. */
   function card(p, { full = false } = {}) {
     keep(p);
     const via = p.via ? `<div class="p-via">${I.repost}${p.via.id === S.me.id ? 'Você republicou' : `<a href="/@${p.via.handle}">${esc(p.via.name)}</a> republicou`}</div>` : '';
     return `<article class="post card ${full ? 'full' : ''}" data-post="${p.id}">${via}
-      <header>${face(p.by)}<div class="b"><a class="nm" href="/@${p.by.handle}">${esc(p.by.name)}</a><div class="sub"><span>@${p.by.handle}</span>${when(p, !full)}</div></div><button type="button" class="ib" data-a="menu" aria-label="Opções da publicação" aria-haspopup="menu">${I.dots}</button></header>
+      <header>${face(p.by)}<div class="b"><a class="nm" href="/@${p.by.handle}">${esc(p.by.name)}</a><div class="sub"><span>@${p.by.handle}</span>${when(p)}</div></div><button type="button" class="ib" data-a="menu" aria-label="Opções da publicação" aria-haspopup="menu">${I.dots}</button></header>
       ${p.parent && !full ? `<a class="p-re" href="/p/${p.root}">${I.comment}Comentário em uma publicação</a>` : ''}
       <div class="p-body">${textHtml(p, full)}${mediaHtml(p)}${pollHtml(p)}${linkHtml(p)}${quoteHtml(p)}</div>
       <footer data-bar>${barHtml(p)}</footer>

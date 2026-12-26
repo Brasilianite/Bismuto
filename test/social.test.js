@@ -115,6 +115,11 @@ test('a rede inteira', async (t) => {
   });
   await t.test('moderação e fim de conta', async () => {
     await no(bia.api('GET', 'admin'), 403);
+    await no(bia.api('PUT', 'admin/users/bia', { admin: true }), 403);
+    assert.ok((await ana.api('PUT', 'admin/users/bia', { admin: true })).people.find((p) => p.handle === 'bia').admin);
+    assert.ok((await bia.api('GET', 'admin')).people.length);
+    await ana.api('PUT', 'admin/users/bia', { admin: false });
+    await no(bia.api('GET', 'admin'), 403);
     await bia.api('POST', 'report', { user: 'caio', reason: 'chato' }).catch(() => {});
     await ana.api('PUT', 'admin/users/caio', { banned: true });
     await no(caio.api('GET', 'me'), 403);

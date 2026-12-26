@@ -10,10 +10,11 @@ window.BzProfile = (() => {
     dnd: { label: 'Não perturbe', hint: 'Sem avisos nem toques' },
     invisible: { label: 'Invisível', hint: 'Você usa tudo e aparece offline' },
   };
+  const labelOf = (k) => (k === 'offline' ? 'Offline' : PRESENCE[k].label);
   const presence = (p) => (p && Object.hasOwn(PRESENCE, p.on || '') ? p.on : 'offline');
-  const presenceLabel = (p) => { const k = presence(p); return k === 'offline' ? 'offline' : PRESENCE[k].label.toLowerCase(); };
-  /** Bolinha da presença. Offline não mostra nada: a foto fica limpa. */
-  const dot = (p) => { const k = typeof p === 'string' ? p : presence(p); return k === 'offline' ? '' : `<span class="status ${k}" title="${PRESENCE[k].label}"></span>`; };
+  const presenceLabel = (p) => labelOf(presence(p)).toLowerCase();
+  /** Bolinha da presença: cinza pra quem está offline. Conta que não existe mais fica sem. */
+  const dot = (p) => { if (!p) return ''; const k = typeof p === 'string' ? p : presence(p); return `<span class="status ${k}" title="${labelOf(k)}"></span>`; };
   /** O recado da pessoa, se tiver um valendo. */
   const status = (p) => ({ line: (p && p.mood) || '' });
   function initials(name) {
@@ -36,5 +37,7 @@ window.BzProfile = (() => {
     const photo = /^\/media\/[\w-]+$/.test((p && p.photo) || '') ? p.photo : '';
     return `<span class="av ${cls}" style="background:${c};color:${ink(c)}">${photo ? `<img src="${photo}" alt="" draggable="false" loading="lazy" />` : esc(initials(p && p.name))}</span>`;
   }
-  return { COLORS, PRESENCE, presence, presenceLabel, dot, status, colors, colorOf, ink, avatar };
+  /** Selo de quem administra o Bismuto. */
+  const ADMIN = '<span class="adm" title="Administra este Bismuto"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7.500 3v5.500c0 4.500-3 8-7.500 9.500-4.500-1.500-7.500-5-7.500-9.500V6z"/><path d="M9 12l2.200 2.200L15.500 10"/></svg>Admin</span>';
+  return { ADMIN, COLORS, PRESENCE, presence, presenceLabel, dot, status, colors, colorOf, ink, avatar };
 })();

@@ -48,7 +48,7 @@ function createServer(cfg = loadConfig(), { onRestart = () => process.exit(RESTA
     },
   });
   let publicUrl = ''; // endereço do túnel de teste, que só se sabe depois de ligar
-  const social = createSocial({ site: () => cfg.url || publicUrl, db, media, live, preview: links.preview, fetchImage: links.fetchImage, cleanGif: gifs.clean });
+  const social = createSocial({ site: () => cfg.url || publicUrl, db, media, live, preview: links.preview, fetchImage: links.fetchImage, cleanGif: gifs.clean, hasGifs: gifs.isKey(cfg.klipy) });
   const chat = createChat({
     dir: path.join(cfg.dataDir, 'chat'), json,
     user: (id) => { const u = social.userRow(id); return u && !u.banned ? u : null; },
@@ -280,8 +280,8 @@ function createServer(cfg = loadConfig(), { onRestart = () => process.exit(RESTA
 
     if (is('POST', 'media')) { allow('media', me, 200, 3600); return ok(await media.reserve(me, body)); }
     if (is('GET', 'preview')) { allow('preview', me, 60, 600); return ok({ card: await links.preview(String(url.searchParams.get('u') || '')) }); }
-    if (is('GET', 'gifs')) { allow('gifs', me, 90, 600); return ok(await gifs.search(db.setting('klipy'), url.searchParams.get('q') || '', url.searchParams.get('page'))); }
-    if (is('POST', 'gifs', 'shared')) { gifs.shared(db.setting('klipy'), String(body.slug || ''), body.q); return ok(); }
+    if (is('GET', 'gifs')) { allow('gifs', me, 90, 600); return ok(await gifs.search(cfg.klipy, url.searchParams.get('q') || '', url.searchParams.get('page'))); }
+    if (is('POST', 'gifs', 'shared')) { gifs.shared(cfg.klipy, String(body.slug || ''), body.q); return ok(); }
     if (is('GET', 'ice')) return ok(await ice());
 
     if (is('GET', 'invites')) return ok(social.invites(me));
@@ -294,11 +294,6 @@ function createServer(cfg = loadConfig(), { onRestart = () => process.exit(RESTA
       if (is('PUT', 'admin')) {
         if (body.open !== undefined) db.set('open', body.open ? '1' : '0');
         if (body.invites !== undefined) db.set('invites', body.invites === 'admin' ? 'admin' : 'all');
-        if (body.klipy !== undefined) {
-          const key = String(body.klipy).trim();
-          if (key) await gifs.search(key); // só guarda se funcionar
-          db.set('klipy', key);
-        }
         return ok(social.admin(me));
       }
       if (is('PUT', 'admin', 'users', '*')) {

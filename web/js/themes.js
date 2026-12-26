@@ -1,5 +1,5 @@
 /*
- * Aparência: claro ou escuro, sempre com as cores da Brasilianite (elas ficam em css/base.css), e as datas comemorativas,
+ * Aparência: os temas, cada um com o nome de uma pedra ou de uma liga (as cores ficam em css/base.css), e as datas comemorativas,
  * que vestem a logo, trocam os toques e dão um detalhe de cor. A logo de cada data é images/logo-<data>.png, feita por
  * tools/make-season-logos.js.
  */
@@ -8,8 +8,19 @@
   else root.BzThemes = make();
 })(typeof self !== 'undefined' ? self : this, () => {
   const LIST = [
-    { id: 'claro', name: 'Claro', bg: '#f8f7f1', light: true },
-    { id: 'escuro', name: 'Escuro', bg: '#18221c' },
+    { id: 'claro', name: 'Brasilianita', kind: 'Pedra', bg: '#f8f7f1', light: true },
+    { id: 'escuro', name: 'Jade', kind: 'Pedra', bg: '#18221c' },
+    { id: 'quartzo', name: 'Quartzo rosa', kind: 'Pedra', bg: '#fef3f5', light: true },
+    { id: 'agua', name: 'Água-marinha', kind: 'Pedra', bg: '#eef9fb', light: true },
+    { id: 'opala', name: 'Opala', kind: 'Pedra', bg: '#f7f5fe', light: true },
+    { id: 'latao', name: 'Latão', kind: 'Liga', bg: '#fbf6eb', light: true },
+    { id: 'aco', name: 'Aço', kind: 'Liga', bg: '#f3f7fb', light: true },
+    { id: 'obsidiana', name: 'Obsidiana', kind: 'Pedra', bg: '#101012' },
+    { id: 'ametista', name: 'Ametista', kind: 'Pedra', bg: '#22192d' },
+    { id: 'safira', name: 'Safira', kind: 'Pedra', bg: '#131e32' },
+    { id: 'rubi', name: 'Rubi', kind: 'Pedra', bg: '#2c1719' },
+    { id: 'bronze', name: 'Bronze', kind: 'Liga', bg: '#271b13' },
+    { id: 'bismuto', name: 'Bismuto', kind: 'Metal', bg: '#151925' },
   ];
   // de e até: [mês, dia], os dois contam. O carnaval muda todo ano: sai da Páscoa. `art` é a roupa da logo.
   const SEASONS = [
@@ -71,6 +82,7 @@
     el.dataset.theme = t.id;
     el.dataset.season = art;
     el.toggleAttribute('data-light', !!t.light);
+    el.toggleAttribute('data-dark', !t.light);
     mouse(el);
     for (const x of el.querySelectorAll('[data-logo]')) {
       const url = '/images/' + logo(art);

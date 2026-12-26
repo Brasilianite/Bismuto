@@ -51,9 +51,34 @@ const BzAuth = (() => {
   const google = `<button type="button" class="ghost g-goo" data-google>${I.google}Continuar com o Google</button>`;
   const pass = (label, auto) => `<label>${label}<span class="pw"><input type="password" name="pass" autocomplete="${auto}" minlength="${auto === 'new-password' ? 8 : 1}" required /><button type="button" class="eye" data-eye></button></span></label>`;
   function login(mail = '') {
+    const saved = store.get('login', null); // só no navegador: o e-mail de quem pediu pra lembrar
     frame(`${guest()}<h2>Entrar</h2>${google}<div class="or"><span>ou</span></div>
-      <form data-f="login" novalidate><label>E-mail<input type="email" name="mail" autocomplete="email" value="${esc(mail)}" required /></label>${pass('Senha', 'current-password')}<div class="g-msg" role="alert"></div><button>Entrar</button></form>
+      <form data-f="login" novalidate><label>E-mail<input type="email" name="mail" autocomplete="username" value="${esc(mail || saved?.mail || '')}" required /></label>${pass('Senha', 'current-password')}
+        <label class="inline sw-row"><span>Lembrar minhas credenciais<small>${bz.native ? 'Ficam cifradas neste computador' : 'O navegador guarda a senha'}</small></span><input type="checkbox" class="sw" name="keep" ${saved ? 'checked' : ''} /></label><div class="g-msg" role="alert"></div><button>Entrar</button></form>
       <div class="g-links"><button type="button" class="link" data-to="forgot">Esqueci a senha</button><button type="button" class="link" data-to="create">Criar conta com e-mail</button></div>`);
+    if (!mail) recall($('form', el));
+  }
+  /** Preenche com o que a pessoa pediu pra lembrar. */
+  async function recall(f) {
+    let l = null;
+    try {
+      if (bz.native) l = await bz.native.login?.();
+      else if (store.get('login', null) && window.PasswordCredential) { const c = await navigator.credentials.get({ password: true, mediation: 'optional' }); l = c && { mail: c.id, pass: c.password }; }
+    } catch { /* a pessoa escreve */ }
+    if (!l || !f.isConnected || f.pass.value) return;
+    f.mail.value = l.mail;
+    f.pass.value = l.pass;
+    f.keep.checked = true;
+    $('button:not([type])', f).focus();
+  }
+  /** Guarda ou esquece, depois que a senha funcionou. */
+  async function remember(on, mail, pass) {
+    if (bz.native) return bz.native.remember?.(on ? { mail, pass } : null);
+    store.set('login', on ? { mail } : null);
+    try {
+      if (on && window.PasswordCredential) await navigator.credentials.store(new PasswordCredential({ id: mail, password: pass, name: 'Bismuto' }));
+      else if (!on) await navigator.credentials?.preventSilentAccess?.();
+    } catch { /* o navegador não guarda por aqui: ele mesmo pergunta */ }
   }
   function create(mail = '') {
     frame(`${guest()}<h2>Criar conta</h2>${google}<div class="or"><span>ou</span></div>
@@ -133,7 +158,7 @@ const BzAuth = (() => {
       await firebase();
       const mail = f.mail.value.trim();
       if (k === 'forgot') { await F.sendPasswordResetEmail(auth, mail).catch((x) => { if (x.code !== 'auth/user-not-found') throw x; }); return say('Se esse e-mail tiver conta, o link já está chegando', true); }
-      if (k === 'login') await F.signInWithEmailAndPassword(auth, mail, f.pass.value);
+      if (k === 'login') { await F.signInWithEmailAndPassword(auth, mail, f.pass.value); remember(f.keep.checked, mail, f.pass.value); }
       if (k === 'create') await F.createUserWithEmailAndPassword(auth, mail, f.pass.value);
       await session();
     } catch (x) { wrong(x); } finally { b.disabled = false; }

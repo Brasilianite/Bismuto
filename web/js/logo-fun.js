@@ -118,8 +118,11 @@
     },
     // contagem regressiva e queima de fogos
     anonovo({ base, art, go, t, add, burst, ring, dot }) {
-      go(art, [{ transform: 'none', opacity: 1 }, { transform: 'scale(.3)', opacity: 0, offset: 0.06 }, { transform: 'scale(.3)', opacity: 0, offset: 0.6 }, { transform: 'scale(1.35) rotate(20deg)', opacity: 1, offset: 0.72 }, { transform: 'none', opacity: 1 }], 3000);
-      go(base, [0, 0.2, 0.4].flatMap((o, i) => [{ transform: `scale(${1 - i * 0.07})`, offset: o }, { transform: `scale(${0.82 - i * 0.07})`, offset: o + 0.06 }]).concat({ transform: 'scale(.62)', offset: 0.59 }, { transform: 'scale(1.25) rotate(180deg)', offset: 0.68 }, { transform: 'rotate(360deg)' }), 3000);
+      const D = 3200;
+      go(art, [{ transform: 'none', opacity: 1 }, { transform: 'scale(.3)', opacity: 0, offset: 0.06 }, { transform: 'scale(.3)', opacity: 0, offset: 0.82 }, { transform: 'scale(1.3) rotate(16deg)', opacity: 1, offset: 0.91 }, { transform: 'none', opacity: 1 }], D);
+      // as mesmas funções em todos os quadros: se mudarem, o navegador mistura por matriz e a volta de 360 graus some
+      const pose = (s, a, offset) => ({ transform: `scale(${s}) rotate(${a}deg)`, offset });
+      go(base, [0, 0.19, 0.38].flatMap((o, i) => [pose(1 - i * 0.07, 0, o), pose(0.82 - i * 0.07, 0, o + 0.06)]).concat(pose(0.62, 0, 0.56), pose(1.25, 190, 0.71), pose(1.06, 360, 0.86), pose(1, 360, 1)), D);
       ['3', '2', '1'].forEach((n, i) => go(add(n, 0.8, 0, 0, 'fx-num'), [{ transform: 'scale(2.4)', opacity: 0 }, { transform: 'scale(1)', opacity: 1, offset: 0.3 }, { transform: 'scale(.92)', opacity: 1, offset: 0.7 }, { transform: 'scale(.2)', opacity: 0 }], 600, { delay: i * 600 }));
       [[0, 0, '#ffd35c', 0], [1.7, 0.1, '#ff6f91', 260], [3.1, 0.9, '#6fc3ff', 480], [0.9, 1.9, '#7be0a0', 700], [2.5, 2.3, '#ffd35c', 900]].forEach(([x, y, c, d]) => {
         if (d) go(add(dot(c), 0.1, x, y + 1.3), [{ transform: 'none', opacity: 0 }, { opacity: 1, offset: 0.3 }, { transform: t(0, -1.3), opacity: 0.4 }], 380, { delay: 1420 + d, easing: 'ease-out' });
@@ -194,7 +197,7 @@
         go(el, [{ transform: turn(a - 80, 0, 0), opacity: 0 }, { transform: turn(a, 0.82, 1), opacity: 1, offset: 0.25, easing: 'linear' }, { transform: turn(a + 250, 0.82, 1), opacity: 1, offset: 0.78, easing: 'ease-in' }, { transform: turn(a + 330, 0, 0), opacity: 0 }], D, { delay: i * 22 });
       }
       ring('#3b62c8', { delay: D * 0.85, to: 1.9 });
-      go(base, [{ transform: 'none' }, { transform: 'scale(.84)', offset: 0.2 }, { transform: 'rotate(360deg) scale(.84)', offset: 0.8 }, { transform: 'rotate(360deg) scale(1.1)', offset: 0.9 }, { transform: 'rotate(360deg)' }], D);
+      go(base, [[1, 0, 0], [0.84, 0, 0.2], [0.84, 360, 0.8], [1.1, 360, 0.9], [1, 360, 1]].map(([s, a, offset]) => ({ transform: `scale(${s}) rotate(${a}deg)`, offset })), D);
       art.style.transformOrigin = '69% 75%';
       go(art, [{ transform: 'none' }, { transform: 'rotateY(90deg)', offset: 0.12 }, { transform: 'rotateY(90deg)', offset: 0.76 }, { transform: 'rotateY(0) scale(1.15)', offset: 0.9 }, { transform: 'none' }], D);
     },

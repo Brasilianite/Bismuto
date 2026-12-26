@@ -1263,7 +1263,7 @@ const BzChat = (() => {
     gif.q.value = '';
     const on = data && S.me.gifs;
     gif.q.disabled = !on;
-    if (!on) gifNote(S.me.admin ? 'Falta ligar a busca de GIFs.<br><button type="button" class="small" id="gifGo">Abrir a administração</button>' : 'A busca de GIFs ainda não foi ligada por quem administra.');
+    if (!on) gifNote(noGifs());
     BzEmojis.place(gif.pop, $('#chGif'));
     if (on) { loadGifs(true); gif.q.focus(); }
   }
@@ -1275,7 +1275,6 @@ const BzChat = (() => {
   gif.q.addEventListener('input', () => { clearTimeout(gif.timer); gif.timer = setTimeout(() => loadGifs(true), 450); });
   gif.list.addEventListener('scroll', () => { if (gif.list.scrollHeight - gif.list.scrollTop - gif.list.clientHeight < 300) loadGifs(); }, { passive: true });
   gif.list.addEventListener('click', (e) => {
-    if (e.target.closest('#gifGo')) { gif.pop.hidePopover(); return go('/admin'); }
     const b = e.target.closest('[data-gif]');
     if (!b) return;
     const d = draft();

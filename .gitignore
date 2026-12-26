@@ -1,7 +1,9 @@
 node_modules/
 data/
+backup/
 dist/
 bismuto.config.json
+.env
 *.log
 firebase-debug.log
 .firebaserc

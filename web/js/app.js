@@ -33,7 +33,7 @@ const BzApp = (() => {
     const items = ITEMS();
     const me = S.me;
     $('#side').innerHTML = `<div class="brand"><img src="/images/logo.png" data-logo alt="Bismuto" width="52" height="52" title="Toque em mim" /><a href="/">Bismuto</a></div><div class="links">${items.map(link).join('')}</div>
-      <button type="button" class="pub" data-pub title="Publicar">${I.plus}<span>Publicar</span></button><button type="button" class="meb" data-pres aria-haspopup="menu" title="Seu status">${face(me, 's', false)}<span class="b"><b>${esc(me.name)}</b><small>${esc(me.mood || BzProfile.PRESENCE[me.presence]?.label || '')}</small></span>${I.dots}</button>`;
+      <button type="button" class="pub" data-pub title="Publicar">${I.plus}<span>Publicar</span></button><div class="meb"><a href="/@${me.handle}" title="Seu perfil" aria-label="Seu perfil">${face(me, 's', false)}<span class="b"><b>${esc(me.name)}</b><small>${esc(me.mood || BzProfile.PRESENCE[me.presence]?.label || '')}</small></span></a><button type="button" class="ib" data-pres aria-haspopup="menu" title="Seu status" aria-label="Seu status">${I.dots}</button></div>`;
     $('#top').innerHTML = `<img src="/images/logo.png" data-logo alt="" width="38" height="38" /><a class="nm" href="/">Bismuto</a><span class="spacer"></span>${link(['/explorar', 'Explorar', I.search])}${link(['/avisos', 'Avisos', I.bell, 'notifs'])}<button type="button" class="avb" data-memenu aria-label="Seu menu" aria-haspopup="menu">${face(me, 's', false)}</button>`;
     $('#tabs').innerHTML = `${link(items[0])}${link(['/explorar', 'Explorar', I.search])}<button type="button" class="pub" data-pub aria-label="Publicar">${I.plus}</button>${link(items[3])}${link(items[5])}`;
     applyLook();

@@ -118,13 +118,12 @@ const siteUrl = () => (S.me && S.me.site) || location.origin;
 function facets(seed = '', w = 12, h = 4) {
   let n = [...String(seed)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 11);
   const rnd = () => ((n = (n * 1664525 + 1013904223) >>> 0) / 4294967296);
-  const tones = ['#1f7a43', '#2c4a35', '#5d7a12', '#8fa016', '#A1A60A', '#A9D943', '#c6dd6a', '#d9d95a', '#F0F2AC', '#33503c'];
   const at = Array.from({ length: h + 1 }, (_, y) => Array.from({ length: w + 1 }, (_, x) => [(x + (x && x < w ? rnd() * 0.9 - 0.45 : 0)) * 100, (y + (y && y < h ? rnd() * 0.9 - 0.45 : 0)) * 100].map(Math.round)));
   let out = '';
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const [a, b, c, d] = [at[y][x], at[y][x + 1], at[y + 1][x + 1], at[y + 1][x]];
     const light = (x / w) * 5 + rnd() * 5;
-    for (const [p, k] of rnd() > 0.5 ? [[[a, b, c], 0], [[a, c, d], 1]] : [[[a, b, d], 0], [[b, c, d], 1]]) { const t = tones[Math.min(9, Math.floor(light + k * rnd() * 2)) % 10]; out += `<path d="M${p.join('L')}Z" fill="${t}" stroke="${t}"/>`; }
+    for (const [p, k] of rnd() > 0.5 ? [[[a, b, c], 0], [[a, c, d], 1]] : [[[a, b, d], 0], [[b, c, d], 1]]) { out += `<path class="f${Math.min(9, Math.floor(light + k * rnd() * 2))}" d="M${p.join('L')}Z"/>`; }
   }
   return `<svg class="facets" viewBox="0 0 ${w * 100} ${h * 100}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${out}</svg>`;
 }
@@ -425,7 +424,6 @@ function pickGif(anchor, cb) {
   q.oninput = () => { clearTimeout(timer); timer = setTimeout(() => load(true), 450); };
   list.onscroll = () => { if (list.scrollHeight - list.scrollTop - list.clientHeight < 300) load(); };
   list.onclick = (e) => {
-    if (e.target.closest('[data-adm]')) { gifPick.hidePopover(); $$('dialog[open]').forEach((d) => d.close()); return go('/admin'); }
     const b = e.target.closest('[data-n]');
     if (!b) return;
     const g = st.items[b.dataset.n];
@@ -436,15 +434,18 @@ function pickGif(anchor, cb) {
   gifPick.ontoggle = (e) => { if (e.newState === 'closed') list.innerHTML = ''; };
   const on = S.me && S.me.gifs;
   q.disabled = !on;
-  if (!on) note(S.me && S.me.admin ? 'Falta ligar a busca de GIFs.<br /><button type="button" class="small" data-adm>Abrir a administração</button>' : 'A busca de GIFs ainda não foi ligada por quem administra.');
+  if (!on) note(noGifs());
   BzEmojis.place(gifPick, anchor);
   if (on) { load(true); if (matchMedia('(hover: hover)').matches) q.focus(); }
 }
 
+/** Por que a busca de GIFs não abre: a chave fica no .env do servidor. */
+const noGifs = () => (S.me && S.me.admin ? 'Falta a chave do KLIPY. Coloque em <code>BISMUTO_KLIPY</code>, no arquivo <code>.env</code> da pasta do Bismuto, e ligue ele de novo.' : 'A busca de GIFs ainda não foi ligada por quem administra.');
+
 /** Compartilha pelo aparelho, ou copia o link. */
 async function shareLink(url, title) {
   if (navigator.share && matchMedia('(pointer: coarse)').matches) { try { await navigator.share({ url, title }); return; } catch (e) { if (e.name === 'AbortError') return; } }
-  try { await navigator.clipboard.writeText(url); saveChip('Link copiado'); } catch { swal({ title: 'Copie o link', html: `<ul><li>${esc(url)}</li></ul>`, confirm: 'Pronto', cancel: '' }); }
+  try { await navigator.clipboard.writeText(url); saveChip('Link copiado'); } catch { swal({ title: 'Copie o link', html: `<input readonly value="${esc(url)}" aria-label="Link" />`, confirm: 'Pronto', cancel: '' }); }
 }
 
 // ---------- aparência ----------
@@ -452,7 +453,7 @@ function applyLook() {
   const c = S.cfg.look;
   S.look = c.theme === 'auto' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'escuro' : 'claro') : c.theme;
   const now = c.seasons === false ? null : BzThemes.season();
-  S.season = c.try || (now ? now.art : ''); // `try`: experimentando uma data fora de época
+  S.season = now ? now.art : '';
   BzThemes.mouse = c.mouse !== false && matchMedia('(pointer: fine)').matches;
   BzThemes.apply(S.look, S.season);
   navigator.serviceWorker?.controller?.postMessage({ t: 'logo', src: '/images/' + BzThemes.logo(S.season) }); // a da página de sem internet

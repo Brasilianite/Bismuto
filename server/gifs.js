@@ -1,5 +1,5 @@
 /*
- * Busca de GIFs no KLIPY, com a chave que quem administra colocou nos ajustes. O GIF abre direto do endereço deles,
+ * Busca de GIFs no KLIPY, com a chave que quem hospeda colocou no .env. O GIF abre direto do endereço deles,
  * que é o que o KLIPY exige (docs.klipy.com/integration-requirements).
  */
 const API = 'https://api.klipy.com/api/v1/';

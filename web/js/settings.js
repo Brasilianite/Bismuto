@@ -3,11 +3,12 @@ const BzSettings = (() => {
   const TABS = [['conta', 'Conta', I.user], ['aparencia', 'Aparência', I.look], ['avisos', 'Avisos e sons', I.bell], ['conversas', 'Conversas', I.chat], ['privacidade', 'Privacidade', I.lock]];
   const sw = (key, label, hint, on) => `<label class="inline sw-row"><span>${label}<small>${hint}</small></span><input type="checkbox" class="sw" data-c="${key}" ${on ? 'checked' : ''} /></label>`;
   const row = (icon, label, hint, btn) => `<div class="srow">${icon}<span class="b"><b>${label}</b><small>${hint}</small></span>${btn}</div>`;
+  /** Amostra de um tema: as cores vêm dele mesmo, pelo data-theme. */
+  const sample = (id) => `<i data-theme="${id}"><b></b><b></b><b></b></i>`;
   let tab = 'conta';
   function show(t) {
     tab = TABS.some(([k]) => k === t) ? t : 'conta';
     $('#cfgTabs').innerHTML = TABS.map(([k, n, i]) => `<a href="/ajustes/${k}" role="tab" class="${k === tab ? 'on' : ''}" aria-selected="${k === tab}">${i}${n}</a>`).join('');
-    $('#cfgTabs .on').scrollIntoView({ block: 'nearest', inline: 'center' });
     $('#cfgSound').classList.toggle('hidden', tab !== 'avisos');
     const el = $('#cfgBody');
     const c = S.cfg;
@@ -25,9 +26,10 @@ const BzSettings = (() => {
     }
     if (tab === 'aparencia') {
       const now = BzThemes.season();
-      el.innerHTML = `<div class="card"><h2>Tema</h2><div class="themes">${[['auto', 'Igual ao aparelho'], ['claro', 'Claro'], ['escuro', 'Escuro']].map(([k, n]) => `<button type="button" class="th th-${k} ${c.look.theme === k ? 'on' : ''}" data-theme-set="${k}" aria-pressed="${c.look.theme === k}"><i><b></b><b></b><b></b></i>${n}</button>`).join('')}</div></div>
-        <div class="card"><h2>Datas comemorativas</h2>${sw('look.seasons', 'Vestir a logo nas datas', now ? `Agora é ${now.name}, até ${BzThemes.rangeText(now).split(' a ').pop()}` : 'Natal, Carnaval, Festa Junina e outras', c.look.seasons !== false)}${sw('look.snow', 'Neve no Natal', 'Ela se junta no fundo da tela. Toque pra tirar com a pá', c.look.snow !== false)}
-        <div class="seas">${BzThemes.SEASONS.filter((s, i, a) => a.findIndex((x) => x.art === s.art) === i).map((s) => `<button type="button" data-try="${s.art}" class="${S.season === s.art ? 'on' : ''}" title="Ver a logo de ${s.name}"><img src="/images/logo-${s.art}.png" alt="" loading="lazy" /><small>${s.name}</small></button>`).join('')}</div><small class="muted">Toque numa data pra experimentar. Volta ao normal sozinha quando você recarregar.</small></div>
+      el.innerHTML = `<div class="card"><h2>Tema</h2>
+        <button type="button" class="th wide ${c.look.theme === 'auto' ? 'on' : ''}" data-theme-set="auto" aria-pressed="${c.look.theme === 'auto'}"><span class="duo">${sample('claro')}${sample('escuro')}</span><span><b>Igual ao aparelho</b><small>${BzThemes.get('claro').name} no claro, ${BzThemes.get('escuro').name} no escuro</small></span></button>
+        ${[['Claros', (t) => t.light], ['Escuros', (t) => !t.light]].map(([title, fits]) => `<h3>${title}</h3><div class="themes">${BzThemes.LIST.filter(fits).map((t) => `<button type="button" class="th ${c.look.theme === t.id ? 'on' : ''}" data-theme-set="${t.id}" aria-pressed="${c.look.theme === t.id}">${sample(t.id)}<span><b>${t.name}</b><small>${t.kind}</small></span></button>`).join('')}</div>`).join('')}</div>
+        <div class="card"><h2>Datas comemorativas</h2>${sw('look.seasons', 'Vestir a logo nas datas', now ? `Agora é ${now.name}, até ${BzThemes.rangeText(now).split(' a ').pop()}` : 'Natal, Carnaval, Festa Junina e outras', c.look.seasons !== false)}${sw('look.snow', 'Neve no Natal', 'Ela se junta no fundo da tela. Toque pra tirar com a pá', c.look.snow !== false)}</div>
         <div class="card"><h2>Detalhes</h2>${sw('look.mouse', 'Mouse da Brasilianite', 'Troca a setinha pela da marca, no computador', c.look.mouse !== false)}${sw('feed.autoplay', 'Vídeos tocam sozinhos', 'Sem som, enquanto estão na tela', c.feed.autoplay !== false)}</div>`;
     }
     if (tab === 'avisos') {
@@ -67,15 +69,13 @@ const BzSettings = (() => {
     if (k) {
       const [a, b] = k.split('.');
       await bz.saveConfig(b ? { [a]: { [b]: e.target.checked } } : { [a]: e.target.checked });
-      if (a === 'look') { if (S.cfg.look.try) delete S.cfg.look.try; applyLook(); show(tab); }
+      if (a === 'look') { applyLook(); show(tab); }
     }
     if (e.target.name === 'dm') { try { BzApp.setMe(await api('PUT', 'me', { prefs: { dm: e.target.value } })); saveChip('Salvo'); } catch (x) { oops(x); } }
   });
   page.addEventListener('click', async (e) => {
     const t = e.target.closest('[data-theme-set]');
     if (t) { await BzMotion.fade(() => { bz.saveConfig({ look: { theme: t.dataset.themeSet } }); applyLook(); show(tab); }); return; }
-    const s = e.target.closest('.seas [data-try]');
-    if (s) { S.cfg.look.try = S.season === s.dataset.try && S.cfg.look.try ? '' : s.dataset.try; applyLook(); show(tab); if (S.season) BzLogo.play($('.side [data-logo]')?.offsetParent ? $('.side [data-logo]') : s.querySelector('img'), BzLogo.which(S.season, new Date()), S.season); return; }
     const end = e.target.closest('[data-end]');
     if (end) return void busy(end, async () => { sessions(await api('DELETE', 'sessions', { id: end.dataset.end })); saveChip('Encerrado'); });
     const un = e.target.closest('[data-un]');
@@ -106,17 +106,16 @@ const BzSettings = (() => {
     let d;
     try { d = await api('GET', 'admin'); } catch (e) { el.innerHTML = BzPages.head('Administração') + `<div class="card empty"><b>${esc(e.message)}</b></div>`; return; }
     const draw = () => {
-      el.innerHTML = `${BzPages.head('Administração')}<div class="card stats"><span><b>${count(d.n.people)}</b>pessoas</span><span><b>${count(d.n.week)}</b>ativas na semana</span><span><b>${count(d.n.posts)}</b>publicações</span></div>
+      el.innerHTML = `${BzPages.head('Administração')}<div class="card stats"><span><b>${count(d.n.people)}</b>${d.n.people === 1 ? 'usuário' : 'usuários'}</span><span title="Quem abriu o Bismuto nos últimos 7 dias"><b>${count(d.n.week)}</b>${d.n.week === 1 ? 'usuário ativo' : 'usuários ativos'} na semana</span><span><b>${count(d.n.posts)}</b>${d.n.posts === 1 ? 'publicação' : 'publicações'}</span></div>
         ${d.reports.length ? `<div class="card"><h2>Denúncias</h2>${d.reports.map((r) => `<div class="rep"><p><b>${esc(r.by ? r.by.name : 'Alguém')}</b> denunciou ${r.post ? 'uma publicação de ' : ''}<a href="/@${r.user.handle}">@${r.user.handle}</a> <time class="muted">${ago(r.at)}</time></p><p>${esc(r.reason)}</p>${r.post ? `<a class="p-quote" href="/p/${r.post.id}"><span class="p-text">${esc(r.post.text || 'Publicação sem texto')}</span></a>` : ''}<div class="inline"><button type="button" class="small ghost" data-rep="${r.id}">Resolvida</button>${r.post ? `<button type="button" class="small ghost" data-rmp="${r.post.id}">${I.trash}Apagar publicação</button>` : ''}</div></div>`).join('')}</div>` : ''}
         <div class="card"><h2>Entrada</h2><label class="inline sw-row"><span>Cadastro aberto<small>Qualquer pessoa com e-mail confirmado cria conta. Desligado, só com convite</small></span><input type="checkbox" class="sw" data-adm="open" ${d.open ? 'checked' : ''} /></label><label class="inline sw-row"><span>Todo mundo pode convidar<small>Desligado, só quem administra cria convites</small></span><input type="checkbox" class="sw" data-adm="invites" ${d.invites === 'all' ? 'checked' : ''} /></label><button type="button" class="small ghost" data-invite>${I.invite}Criar convite</button></div>
         <div class="card"><h2>Atualização</h2><div id="upd"><div class="skel" style="height:54px"></div></div></div>
-        <div class="card"><h2>GIFs</h2><p class="muted">A busca usa o KLIPY. Crie uma chave de graça em <a href="https://partner.klipy.com" target="_blank" rel="noreferrer">partner.klipy.com</a> e cole aqui.</p><form class="inline" data-klipy><input name="k" placeholder="${d.gifs ? 'Ligada. Cole outra pra trocar' : 'Chave do KLIPY'}" aria-label="Chave do KLIPY" autocomplete="off" /><button class="small">${d.gifs ? 'Trocar' : 'Ligar'}</button>${d.gifs ? '<button type="button" class="small ghost" data-koff>Desligar</button>' : ''}</form></div>
-        <div class="card"><h2>Servidor</h2>${row(I.phone, 'Chamadas', d.turn ? 'Com TURN: funcionam em qualquer rede' : 'Sem TURN: em algumas redes de celular ou empresa a chamada não conecta. O README mostra como ligar', '')}${row(I.copy, 'Cópia de segurança', d.backup && d.backup.dir ? (d.backup.error ? esc(d.backup.error) : `Última ${d.backup.at ? 'há ' + ago(Date.parse(d.backup.at) || d.backup.at) : 'ainda não feita'}`) : 'Desligada. Coloque "backupDir" no bismuto.config.json', '')}</div>
+        <div class="card"><h2>Servidor</h2>${row(I.phone, 'Chamadas', d.turn ? 'Com TURN: funcionam em qualquer rede' : 'Sem TURN: em algumas redes de celular ou empresa a chamada não conecta. O README mostra como ligar', '')}${row(I.copy, 'Cópia de segurança', d.backup && d.backup.dir ? (d.backup.error ? esc(d.backup.error) : `${d.backup.at ? `Última ${ago(Date.parse(d.backup.at) || d.backup.at) === 'agora' ? 'agora' : 'há ' + ago(Date.parse(d.backup.at) || d.backup.at)}` : 'Fazendo a primeira'}, na pasta ${esc(d.backup.dir)}`) : 'Desligada no bismuto.config.json', '')}</div>
         <div class="card"><h2>Pessoas</h2>${d.people.length > 8 ? '<input type="search" placeholder="Procurar" aria-label="Procurar pessoa" data-q />' : ''}<div class="plist" data-pl></div></div>`;
       people('');
       update();
     };
-    const people = (q) => { const f = BzEmojis.fold(q); $('[data-pl]', el).innerHTML = d.people.filter((p) => BzEmojis.fold(p.name + ' ' + p.handle).includes(f)).map((p) => `<div class="prow">${face(p, 's')}<a class="b" href="/@${p.handle}"><b>${esc(p.name)}</b><small>@${p.handle}${p.admin ? ', administra' : ''}${p.banned ? ', suspensa' : ''}, visto há ${ago(p.seen)}</small></a>${p.me ? '' : `<button type="button" class="ib" data-pm="${p.handle}" aria-label="Opções de ${esc(p.name)}">${I.dots}</button>`}</div>`).join(''); };
+    const people = (q) => { const f = BzEmojis.fold(q); $('[data-pl]', el).innerHTML = d.people.filter((p) => BzEmojis.fold(p.name + ' ' + p.handle).includes(f)).map((p) => `<div class="prow">${face(p, 's')}<a class="b" href="/@${p.handle}"><b>${esc(p.name)}${p.admin ? BzProfile.ADMIN : ''}</b><small>@${p.handle}${p.banned ? ', suspensa' : ''}, visto há ${ago(p.seen)}</small></a>${p.me ? '' : `<button type="button" class="ib" data-pm="${p.handle}" aria-label="Opções de ${esc(p.name)}">${I.dots}</button>`}</div>`).join(''); };
     async function update(force) {
       const box = $('#upd', el);
       let u;
@@ -129,7 +128,6 @@ const BzSettings = (() => {
     }
     el.onchange = async (e) => { const k = e.target.dataset.adm; if (!k) return; try { d = { ...d, ...(await api('PUT', 'admin', { [k]: k === 'invites' ? (e.target.checked ? 'all' : 'admin') : e.target.checked })) }; saveChip('Salvo'); } catch (x) { oops(x); draw(); } };
     el.oninput = (e) => { if (e.target.matches('[data-q]')) people(e.target.value); };
-    el.onsubmit = (e) => { e.preventDefault(); const f = e.target; if (f.dataset.klipy === undefined) return; busy($('button', f), async () => { if (!f.k.value.trim()) throw new Error('Cole a chave do KLIPY'); d = { ...d, ...(await api('PUT', 'admin', { klipy: f.k.value.trim() })) }; S.me.gifs = true; saveChip('GIFs ligados'); draw(); }); };
     el.onclick = async (e) => {
       const at = (s) => e.target.closest(s);
       let b;
@@ -144,14 +142,13 @@ const BzSettings = (() => {
           throw new Error('O Bismuto demorou pra voltar. Olhe a janela do servidor');
         });
       }
-      if (at('[data-koff]')) { try { d = { ...d, ...(await api('PUT', 'admin', { klipy: '' })) }; S.me.gifs = false; draw(); } catch (x) { oops(x); } return; }
       if ((b = at('[data-rep]'))) return void busy(b, async () => { d = { ...d, ...(await api('DELETE', 'admin/reports/' + b.dataset.rep)) }; draw(); });
       if ((b = at('[data-rmp]'))) { if (await ask({ title: 'Apagar publicação?', text: 'Ela some pra todo mundo.', action: 'Apagar' })) busy(b, async () => { await api('DELETE', 'posts/' + b.dataset.rmp); d = await api('GET', 'admin'); draw(); }); return; }
       if ((b = at('[data-pm]'))) {
         const p = d.people.find((x) => x.handle === b.dataset.pm);
         const set = async (ch) => { try { d = { ...d, ...(await api('PUT', 'admin/users/' + p.handle, ch)) }; draw(); saveChip('Salvo'); } catch (x) { oops(x); } };
         return menu(b, [
-          { icon: I.shield, label: p.admin ? 'Tirar da administração' : 'Tornar administrador', run: async () => { if (p.admin || (await ask({ title: `Dar administração pra ${first(p)}?`, text: 'A pessoa vai poder apagar publicações, suspender contas e atualizar o Bismuto.', action: 'Dar acesso' }))) set({ admin: !p.admin }); } },
+          { icon: I.shield, label: p.admin ? 'Tirar da administração' : 'Tornar administrador', run: async () => { const r = await BzPeople.rank(p); if (r) { d = { ...d, ...r }; draw(); } } },
           { icon: I.ban, label: p.banned ? 'Tirar suspensão' : 'Suspender conta', bad: !p.banned, run: async () => { if (p.banned || (await ask({ title: `Suspender ${first(p)}?`, text: 'A pessoa sai na hora e o que ela publicou some até você tirar a suspensão.', action: 'Suspender' }))) set({ banned: !p.banned }); } },
         ]);
       }

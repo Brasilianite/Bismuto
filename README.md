@@ -90,6 +90,16 @@ Quem cria a conta por lá ainda precisa do convite e do endereço do seu Bismuto
 
 A voz e o vídeo vão direto de um aparelho pro outro. Em algumas redes de celular ou empresa isso não passa, e é preciso um servidor TURN. A Cloudflare tem um: crie uma chave TURN em **Realtime** e coloque em `"turn": { "keyId": "", "token": "" }`.
 
+## Busca de GIFs
+
+A busca usa o KLIPY. Crie uma chave de graça em [partner.klipy.com](https://partner.klipy.com), copie o `.env.example` com o nome `.env` e coloque a chave nele:
+
+```
+BISMUTO_KLIPY=sua-chave
+```
+
+Ligue o Bismuto de novo e pronto, os GIFs funcionam pra todo mundo.
+
 ## Atualizações
 
 Tudo vem deste repositório, e nada é instalado sem você mandar.
@@ -115,7 +125,9 @@ git push origin v1.0.1
 
 ## Guardar uma cópia
 
-Tudo fica na pasta `data`. Com `"backupDir": "D:/copias/bismuto"`, o servidor guarda sozinho uma segunda cópia em outro disco, com os últimos 14 dias.
+Tudo fica na pasta `data`. O servidor guarda sozinho uma segunda cópia na pasta `backup`, do lado dela, com os últimos 14 dias.
+
+Essa cópia salva você de um engano, mas não de um disco quebrado. Pra guardar em outro disco, coloque `"backupDir": "D:/copias/bismuto"` no `bismuto.config.json`. Pra desligar, use `"backupDir": false`.
 
 ## Mexer no código
 

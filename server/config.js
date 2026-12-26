@@ -1,10 +1,17 @@
-/** Configuração: bismuto.config.json na pasta do projeto, e as variáveis de ambiente BISMUTO_* por cima. */
+/** Configuração: bismuto.config.json na pasta do projeto, o .env por cima e as variáveis de ambiente BISMUTO_* por cima dos dois. */
 const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.join(__dirname, '..');
 
-function loadConfig(env = process.env) {
+/** O .env da pasta do projeto: uma linha NOME=valor pra cada. */
+function dotenv() {
+  let text = '';
+  try { text = fs.readFileSync(path.join(ROOT, '.env'), 'utf8'); } catch { return {}; } // sem .env
+  return Object.fromEntries([...text.matchAll(/^\uFEFF?[ \t]*([A-Z_]+)[ \t]*=[ \t]*(.*?)[ \t]*\r?$/gm)].map(([, k, v]) => [k, v.replace(/^(["'])(.*)\1$/, '$2')]).filter(([, v]) => v));
+}
+
+function loadConfig(env = { ...dotenv(), ...process.env }) {
   const file = path.resolve(env.BISMUTO_CONFIG || path.join(ROOT, 'bismuto.config.json'));
   let c = {};
   if (fs.existsSync(file)) {
@@ -12,12 +19,14 @@ function loadConfig(env = process.env) {
   }
   const s = (v) => String(v ?? '').trim();
   const fb = c.firebase || {};
+  const dataDir = path.resolve(ROOT, s(env.BISMUTO_DATA || c.dataDir) || 'data');
+  const backup = env.BISMUTO_BACKUP || c.backupDir;
   return {
     port: Number(env.BISMUTO_PORT || env.PORT || c.port) || 8790,
     host: s(env.BISMUTO_HOST || c.host) || '127.0.0.1',
     // endereço público (https://...). Vazio: aceita o endereço por onde o pedido chegou
     url: s(env.BISMUTO_URL || c.url).replace(/\/+$/, ''),
-    dataDir: path.resolve(ROOT, s(env.BISMUTO_DATA || c.dataDir) || 'data'),
+    dataDir,
     firebase: {
       apiKey: s(env.BISMUTO_FIREBASE_API_KEY || fb.apiKey), authDomain: s(env.BISMUTO_FIREBASE_AUTH_DOMAIN || fb.authDomain),
       projectId: s(env.BISMUTO_FIREBASE_PROJECT_ID || fb.projectId), appId: s(env.BISMUTO_FIREBASE_APP_ID || fb.appId),
@@ -26,7 +35,9 @@ function loadConfig(env = process.env) {
     signupUrl: /^https:\/\//.test(s(env.BISMUTO_SIGNUP_URL || c.signupUrl)) ? s(env.BISMUTO_SIGNUP_URL || c.signupUrl) : '',
     emulator: s(env.FIREBASE_AUTH_EMULATOR_HOST), // só pra desenvolver: aceita login sem assinatura
     turn: { keyId: s(env.BISMUTO_TURN_KEY_ID || c.turn?.keyId), token: s(env.BISMUTO_TURN_TOKEN || c.turn?.token) },
-    backupDir: s(env.BISMUTO_BACKUP || c.backupDir),
+    // segunda cópia dos dados: na pasta backup, do lado da data, se não escolherem outra. false desliga
+    backupDir: backup === false || backup === 'off' ? '' : path.resolve(ROOT, s(backup) || path.join(path.dirname(dataDir), 'backup')),
+    klipy: s(env.BISMUTO_KLIPY), // chave da busca de GIFs
     // túnel da Cloudflare, ligado por iniciar.js: 'off', 'quick' (endereço de teste) ou o token de um túnel com nome
     tunnel: { token: s(env.BISMUTO_TUNNEL_TOKEN || c.tunnel?.token), quick: s(env.BISMUTO_TUNNEL || (typeof c.tunnel === 'string' ? c.tunnel : '')) === 'quick' },
   };

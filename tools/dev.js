@@ -24,5 +24,5 @@ run('npx', ['--yes', 'firebase-tools@16', 'emulators:start', '--only', 'auth', '
   for (let i = 0; ; i++) {
     try { await fetch(`http://127.0.0.1:${PORT}/`); break; } catch { if (i > 180) { console.error('O emulador não ligou.'); stop(1); } await new Promise((r) => setTimeout(r, 1000)); }
   }
-  run(process.execPath, ['--watch-path=server', 'server/index.js'], { cwd: root, env: { ...process.env, BISMUTO_CONFIG: path.join(dir, 'nenhum.json'), BISMUTO_DATA: 'data/dev', BISMUTO_FIREBASE_API_KEY: 'demo', BISMUTO_FIREBASE_PROJECT_ID: 'demo-bismuto', BISMUTO_FIREBASE_AUTH_DOMAIN: 'demo-bismuto.firebaseapp.com', FIREBASE_AUTH_EMULATOR_HOST: `127.0.0.1:${PORT}` } });
+  run(process.execPath, ['--watch-path=server', 'server/index.js'], { cwd: root, env: { ...process.env, BISMUTO_CONFIG: path.join(dir, 'nenhum.json'), BISMUTO_DATA: 'data/dev', BISMUTO_BACKUP: 'off', BISMUTO_FIREBASE_API_KEY: 'demo', BISMUTO_FIREBASE_PROJECT_ID: 'demo-bismuto', BISMUTO_FIREBASE_AUTH_DOMAIN: 'demo-bismuto.firebaseapp.com', FIREBASE_AUTH_EMULATOR_HOST: `127.0.0.1:${PORT}` } });
 })();
