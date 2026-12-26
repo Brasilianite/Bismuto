@@ -12,6 +12,9 @@ if (location.protocol === 'file:') {
     update: () => ipcRenderer.send('atualizar'),
     last: () => ipcRenderer.invoke('ultimo'),
     auto: (on) => ipcRenderer.send('sozinho', !!on),
+    notice: () => ipcRenderer.invoke('aviso'),
+    ready: (height) => ipcRenderer.send('aviso-pronto', Number(height)),
+    answer: (n) => ipcRenderer.send('aviso-resposta', Number(n)),
   });
 } else if (window.top === window) {
   contextBridge.exposeInMainWorld('bismuto', {
@@ -19,6 +22,8 @@ if (location.protocol === 'file:') {
     update: () => ipcRenderer.send('atualizar'),
     badge: (n) => ipcRenderer.send('contador', Number(n) || 0),
     show: () => ipcRenderer.send('mostrar'),
+    login: () => ipcRenderer.invoke('entrada'),
+    remember: (login) => ipcRenderer.send('lembrar', login ? { mail: String(login.mail), pass: String(login.pass) } : null),
   });
 }
 
@@ -42,6 +47,7 @@ if (window.top === window && /^(https?|file):$/.test(location.protocol)) {
   };
   const start = () => {
     root = document.documentElement;
+    if (/\/aviso\.html$/.test(location.pathname)) { root.classList.toggle('sem-mouse', !ipcRenderer.sendSync('mouse')); return; } // aviso não tem faixa
     bar = document.createElement('div');
     bar.className = 'bz-barra';
     bar.setAttribute('aria-hidden', 'true');

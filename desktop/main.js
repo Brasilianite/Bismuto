@@ -3,9 +3,10 @@
  * O app não guarda conta nem conversa por conta própria: tudo é do site, na sessão desta janela.
  * As atualizações vêm só das versões publicadas no GitHub, e só entram quando a pessoa aceita.
  */
-const { app, BrowserWindow, Menu, Notification, Tray, WebContentsView, clipboard, desktopCapturer, dialog, ipcMain, nativeImage, screen, session, shell } = require('electron');
+const { app, BrowserWindow, Menu, Notification, Tray, WebContentsView, clipboard, desktopCapturer, dialog, ipcMain, nativeImage, safeStorage, screen, session, shell } = require('electron');
 const fs = require('fs');
 const path = require('path');
+const { createNotices } = require('./aviso');
 const { createHost } = require('./servidor');
 
 const TELA = path.join(__dirname, 'tela', 'index.html');
@@ -14,8 +15,11 @@ let cfg = {};
 try { cfg = JSON.parse(fs.readFileSync(CFG, 'utf8')); } catch { /* primeira vez */ }
 const save = (c) => { Object.assign(cfg, c); fs.mkdirSync(path.dirname(CFG), { recursive: true }); fs.writeFileSync(CFG, JSON.stringify(cfg, null, 2)); };
 
+const calls = new WeakSet(); // as janelinhas da chamada e da transmissão
+const ICON = path.join(__dirname, process.platform === 'win32' ? 'icon.ico' : 'icon.png');
 let win = null;
 let tray = null;
+const tell = createNotices({ owner: () => win, icon: ICON });
 let quitting = false;
 let unread = 0;
 const home = () => (cfg.url ? new URL(cfg.url).origin : '');
@@ -62,6 +66,7 @@ async function house(again = false) {
   const { canceled, filePaths } = await dialog.showOpenDialog(win, { title: 'Onde está a pasta do Bismuto?', buttonLabel: 'Usar esta pasta', defaultPath: cfg.casa, properties: ['openDirectory'] });
   if (canceled || !filePaths[0]) return false;
   if (!host.isHouse(filePaths[0])) throw new Error('Não achei o Bismuto nessa pasta. Escolha a que tem o arquivo iniciar.js');
+  host.addBackup(filePaths[0]);
   save({ casa: filePaths[0], porta: host.portOf(filePaths[0]), ligar: cfg.ligar ?? true });
   return true;
 }
@@ -71,12 +76,11 @@ async function hostOn() {
   await host.start(cfg.casa);
   return true;
 }
-const hostAlone = () => hostOn().catch((e) => dialog.showMessageBox({ type: 'warning', title: 'Bismuto', message: 'Não consegui ligar o Bismuto', detail: e.message }));
+const hostAlone = () => hostOn().catch((e) => tell({ icon: 'erro', title: 'Não consegui ligar o Bismuto', text: e.message }));
 /** Só sai depois de confirmar: desligar tira o Bismuto do ar pra todo mundo. */
 async function leave() {
   if (host.running) {
-    const { response } = await dialog.showMessageBox({ type: 'question', title: 'Bismuto', message: 'Sair e desligar o Bismuto?', detail: 'Ele está hospedado por este app. Se você sair, ele fica fora do ar pra todo mundo até você ligar de novo. Fechar só a janela não desliga nada.', buttons: ['Sair e desligar', 'Cancelar'], defaultId: 1, cancelId: 1 });
-    if (response !== 0) return;
+    if (await tell({ icon: 'pergunta', title: 'Sair e desligar o Bismuto?', text: 'Ele está hospedado por este app. Se você sair, ele fica fora do ar pra todo mundo até você ligar de novo. Fechar só a janela não desliga nada.', buttons: ['Continuar ligado', 'Sair e desligar'], cancel: 0 }) !== 1) return;
   }
   quitting = true;
   app.quit();
@@ -166,7 +170,6 @@ const moves = {
 };
 ipcMain.on('janela', (e, what) => { if (win && bar && e.sender === bar.webContents && Object.hasOwn(moves, what)) moves[what](); });
 ipcMain.on('mouse', (e) => { e.returnValue = cfg.mouse !== false; });
-const ICON = path.join(__dirname, process.platform === 'win32' ? 'icon.ico' : 'icon.png');
 function createWindow() {
   const b = cfg.bounds || {};
   win = new BrowserWindow({
@@ -187,9 +190,16 @@ function createWindow() {
   win.on('closed', () => { win = bar = null; });
   const wc = win.webContents;
   wc.setWindowOpenHandler(({ url }) => {
-    if (url === 'about:blank') return { action: 'allow' }; // janelinha da chamada
+    // janelinha da chamada ou da transmissão: por cima das outras, sem menu
+    if (url === 'about:blank') return { action: 'allow', overrideBrowserWindowOptions: { alwaysOnTop: true, autoHideMenuBar: true, minWidth: 240, minHeight: 170, icon: ICON, backgroundColor: '#000000' } };
     outside(url);
     return { action: 'deny' };
+  });
+  wc.on('did-create-window', (w) => {
+    calls.add(w.webContents);
+    w.removeMenu();
+    w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    w.webContents.on('will-navigate', (e) => e.preventDefault());
   });
   wc.on('will-navigate', (e) => { if (!isHome(e.url) && !e.url.startsWith('file:')) { e.preventDefault(); outside(e.url); } });
   wc.on('did-fail-load', (_e, code, _d, url, main) => { if (main && code !== -3 && isHome(url)) lost(); });
@@ -242,7 +252,7 @@ function drawTray() {
       { label: 'Copiar o endereço da internet', visible: /^https:/.test(host.site), click: () => clipboard.writeText(host.site) },
       { label: 'Ligar junto com o app', type: 'checkbox', checked: !!cfg.ligar, click: (i) => save({ ligar: i.checked }) },
       { label: 'Ver o registro', enabled: fs.existsSync(LOG), click: () => shell.openPath(LOG) },
-      { label: 'Trocar a pasta', enabled: host.state === 'desligado', click: () => house(true).then(() => drawTray(), (e) => dialog.showMessageBox({ type: 'warning', title: 'Bismuto', message: e.message })) },
+      { label: 'Trocar a pasta', enabled: host.state === 'desligado', click: () => house(true).then(() => drawTray(), (e) => tell({ icon: 'erro', title: 'Essa pasta não serve', text: e.message })) },
     ] : [{ label: 'Hospedar neste computador', click: hostAlone }]),
     { type: 'separator' },
     { label: 'Sair', click: leave },
@@ -253,7 +263,7 @@ function drawTray() {
 let updating = false;
 async function look(asked = false) {
   if (updating) return;
-  if (!app.isPackaged) { if (asked) dialog.showMessageBox({ type: 'info', title: 'Bismuto', message: 'Esta é uma cópia de desenvolvimento e não se atualiza sozinha.' }); return; }
+  if (!app.isPackaged) { if (asked) tell({ title: 'Cópia de desenvolvimento', text: `Esta é a ${app.getVersion()}, aberta do código. Ela não se atualiza sozinha.` }); return; }
   updating = true;
   try {
     const { autoUpdater } = require('electron-updater');
@@ -261,10 +271,10 @@ async function look(asked = false) {
     autoUpdater.autoInstallOnAppQuit = false;
     autoUpdater.logger = null;
     const r = await autoUpdater.checkForUpdates();
-    if (!r || !r.isUpdateAvailable) { if (asked) await dialog.showMessageBox({ type: 'info', title: 'Bismuto', message: `Você já está na versão mais nova (${app.getVersion()}).` }); return; }
+    if (!r || !r.isUpdateAvailable) { if (asked) tell({ title: 'Você está na versão mais nova', text: `Bismuto ${app.getVersion()}. Quando sair outra, eu aviso aqui.` }); return; }
     const v = r.updateInfo.version;
     if (!asked && cfg.later === v) return; // já disse depois pra esta versão
-    const { response } = await dialog.showMessageBox({ type: 'info', title: 'Bismuto', message: `Saiu o Bismuto ${v}`, detail: `Você está na ${app.getVersion()}. Quer atualizar agora? O app fecha e abre de novo.${host.running ? ' O Bismuto hospedado aqui fica fora do ar nesse meio tempo e volta junto.' : ''}`, buttons: ['Atualizar agora', 'Depois', 'Ver o que mudou'], defaultId: 0, cancelId: 1 });
+    const response = await tell({ icon: 'novo', title: `Saiu o Bismuto ${v}`, text: `Você está na ${app.getVersion()}. Quer atualizar agora? O app fecha e abre de novo.${host.running ? ' O Bismuto hospedado aqui fica fora do ar nesse meio tempo e volta junto.' : ''}`, buttons: ['Atualizar agora', 'Depois', 'Ver o que mudou'], cancel: 1 });
     if (response === 2) outside(`https://github.com/Brasilianite/Bismuto/releases/tag/v${encodeURIComponent(v)}`);
     if (response !== 0) return save({ later: v });
     await autoUpdater.downloadUpdate();
@@ -272,7 +282,7 @@ async function look(asked = false) {
     if (host.running) { save({ religar: true }); await host.stop(); } // o instalador fecharia ele no meio
     autoUpdater.quitAndInstall(true, true);
   } catch (e) {
-    if (asked) dialog.showMessageBox({ type: 'warning', title: 'Bismuto', message: 'Não consegui procurar a atualização', detail: `Confira a internet e tente de novo.\n\n${e.message.split('\n')[0]}` });
+    if (asked) tell({ icon: 'erro', title: 'Não consegui procurar a atualização', text: `Confira a internet e tente de novo.\n\n${e.message.split('\n')[0].slice(0, 200)}` });
   } finally { updating = false; }
 }
 
@@ -303,6 +313,30 @@ ipcMain.on('tela', (e, id) => { if (picker(e)) picking.done(id); });
 ipcMain.on('versao', (e) => { e.returnValue = app.getVersion(); });
 ipcMain.on('contador', (e, n) => { if (fromHome(e)) setBadge(n); });
 ipcMain.on('mostrar', (e) => { if (fromHome(e)) show(); });
+/*
+ * E-mail e senha de quem pediu pra lembrar, cifrados pelo próprio Windows: só abrem nesta conta do computador.
+ * Ficam presos ao endereço em que foram usados. O do túnel de teste muda, então num endereço novo a pessoa decide:
+ * sem perguntar, qualquer site que imitasse o Bismuto levaria a senha.
+ */
+const refused = new Set(); // endereços em que a pessoa não quis, até fechar o app
+ipcMain.handle('entrada', async (e) => {
+  if (!fromHome(e) || !cfg.entrada || !safeStorage.isEncryptionAvailable()) return null;
+  const at = home();
+  let login;
+  try { login = JSON.parse(safeStorage.decryptString(Buffer.from(cfg.entrada.dados, 'base64'))); } catch { save({ entrada: undefined }); return null; } // de outro computador
+  if (cfg.entrada.em !== at) {
+    if (refused.has(at)) return null;
+    const yes = await tell({ icon: 'pergunta', title: 'Usar suas credenciais aqui?', text: `Você guardou a entrada de ${login.mail} em outro endereço, e este é novo:\n${new URL(at).host}\n\nSó use se foi quem hospeda o seu Bismuto que te passou ele.`, buttons: ['Usar aqui', 'Agora não'] }) === 0;
+    if (!yes || home() !== at || !fromHome(e)) { refused.add(at); return null; }
+    save({ entrada: { ...cfg.entrada, em: at } });
+  }
+  return login;
+});
+ipcMain.on('lembrar', (e, login) => {
+  if (!fromHome(e)) return;
+  if (!login || typeof login.mail !== 'string' || typeof login.pass !== 'string' || !safeStorage.isEncryptionAvailable()) return save({ entrada: undefined });
+  save({ entrada: { em: home(), dados: safeStorage.encryptString(JSON.stringify({ mail: login.mail, pass: login.pass })).toString('base64') } });
+});
 ipcMain.on('atualizar', (e) => { if (fromHome(e) || fromTela(e)) look(true); });
 /** A página diz se o fundo é escuro e, quando é o site, se a pessoa quer o mouse da marca. */
 ipcMain.on('barra', (e, isDark, mouse) => {
@@ -366,7 +400,7 @@ else {
       { label: 'Ver', submenu: [{ role: 'reload', label: 'Recarregar' }, { role: 'resetZoom', label: 'Tamanho normal' }, { role: 'zoomIn', label: 'Aumentar' }, { role: 'zoomOut', label: 'Diminuir' }, { role: 'togglefullscreen', label: 'Tela cheia' }, { role: 'toggleDevTools', label: 'Ferramentas' }] },
     ]));
     const ok = ['media', 'notifications', 'fullscreen', 'clipboard-sanitized-write', 'clipboard-read', 'display-capture', 'speaker-selection', 'persistent-storage', 'window-management'];
-    session.defaultSession.setPermissionRequestHandler((_wc, what, cb, d) => cb(isHome(d.requestingUrl) && ok.includes(what)));
+    session.defaultSession.setPermissionRequestHandler((wc, what, cb, d) => cb(ok.includes(what) && (isHome(d.requestingUrl) || (what === 'fullscreen' && calls.has(wc)))));
     session.defaultSession.setPermissionCheckHandler((_wc, what, origin) => isHome(origin) && ok.includes(what));
     session.defaultSession.setDisplayMediaRequestHandler((r, cb) => { if (r.frame && isHome(r.frame.url)) pickScreen(cb).catch(() => cb(null)); else cb(null); }, { useSystemPicker: true });
     tray = new Tray(process.platform === 'win32' ? ICON : nativeImage.createFromPath(ICON).resize({ width: 32, height: 32 }));

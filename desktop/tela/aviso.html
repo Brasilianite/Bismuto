@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'" />
+  <title>Bismuto</title>
+  <link rel="stylesheet" href="estilo.css" />
+</head>
+<body class="aviso">
+  <main role="alertdialog" aria-labelledby="titulo" aria-describedby="texto">
+    <div class="selo"><img src="logo.png" alt="" /><span id="icone">
+      <svg data-i="certo" viewBox="0 0 24 24" hidden><path d="M5.500 12.500l4.200 4.200 8.800-9.400" /></svg>
+      <svg data-i="novo" viewBox="0 0 24 24" hidden><path d="M12 5v12M6.800 12L12 17.200 17.200 12" /></svg>
+      <svg data-i="pergunta" viewBox="0 0 24 24" hidden><path d="M8.800 9.200a3.300 3.300 0 1 1 4.700 3c-1 .5-1.500 1.100-1.500 2.200M12 18v.01" /></svg>
+      <svg data-i="erro" viewBox="0 0 24 24" hidden><path d="M12 6v7.500M12 17.800v.01" /></svg>
+    </span></div>
+    <h2 id="titulo"></h2>
+    <p id="texto"></p>
+    <div class="fim" id="botoes"></div>
+  </main>
+  <script src="aviso.js"></script>
+</body>
+</html>

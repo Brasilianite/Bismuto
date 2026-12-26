@@ -10,10 +10,15 @@ const path = require('path');
 function isHouse(dir) {
   try { return JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')).name === 'bismuto' && fs.existsSync(path.join(dir, 'iniciar.js')); } catch { return false; }
 }
-function portOf(dir) {
-  let c = {};
-  try { c = JSON.parse(fs.readFileSync(process.env.BISMUTO_CONFIG || path.join(dir, 'bismuto.config.json'), 'utf8').replace(/^\uFEFF/, '')); } catch { /* vale a porta de sempre */ }
-  return Number(process.env.BISMUTO_PORT || c.port) || 8790;
+const confOf = (dir) => {
+  try { return JSON.parse(fs.readFileSync(process.env.BISMUTO_CONFIG || path.join(dir, 'bismuto.config.json'), 'utf8').replace(/^\uFEFF/, '')) || {}; } catch { return {}; } // vale o de sempre
+};
+const portOf = (dir) => Number(process.env.BISMUTO_PORT || confOf(dir).port) || 8790;
+/** Cria a pasta das cópias de segurança, do lado dos dados. O servidor é que copia. Quem escolheu outra, ou desligou, fica com o que escolheu. */
+function addBackup(dir) {
+  const c = confOf(dir);
+  if (process.env.BISMUTO_BACKUP || c.backupDir || c.backupDir === false) return;
+  fs.mkdirSync(path.join(path.dirname(path.resolve(dir, process.env.BISMUTO_DATA || c.dataDir || 'data')), 'backup'), { recursive: true });
 }
 
 /** answers(): o Bismuto daqui já responde? changed(): a situação mudou. */
@@ -80,6 +85,6 @@ function createHost({ log, answers, changed }) {
       setTimeout(() => { if (k.exitCode === null) { if (process.platform === 'win32') execFile('taskkill', ['/pid', String(k.pid), '/T', '/F'], { windowsHide: true }, () => {}); else k.kill(); } }, 10000).unref();
     });
   }
-  return { start, stop, isHouse, portOf, get state() { return state; }, get site() { return site; }, get invite() { return invite; }, get running() { return !!kid; }, get starting() { return starting; } };
+  return { start, stop, isHouse, portOf, addBackup, get state() { return state; }, get site() { return site; }, get invite() { return invite; }, get running() { return !!kid; }, get starting() { return starting; } };
 }
 module.exports = { createHost };
