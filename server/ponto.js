@@ -10,6 +10,9 @@ const crypto = require('crypto');
 const PRE = Buffer.from('302a300506032b6570032100', 'hex'); // cabeçalho SPKI de uma chave Ed25519
 const b64 = (b) => Buffer.from(b).toString('base64url');
 
+/** A senha do site do Pages (conta/ponte.js), que sai da chave privada: só quem tem os dados do servidor consegue montar. */
+const sitePass = (me) => crypto.createHmac('sha256', Buffer.from(me.priv, 'base64url')).update('bismuto-site').digest('base64url');
+
 function createMeeting({ db, firebase, authEmulator = '', storeEmulator = process.env.FIRESTORE_EMULATOR_HOST || '', wait = 15000 }) {
   const read = () => { try { return JSON.parse(db.setting('ponto')); } catch { return null; } };
   let me = read();
@@ -92,8 +95,9 @@ function createMeeting({ db, firebase, authEmulator = '', storeEmulator = proces
     /** O que o app de quem tem conta guarda pra achar este Bismuto depois. */
     card: () => ({ id, pub: me.pub, key: me.key, doc: (on && me.doc) || '', project: firebase.projectId }),
     publish(url) { if (!on || !url) return; want = url; fails = 0; push(); },
+    pass: sitePass(me),
     get state() { return !on ? 'desligado' : error ? 'erro' : done ? 'ligado' : 'esperando'; },
     close() { closed = true; clearTimeout(timer); },
   };
 }
-module.exports = { createMeeting };
+module.exports = { createMeeting, sitePass };

@@ -1,0 +1,17 @@
+@font-face { font-family: 'Glacial Indifference'; src: url(/fonts/GlacialIndifference-Regular.woff2); }
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100dvh; display: grid; place-items: center; background: #151925; color: #F5F7FD; font: 18px/1.5 'Glacial Indifference', 'Trebuchet MS', sans-serif; text-align: center; }
+main { padding: 24px; max-width: 28em; }
+h1 { font-weight: 400; font-size: 36px; margin: 22px 0 8px; }
+p { margin: 0 0 24px; color: #C3C9D8; }
+button { min-height: 48px; padding: 0 28px; border: 0; border-radius: 99px; background: #F99BD1; color: #242B3D; font: inherit; font-weight: 700; cursor: pointer; }
+a { display: block; margin-top: 14px; padding: 9px; color: #89E7E6; }
+:focus-visible { outline: 3px solid #89E7E6; outline-offset: 3px; }
+.logo { position: relative; width: 132px; height: 132px; margin: 0 auto; display: grid; place-items: center; }
+.logo img { width: 116px; height: 116px; object-fit: contain; animation: boia 3.2s ease-in-out infinite; }
+.logo i { position: absolute; inset: 14px; border: 2px solid #89E7E6; border-radius: 50%; opacity: 0; animation: sinal 3.2s ease-out infinite; }
+.logo i:nth-child(2) { animation-delay: .5s; }
+.logo i:nth-child(3) { animation-delay: 1s; }
+@keyframes boia { 0%, 100% { transform: translateY(4px) rotate(-3deg); } 50% { transform: translateY(-9px) rotate(3deg); } }
+@keyframes sinal { 0% { transform: scale(.55); opacity: 0; } 25% { opacity: .55; } 80%, 100% { transform: scale(1.75); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .logo img, .logo i { animation: none; } }

@@ -50,7 +50,7 @@ function createServer(cfg = loadConfig(), { onRestart = () => process.exit(RESTA
     },
   });
   let publicUrl = ''; // endereço do túnel de teste, que só se sabe depois de ligar
-  const social = createSocial({ site: () => cfg.url || publicUrl, db, media, live, preview: links.preview, fetchImage: links.fetchImage, cleanGif: gifs.clean, hasGifs: gifs.isKey(cfg.klipy) });
+  const social = createSocial({ site: () => publicSite(), db, media, live, preview: links.preview, fetchImage: links.fetchImage, cleanGif: gifs.clean, hasGifs: gifs.isKey(cfg.klipy) });
   const chat = createChat({
     dir: path.join(cfg.dataDir, 'chat'), json,
     user: (id) => { const u = social.userRow(id); return u && !u.banned ? u : null; },
@@ -74,16 +74,34 @@ function createServer(cfg = loadConfig(), { onRestart = () => process.exit(RESTA
   // ---------- de onde vem o pedido ----------
   const local = (req) => /^(::1|(::ffff:)?127\.)/.test(req.socket.remoteAddress || '');
   /** O túnel roda na mesma máquina: só dele dá pra acreditar em quem ele diz que é o visitante. */
-  const ipOf = (req) => (local(req) && String(req.headers['cf-connecting-ip'] || '').slice(0, 64)) || req.socket.remoteAddress || '';
+  const passHash = crypto.createHash('sha256').update(meeting.pass).digest();
+  /** O endereço fixo (.pages.dev) por onde o pedido passou, ou ''. Só vale com a senha que o site leva (conta/ponte.js). */
+  const siteOf = (req) => {
+    const p = req.headers['x-bismuto-via'];
+    if (!p || !local(req) || !crypto.timingSafeEqual(crypto.createHash('sha256').update(String(p)).digest(), passHash)) return '';
+    const h = String(req.headers['x-bismuto-host'] || '');
+    return /^[a-z0-9.-]{4,100}$/.test(h) ? h : '';
+  };
+  let fixed = (() => { try { return JSON.parse(db.setting('site')); } catch { return null; } })() || { url: '', at: 0 };
+  /** Os convites passam a levar o endereço fixo. Se o site parar de ser usado, volta o do túnel. */
+  function sawSite(host) {
+    if (fixed.url === 'https://' + host && Date.now() - fixed.at < 3600000) return;
+    fixed = { url: 'https://' + host, at: Date.now() };
+    db.set('site', JSON.stringify(fixed));
+  }
+  const fixedNow = () => cfg.url || (Date.now() - fixed.at < 14 * 86400000 && fixed.url) || '';
+  const publicSite = () => fixedNow() || publicUrl;
+  const ipOf = (req) => (siteOf(req) && String(req.headers['x-bismuto-ip'] || '').slice(0, 64)) || (local(req) && String(req.headers['cf-connecting-ip'] || '').slice(0, 64)) || req.socket.remoteAddress || '';
   /** O pedido saiu desta máquina, sem passar pelo túnel nem por outro proxy. */
   const onHost = (req) => local(req) && !['cf-connecting-ip', 'x-forwarded-for', 'x-forwarded-proto', 'forwarded'].some((h) => req.headers[h]) && /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(req.headers.host || '');
   const hostInfo = () => ({ host: true, url: cfg.url || publicUrl, port: server.address()?.port || cfg.port, node: process.version, up: process.uptime(), mem: process.memoryUsage().rss, online: (() => { let n = 0; live.each(() => { n++; }); return n; })(), data: cfg.dataDir, backup: copies.state, turn: !!cfg.turn.keyId, meeting: meeting.state, gifs: gifs.isKey(cfg.klipy), restart: !!process.send });
   const secure = (req) => cfg.url.startsWith('https:') || (local(req) && String(req.headers['x-forwarded-proto'] || '').startsWith('https'));
-  const originOf = (req) => cfg.url || `${secure(req) ? 'https' : 'http'}://${req.headers.host}`;
+  const directOf = (req) => `${secure(req) ? 'https' : 'http'}://${req.headers.host}`;
+  const originOf = (req) => cfg.url || (siteOf(req) ? 'https://' + siteOf(req) : directOf(req));
   function sameOrigin(req) {
     const o = req.headers.origin;
     if (!o) return false;
-    if (o === originOf(req)) return true;
+    if (o === originOf(req) || (siteOf(req) && o === directOf(req))) return true; // o site troca o endereço dele pelo daqui
     // mesmo com o endereço público configurado, dá pra abrir pela própria máquina
     return local(req) && !req.headers['cf-connecting-ip'] && o === 'http://' + req.headers.host;
   }
@@ -148,8 +166,10 @@ function createServer(cfg = loadConfig(), { onRestart = () => process.exit(RESTA
   /** Quem entra sem sessão. Devolve true se a rota era daqui. */
   async function outside(req, res, m, p, url) {
     const ip = ipOf(req);
+    const site = siteOf(req);
+    if (site) sawSite(site);
     if (m === 'GET' && p === 'config') {
-      json(res, 200, { firebase: cfg.firebase, emulator: cfg.emulator, ready: !!(cfg.firebase.apiKey && cfg.firebase.projectId), open: social.isOpen(), empty: !db.get('SELECT 1 FROM users'), signup: cfg.signupUrl || '', version: VERSION, id: meeting.id, at: originOf(req) });
+      json(res, 200, { firebase: cfg.firebase, emulator: cfg.emulator, ready: !!(cfg.firebase.apiKey && cfg.firebase.projectId), open: social.isOpen(), empty: !db.get('SELECT 1 FROM users'), signup: cfg.signupUrl || '', version: VERSION, id: meeting.id, at: fixedNow() || originOf(req) });
       return true;
     }
     // o app confere se é mesmo o Bismuto de antes, sem precisar entrar
@@ -157,7 +177,7 @@ function createServer(cfg = loadConfig(), { onRestart = () => process.exit(RESTA
       allow('proof', ip, 240, 600);
       const c = url.searchParams.get('c') || '';
       if (!/^[\w-]{20,64}$/.test(c)) throw fail(400, 'Pedido inválido');
-      json(res, 200, meeting.prove(String(req.headers.host || ''), c));
+      json(res, 200, meeting.prove(siteOf(req) || String(req.headers.host || ''), c));
       return true;
     }
     if (m === 'GET' && p.startsWith('invite/')) {
@@ -384,7 +404,7 @@ function createServer(cfg = loadConfig(), { onRestart = () => process.exit(RESTA
     if (!/^https:\/\/[\w.-]+$/.test(url) || url === publicUrl) return;
     publicUrl = url;
     meeting.publish(cfg.url || publicUrl);
-    live.each((u) => live.send(u, { t: 'site', url: cfg.url || publicUrl }));
+    live.each((u) => live.send(u, { t: 'site', url: publicSite() }));
   }
   if (cfg.url) meeting.publish(cfg.url);
   return {

@@ -8,7 +8,7 @@ const store = {
 };
 
 // ---------- ajustes deste aparelho ----------
-const DEFAULTS = { look: { theme: 'bismuto', v: 2, seasons: true, snow: true, mouse: true }, dev: { on: false, season: '' }, notify: true, sounds: {}, call: {}, chat: { links: true, enterSends: true, animations: true, bubble: '' }, feed: { tab: 'foryou', autoplay: true } };
+const DEFAULTS = { look: { theme: 'bismuto', v: 2, seasons: true, snow: true, mouse: true, mouseColor: '' }, dev: { on: false, season: '' }, notify: true, sounds: {}, call: {}, chat: { links: true, enterSends: true, animations: true, bubble: '' }, feed: { tab: 'foryou', autoplay: true } };
 const mix = (a, b) => { const out = { ...a }; for (const [k, v] of Object.entries(b || {})) out[k] = v && typeof v === 'object' && !Array.isArray(v) ? { ...(a[k] || {}), ...v } : v; return out; };
 /** O padrão antigo era "igual ao aparelho" e ficava gravado sem ninguém escolher: passa uma vez pro Bismuto. */
 function savedConfig() {
@@ -120,7 +120,7 @@ function rich(text, names = {}) {
 }
 /** Capa de quem não escolheu uma: facetas de cristal nas cores da marca, sempre as mesmas pra mesma pessoa. */
 /** Endereço pra mandar pros outros: o do túnel, mesmo quando esta página está aberta em localhost. */
-const siteUrl = () => (S.me && S.me.site) || (bz.native && bz.native.site && bz.native.site()) || location.origin;
+const siteUrl = () => (!bz.native && location.protocol === 'https:' && location.origin) || (S.me && S.me.site) || (bz.native && bz.native.site && bz.native.site()) || location.origin;
 function facets(seed = '', w = 12, h = 4) {
   let n = [...String(seed)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 11);
   const rnd = () => ((n = (n * 1664525 + 1013904223) >>> 0) / 4294967296);
@@ -475,6 +475,7 @@ function applyLook() {
   const now = seasonNow();
   S.season = now ? now.art : '';
   BzThemes.mouse = c.mouse !== false && matchMedia('(pointer: fine)').matches;
+  BzThemes.mouseColor = c.mouseColor || '';
   BzThemes.apply(S.look, S.season);
   applyBubble();
   navigator.serviceWorker?.controller?.postMessage({ t: 'logo', src: '/images/' + BzThemes.logo(S.season) }); // a da página de sem internet
