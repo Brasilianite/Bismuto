@@ -19,6 +19,9 @@ let cfg = {};
 try { cfg = JSON.parse(fs.readFileSync(CFG, 'utf8')); } catch { /* primeira vez */ }
 const save = (c) => { Object.assign(cfg, c); fs.mkdirSync(path.dirname(CFG), { recursive: true }); fs.writeFileSync(CFG, JSON.stringify(cfg, null, 2)); };
 
+let pop = null; // a janelinha da chamada, que muda de cor com o tema
+const popInk = () => (popDark ? '#F8F7F1' : '#242B3D');
+let popDark = true;
 const calls = new WeakSet(); // as janelinhas da chamada e da transmissão
 const ICON = path.join(__dirname, process.platform === 'win32' ? 'icon.ico' : 'icon.png');
 let win = null;
@@ -193,11 +196,25 @@ const lost = () => { if (!opening) win?.loadFile(TELA, { query: { falha: '1', ur
  */
 const BAR = 36;
 const EDGE = 40;
+const POP_BAR = 44; // a da janelinha da chamada, igual em web/css/chat.css
 const MAC = process.platform === 'darwin';
 let bar = null;
 let dark = true;
 let over = false; // o mouse está na faixa
-const paint = () => { if (win && bar) bar.webContents.send('estado', { dark, mouse: cfg.mouse !== false, max: win.isMaximized() }); };
+/** O mouse das telas do app: false é o do sistema, true o da marca. Com uma cor escolhida no site, os desenhos já pintados. */
+const drawn = { cur: '', set: true };
+function mouseLook() {
+  if (cfg.mouse === false) return false;
+  const cur = /^#[0-9a-f]{6} #[0-9a-f]{6}$/i.test(cfg.cur || '') ? cfg.cur : '';
+  if (cur !== drawn.cur) {
+    const [top, low] = cur.split(' ');
+    const art = (file, x, y, or) => `url("data:image/svg+xml,${encodeURIComponent(fs.readFileSync(path.join(__dirname, 'tela', file), 'utf8').replace('#A9D943', top).replace('#A1A60A', low))}") ${x} ${y}, ${or}`;
+    drawn.cur = cur;
+    drawn.set = !cur || { '--cur-arrow': art('seta.svg', 4, 3, 'default'), '--cur-hand': art('mao.svg', 12, 3, 'pointer'), '--cur-text': art('texto.svg', 16, 16, 'text') };
+  }
+  return drawn.set;
+}
+const paint = () => { if (win && bar) bar.webContents.send('estado', { dark, mouse: mouseLook(), max: win.isMaximized() }); };
 const place = () => { if (win && bar) bar.setBounds({ x: -EDGE, y: -EDGE, width: win.contentView.getBounds().width + 2 * EDGE, height: EDGE + BAR + (over ? EDGE : 0) }); };
 function addBar() {
   over = false;
@@ -253,7 +270,7 @@ const moves = {
   fechar() { win.close(); },
 };
 ipcMain.on('janela', (e, what) => { if (win && bar && e.sender === bar.webContents && Object.hasOwn(moves, what)) moves[what](); });
-ipcMain.on('mouse', (e) => { e.returnValue = cfg.mouse !== false; });
+ipcMain.on('mouse', (e) => { e.returnValue = mouseLook(); });
 // As cores do último tema que a pessoa usou: { light, '--bg': '#151925', ... }. Vêm da página, então só entra cor.
 const color = (k, or) => cfg.cores?.[k] || or;
 function keepColors(c) {
@@ -284,13 +301,15 @@ function createWindow() {
   win.on('closed', () => { win = bar = null; });
   const wc = win.webContents;
   wc.setWindowOpenHandler(({ url }) => {
-    // janelinha da chamada ou da transmissão: por cima das outras, sem menu
-    if (url === 'about:blank') return { action: 'allow', overrideBrowserWindowOptions: { alwaysOnTop: true, autoHideMenuBar: true, minWidth: 240, minHeight: 170, icon: ICON, backgroundColor: '#000000' } };
+    // janelinha da chamada ou da transmissão: por cima das outras, sem menu, com os botões do Windows dentro da faixa dela
+    if (url === 'about:blank') return { action: 'allow', overrideBrowserWindowOptions: { alwaysOnTop: true, autoHideMenuBar: true, minWidth: 300, minHeight: 200, icon: ICON, backgroundColor: '#000000', titleBarStyle: 'hidden', titleBarOverlay: MAC || { color: '#00000000', symbolColor: popInk(), height: POP_BAR } } };
     outside(url);
     return { action: 'deny' };
   });
-  wc.on('did-create-window', (w) => {
+  wc.on('did-create-window', (w, { frameName }) => {
     calls.add(w.webContents);
+    if (frameName === 'bzcall') { pop = w; w.on('closed', () => { if (pop === w) pop = null; }); }
+    else if (!MAC) w.setTitleBarOverlay({ color: '#00000000', symbolColor: '#F8F7F1' }); // a transmissão é sempre preta
     w.removeMenu();
     w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     w.webContents.on('will-navigate', (e) => e.preventDefault());
@@ -441,8 +460,9 @@ ipcMain.on('atualizar', (e) => { if (fromHome(e) || fromTela(e)) look(true); });
 ipcMain.on('barra', (e, isDark, mouse, look) => {
   if (!win || e.sender !== win.webContents) return;
   dark = !!isDark;
+  if (fromHome(e) && popDark !== dark) { popDark = dark; if (pop && !MAC) pop.setTitleBarOverlay({ color: '#00000000', symbolColor: popInk() }); }
   if (typeof mouse === 'boolean' && fromHome(e) && mouse !== (cfg.mouse !== false)) save({ mouse });
-  if (look && typeof look === 'object' && fromHome(e)) keepColors(look);
+  if (look && typeof look === 'object' && fromHome(e)) { if (typeof look.cur === 'string' && look.cur.length < 20 && look.cur !== (cfg.cur || '')) save({ cur: look.cur }); keepColors(look); }
   paint();
 });
 /** O último Bismuto em que a pessoa entrou, pra tela de sem conexão. */

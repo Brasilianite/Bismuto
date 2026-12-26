@@ -9,7 +9,7 @@ const BzSettings = (() => {
       senha: ['Senha', 'trocar entrar email login'],
       aparelhos: ['Aparelhos conectados', 'sessão celular computador encerrar navegador'],
       convidar: ['Convidar', 'convite link amigos chamar'],
-      app: ['App de computador', 'windows baixar instalar atualizar atualização versão'],
+      app: ['Aplicativo', 'windows android celular computador apk trocar endereço baixar instalar atualizar atualização versão'],
       dados: ['Baixar meus dados', 'exportar cópia json'],
       sair: ['Sair', 'desconectar logout'],
       excluir: ['Excluir conta', 'apagar deletar'],
@@ -18,7 +18,7 @@ const BzSettings = (() => {
       tema: ['Tema', 'cor cores claro escuro pedra liga ' + BzThemes.LIST.map((t) => t.name).join(' ')],
       datas: ['Logo nas datas', 'natal carnaval ano novo comemorativas época'],
       neve: ['Neve no Natal', 'pá inverno'],
-      mouse: ['Mouse da Brasilianite', 'cursor setinha ponteiro'],
+      mouse: ['Mouse da Brasilianite', 'cursor setinha ponteiro cor mudar'],
       videos: ['Vídeos tocam sozinhos', 'autoplay reproduzir automático'],
     }],
     ['avisos', 'Avisos e sons', {
@@ -32,6 +32,7 @@ const BzSettings = (() => {
       tela: ['Som do computador na transmissão', 'compartilhar tela áudio jogo vídeo música'],
       eco: ['Som do Bismuto na transmissão', 'compartilhar tela eco me escutando ouvir voz'],
       mesa: ['Sons das reações', 'risada trompete buzina mesa de som efeito meme barulho'],
+      fxvol: ['Volume dos sons da mesa', 'risada alto baixo efeito buzina regular'],
       volumes: ['Volume de cada pessoa', 'transmissão alto baixo'],
     }],
     ['conversas', 'Conversas', {
@@ -93,7 +94,7 @@ const BzSettings = (() => {
       + item('senha', `Mando um link pra ${esc(S.me.email)}`, btn('pass', 'Trocar'))
       + item('aparelhos', '', '', `<div id="sess">${seen ? sessRows(seen) : wait(60)}</div>`)
       + item('convidar', 'Traga quem você gosta', '<button type="button" class="small ghost" data-invite>Convidar</button>')
-      + (bz.native ? item('app', `Versão <code>${esc(bz.native.version)}</code>. Atualiza pelo GitHub, só quando você quiser`, btn('appup', 'Procurar atualização')) : item('app', 'Fica na bandeja do Windows e avisa mesmo com o navegador fechado', '<a class="btn small ghost" href="https://github.com/Brasilianite/Bismuto/releases/latest" target="_blank" rel="noreferrer">Baixar</a>'))
+      + (bz.native ? item('app', `Versão <code>${esc(bz.native.version)}</code>. Atualiza pelo GitHub, só quando você quiser`, btn('appup', 'Procurar atualização') + (bz.native.change ? btn('appchg', 'Trocar de Bismuto') : '')) : item('app', 'Pro Windows e pro Android. Acha o Bismuto sozinho quando o endereço muda', '<a class="btn small ghost" href="https://github.com/Brasilianite/Bismuto/releases/latest" target="_blank" rel="noreferrer">Baixar</a>'))
       + item('dados', 'Perfil, publicações, quem você segue. As conversas são cifradas e não entram', btn('export', 'Baixar'))
       + item('sair', 'Só deste aparelho. As conversas ficam guardadas aqui', btn('out', 'Sair'))
       + item('excluir', 'Apaga tudo e não tem volta', btn('erase', 'Excluir', 'danger')),
@@ -105,7 +106,10 @@ const BzSettings = (() => {
         ${[['Escuros', (t) => !t.light], ['Claros', (t) => t.light]].map(([title, fits]) => `<h3>${title}</h3><div class="themes">${BzThemes.LIST.filter(fits).map((t) => `<button type="button" ${on(t.id)}>${sample(t.id)}<span><b>${t.name}</b><small>${t.kind}</small></span></button>`).join('')}</div>`).join('')}`)
         + sw('datas', 'look.seasons', now ? `Agora é ${now.name}, até ${BzThemes.rangeText(now).split(' a ').pop()}` : 'Natal, Carnaval, Festa Junina e outras', c.look.seasons !== false)
         + sw('neve', 'look.snow', 'Ela se junta no fundo da tela. Toque pra tirar com a pá', c.look.snow !== false)
-        + sw('mouse', 'look.mouse', 'Troca a setinha pela da marca, no computador', c.look.mouse !== false)
+        + item('mouse', 'Troca a setinha pela da marca, no computador', `<input type="checkbox" class="sw" id="c-look.mouse" data-c="look.mouse" ${c.look.mouse !== false ? 'checked' : ''} />`,
+          `<div class="minha ${c.look.mouse === false || !matchMedia('(pointer: fine)').matches ? 'hidden' : ''}" id="mouCor"><div class="picks" role="group" aria-label="Cor do mouse">
+          <button type="button" class="minha-t" data-mou="" aria-pressed="false">Da marca</button>${BUBBLES.map(([hex, n]) => `<button type="button" data-mou="${hex}" style="--c:${hex}" title="${n}" aria-label="${n}" aria-pressed="false"></button>`).join('')}
+          <label class="minha-any" title="Outra cor">${I.edit}<input type="color" data-mou-any value="${c.look.mouseColor || '#a9d943'}" aria-label="Escolher outra cor pro mouse" /></label></div></div>`, 'c-look.mouse')
         + sw('videos', 'feed.autoplay', 'Sem som, enquanto estão na tela', c.feed.autoplay !== false);
     },
     avisos: () => {
@@ -131,7 +135,8 @@ const BzSettings = (() => {
         + sw('tela', 'call.shareSound', 'Quem assiste à sua tela ouve o que toca no computador. No navegador, ele pergunta na hora', c.shareSound !== false)
         + sw('eco', 'call.ownSound', 'Desligado, a chamada fica fora da transmissão e ninguém se escuta de volta', !!c.ownSound)
         + sw('mesa', 'call.fx', 'Risada, trompete triste e os outros que tocam na chamada. Desligado, você ainda vê quem tocou', c.fx !== false)
-        + item('volumes', 'Vale só pra você. Durante a chamada, passe o mouse em cima da pessoa ou da tela dela', '', `<div id="vols">${volRows()}</div>`);
+        + item('fxvol', 'Risadas, buzina e os outros, separados da voz das pessoas', '', `<label class="snd-vol"><span>Volume</span><input type="range" min="0" max="100" value="${BzFx.volume()}" data-fx-vol /><b>${BzFx.volume()}%</b></label>`)
+        + item('volumes', 'Vale só pra você. Durante a chamada, clique com o botão direito na pessoa. No celular, segure o dedo nela', '', `<div id="vols">${volRows()}</div>`);
     },
     privacidade: () => item('quem', '', '', `<div class="opts"><label class="inline"><input type="radio" name="dm" value="all" ${S.me.prefs.dm === 'all' ? 'checked' : ''} /> Todo mundo do Bismuto</label><label class="inline"><input type="radio" name="dm" value="follow" ${S.me.prefs.dm === 'follow' ? 'checked' : ''} /> Só quem eu sigo</label></div>`)
       + item('bloqueados', '', '', `<div id="blks">${blocked ? blockRows(blocked) : wait(40)}</div>`)
@@ -156,7 +161,7 @@ const BzSettings = (() => {
   };
   const volRows = () => {
     const l = window.BzCall ? BzCall.volumes.list() : [];
-    return l.length ? l.map((v) => `<label class="snd-vol"><span>${v.scr ? 'Tela de ' : ''}${esc(v.name)}</span><input type="range" min="0" max="100" value="${Math.round(v.vol * 100)}" data-vol-of="${esc(v.key)}" /><b>${Math.round(v.vol * 100)}%</b></label>`).join('') + '<button type="button" class="link" data-x="vols">Voltar todos pro normal</button>' : '<p class="muted">Todo mundo no volume normal.</p>';
+    return l.length ? l.map((v) => `<label class="snd-vol"><span>${{ scr: 'Tela de ', fx: 'Sons de ' }[v.kind] || ''}${esc(v.name)}</span><input type="range" min="0" max="100" value="${Math.round(v.vol * 100)}" data-vol-of="${esc(v.key)}" /><b>${Math.round(v.vol * 100)}%</b></label>`).join('') + '<button type="button" class="link" data-x="vols">Voltar todos pro normal</button>' : '<p class="muted">Todo mundo no volume normal.</p>';
   };
   const LOAD = { conta: sessions, privacidade: blocks, sobre: about, dev };
 
@@ -172,6 +177,7 @@ const BzSettings = (() => {
     if (tab === 'avisos') BzSounds.render();
     if (tab === 'chamadas') BzDevices.render?.();
     if (tab === 'conversas') bubble();
+    if (tab === 'aparencia') mouseCor();
     index();
     LOAD[tab]?.();
     // o que as outras partes vão precisar já vem agora
@@ -190,6 +196,7 @@ const BzSettings = (() => {
     for (const w of words) for (let i = f.indexOf(w); i >= 0; i = f.indexOf(w, i + 1)) on.fill(true, i, i + w.length);
     return [...name].map((c, i) => `${on[i] && !on[i - 1] ? '<mark>' : ''}${esc(c)}${on[i] && !on[i + 1] ? '</mark>' : ''}`).join('');
   }
+  const TAB_IC = { conta: I.user, aparencia: I.look, avisos: I.bell, chamadas: I.phone, conversas: I.chat, privacidade: I.shield, sobre: I.crystal, dev: I.gear };
   function index() {
     const words = BzEmojis.fold(find.value).split(/\s+/).filter(Boolean);
     const out = tabs().map((t) => {
@@ -197,7 +204,7 @@ const BzSettings = (() => {
       const hits = itemsOf(t).filter(([, [n, more]]) => { const all = BzEmojis.fold(`${name} ${n} ${more}`); return words.every((w) => all.includes(w)); });
       if (words.length ? !hits.length : false) return '';
       const open = words.length || k === tab;
-      return `<div class="ix ${k === tab ? 'on' : ''}"><a class="ix-1" href="/ajustes/${k}" ${k === tab ? 'aria-current="page"' : ''}><span>${lit(name, words)}</span></a>${open ? hits.map(([id, [n]]) => `<a class="ix-2" href="/ajustes/${k}#${id}"><span>${lit(n, words)}</span></a>`).join('') : ''}</div>`;
+      return `<div class="ix ${k === tab ? 'on' : ''}"><a class="ix-1" href="/ajustes/${k}" ${k === tab ? 'aria-current="page"' : ''}>${TAB_IC[k]}<span>${lit(name, words)}</span></a>${open ? hits.map(([id, [n]]) => `<a class="ix-2" href="/ajustes/${k}#${id}"><span>${lit(n, words)}</span></a>`).join('') : ''}</div>`;
     }).join('');
     $('#page-config').classList.toggle('finding', !!words.length);
     $('#cfgTabs').innerHTML = out || '<p class="muted">Nenhum título com isso.</p>';
@@ -244,6 +251,20 @@ const BzSettings = (() => {
     if ($('#news .skel')) put('#news', news); // já aberta, fica como a pessoa deixou
   }
 
+  // ---------- cor do mouse ----------
+  function mouseCor() {
+    const now = S.cfg.look.mouseColor || '';
+    for (const b of $$('[data-mou]')) { const on = b.dataset.mou === now; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
+    const any = $('#mouCor .minha-any');
+    const own = !!now && !BUBBLES.some(([hex]) => hex === now);
+    any.classList.toggle('on', own);
+    if (own) any.style.setProperty('--c', now); else any.style.removeProperty('--c');
+  }
+  function setMouse(c, keep = true) {
+    if (keep) bz.saveConfig({ look: { mouseColor: c } }); else S.cfg.look.mouseColor = c;
+    applyLook();
+    mouseCor();
+  }
   // ---------- cor das minhas mensagens ----------
   function bubble() {
     const now = S.cfg.chat.bubble || '';
@@ -332,15 +353,18 @@ const BzSettings = (() => {
   };
 
   const page = $('#page-config');
-  page.addEventListener('input', (e) => { if (e.target.matches('[data-bub-any]')) setBubble(e.target.value, false); if (e.target.matches('[data-vol-of]')) { BzCall.volumes.set(e.target.dataset.volOf, e.target.value / 100); e.target.nextElementSibling.textContent = e.target.value + '%'; } });
+  page.addEventListener('input', (e) => { if (e.target.matches('[data-fx-vol]')) { BzFx.setVolume(Number(e.target.value)); e.target.nextElementSibling.textContent = e.target.value + '%'; } if (e.target.matches('[data-bub-any]')) setBubble(e.target.value, false); if (e.target.matches('[data-mou-any]')) setMouse(e.target.value, false); if (e.target.matches('[data-vol-of]')) { BzCall.volumes.set(e.target.dataset.volOf, e.target.value / 100); e.target.nextElementSibling.textContent = e.target.value + '%'; } });
   page.addEventListener('change', async (e) => {
     const k = e.target.dataset.c;
+    if (e.target.matches('[data-fx-vol]')) return void BzFx.play('acertou');
     if (e.target.matches('[data-bub-any]')) return setBubble(e.target.value);
+    if (e.target.matches('[data-mou-any]')) return setMouse(e.target.value);
     if (e.target.matches('[data-app-auto]')) return void bz.native.hostDo(e.target.checked ? 'ligar-junto' : 'nao-ligar').then(() => saveChip('Salvo'));
     if (k) {
       const [a, b] = k.split('.');
       await bz.saveConfig(b ? { [a]: { [b]: e.target.checked } } : { [a]: e.target.checked });
       if (a === 'look') applyLook();
+      if (b === 'mouse') $('#mouCor').classList.toggle('hidden', !e.target.checked || !matchMedia('(pointer: fine)').matches);
     }
     if (e.target.name === 'dm') { try { BzApp.setMe(await api('PUT', 'me', { prefs: { dm: e.target.value } })); saveChip('Salvo'); } catch (x) { oops(x); } }
   });
@@ -350,6 +374,8 @@ const BzSettings = (() => {
     if (t) { await BzMotion.fade(() => { bz.saveConfig({ look: { theme: t.dataset.themeSet } }); applyLook(); for (const b of $$('[data-theme-set]')) { const on = b === t; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); } }); return; }
     const c = e.target.closest('[data-bub]');
     if (c) return setBubble(c.dataset.bub);
+    const mou = e.target.closest('[data-mou]');
+    if (mou) return setMouse(mou.dataset.mou);
     const day = e.target.closest('[data-day]');
     if (day) { bz.saveConfig({ dev: { season: day.dataset.day } }); applyLook(); for (const b of $$('[data-day]')) { b.classList.toggle('on', b === day); b.setAttribute('aria-pressed', b === day); } $('#diag').textContent = diag(); BzApp.right(); return; }
     const end = e.target.closest('[data-end]');
@@ -366,9 +392,10 @@ const BzSettings = (() => {
     if (k === 'vault') BzChat.passwordDialog();
     if (k === 'allow') { await Notification.requestPermission(); show(tab); }
     if (k === 'appup') bz.native.update();
+    if (k === 'appchg') bz.native.change();
     if (k === 'pass') busy(x, async () => { await BzAuth.reset(); saveChip('Link enviado. Olhe seu e-mail', '', 4000); });
     if (k === 'out') BzApp.logout();
-    if (k === 'export') busy(x, async () => { const d = await api('GET', 'me/export'); const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([JSON.stringify(d, null, 2)], { type: 'application/json' })), download: `bismuto-${S.me.handle}.json` }); a.click(); });
+    if (k === 'export') busy(x, async () => { const d = await api('GET', 'me/export'); if (await bz.download(new Blob([JSON.stringify(d, null, 2)], { type: 'application/json' }), `bismuto-${S.me.handle}.json`)) saveChip('Pronto'); });
     if (k === 'erase') {
       if (!(await ask({ title: 'Excluir sua conta?', text: 'Suas publicações, momentos, comentários e conversas somem agora, pra todo mundo. Não tem como voltar atrás.', action: 'Excluir minha conta' }))) return;
       const idToken = await BzAuth.again().catch((x2) => { oops(x2); return null; });

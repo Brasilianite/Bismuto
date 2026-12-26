@@ -67,13 +67,23 @@
   const logo = (art) => (art ? `logo-${art}.png` : 'logo.png');
 
   // Mouse da marca: contorno escuro por fora e claro por dentro, pra aparecer em qualquer fundo.
-  const layers = (shape, extra = '') => `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" stroke-linejoin="round" stroke-linecap="round"><defs><linearGradient id="g" x1="0" y1="0" x2=".7" y2="1"><stop stop-color="#A9D943"/><stop offset="1" stop-color="#A1A60A"/></linearGradient></defs><g fill="#26352B" stroke="#26352B" stroke-width="4.6" opacity=".7">${shape}</g><g fill="#F8F7F1" stroke="#F8F7F1" stroke-width="2.6">${shape}</g><g fill="url(#g)">${shape}</g>${extra}</svg>`;
+  const layers = (shape, [top, low], extra = '') => `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" stroke-linejoin="round" stroke-linecap="round"><defs><linearGradient id="g" x1="0" y1="0" x2=".7" y2="1"><stop stop-color="${top}"/><stop offset="1" stop-color="${low}"/></linearGradient></defs><g fill="#26352B" stroke="#26352B" stroke-width="4.6" opacity=".7">${shape}</g><g fill="#F8F7F1" stroke="#F8F7F1" stroke-width="2.6">${shape}</g><g fill="url(#g)">${shape}</g>${extra}</svg>`;
   const ARROW = '<path d="M5 4V23.5L10.4 18.7L14 26.6L17.8 24.9L14.3 17.2L21.4 16.6Z"/>';
   const HAND = '<path d="M10 5.2a2.3 2.3 0 0 1 4.6 0V12.4a2.1 2.1 0 0 1 4 .5a2.1 2.1 0 0 1 3.9 1a2 2 0 0 1 3.5 1.4V20.5C26 25.5 23 28.5 18.500 28.500H16.500C13.500 28.500 11.800 27.200 10.300 25L5.700 18.300A2.200 2.200 0 0 1 9.200 15.700L10 16.700Z"/>';
   const BEAM = '<path d="M11 5.5H14.6L16 6.900L17.400 5.500H21V8.100H17.300V23.900H21V26.500H17.400L16 25.100L14.600 26.500H11V23.900H14.700V8.100H11Z"/>';
   const cursor = (svg, x, y, or) => `url("data:image/svg+xml,${encodeURIComponent(svg)}") ${x} ${y}, ${or}`;
-  const cursors = { arrow: cursor(layers(ARROW), 4, 3, 'default'), hand: cursor(layers(HAND, '<path d="M14.600 13V17.500M18.600 14V17.500M22.500 15.200V18" stroke="#26352B" stroke-width="1.100" opacity=".6"/>'), 12, 3, 'pointer'), text: cursor(layers(BEAM), 16, 16, 'text') };
+  const BRAND = ['#A9D943', '#A1A60A'];
+  /** As duas pontas do degradê de uma cor: um pouco mais clara em cima, mais escura embaixo. */
+  const mix = (hex, to, k) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * (1 - k) + to * k).toString(16).padStart(2, '0')).join('');
+  const shades = (hex) => (/^#[0-9a-f]{6}$/i.test(hex || '') ? [mix(hex, 255, 0.14), mix(hex, 0, 0.2)] : BRAND);
+  const draw = (c) => ({ arrow: cursor(layers(ARROW, c), 4, 3, 'default'), hand: cursor(layers(HAND, c, '<path d="M14.600 13V17.500M18.600 14V17.500M22.500 15.200V18" stroke="#26352B" stroke-width="1.100" opacity=".6"/>'), 12, 3, 'pointer'), text: cursor(layers(BEAM, c), 16, 16, 'text') });
+  const cursors = draw(BRAND);
+  let mine = { hex: '', set: cursors };
   function mouse(el) {
+    const hex = api.mouseColor || '';
+    if (mine.hex !== hex) mine = { hex, set: draw(shades(hex)) };
+    const cursors = mine.set;
+    if (api.mouse && shades(hex) !== BRAND) el.dataset.cur = shades(hex).join(' '); else delete el.dataset.cur; // o app pinta a faixa dele igual
     const set = { '--cur-arrow': api.mouse && cursors.arrow, '--cur-hand': api.mouse && cursors.hand, '--cur-text': api.mouse && cursors.text };
     for (const [k, v] of Object.entries(set)) if (v) el.style.setProperty(k, v); else el.style.removeProperty(k);
   }
@@ -92,6 +102,6 @@
     const bar = el.querySelector('meta[name=theme-color]');
     if (bar) bar.content = t.bg;
   }
-  const api = { mouse: true, force: '', cursors, LIST, SEASONS, season, rangeText, get, logo, apply }; // mouse: false volta pro do sistema
+  const api = { mouse: true, mouseColor: '', force: '', cursors, LIST, SEASONS, season, rangeText, get, logo, apply }; // mouse: false volta pro do sistema
   return api;
 });

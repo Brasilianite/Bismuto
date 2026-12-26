@@ -21,6 +21,7 @@ if (location.protocol === 'file:') {
   });
 } else if (window.top === window) {
   contextBridge.exposeInMainWorld('bismuto', {
+    popBar: true, // a janelinha da chamada já vem com os botões do Windows por cima da página
     version: ipcRenderer.sendSync('versao'),
     site: () => ipcRenderer.sendSync('site'), // o endereço de verdade: o da página é o da ponte
     entered: () => ipcRenderer.send('entrou'),
@@ -59,23 +60,28 @@ if (window.top === window && /^(https?|file):$/.test(location.protocol)) {
     const dark = !root.hasAttribute('data-light') || !!document.querySelector('dialog[open]');
     // o site já se vestiu? então dá pra saber se a pessoa quer o mouse da marca
     const mouse = root.dataset.season === undefined ? null : !!root.style.getPropertyValue('--cur-arrow');
-    const look = mouse === null ? null : colors();
+    const look = mouse === null ? null : { ...colors(), cur: root.dataset.cur || '' }; // cur: a cor que a pessoa escolheu pro mouse
     if (was !== (was = JSON.stringify([dark, mouse, look]))) ipcRenderer.send('barra', dark, mouse, look);
+  };
+  const cursors = () => {
+    const m = ipcRenderer.sendSync('mouse');
+    root.classList.toggle('sem-mouse', !m);
+    if (m && m !== true) for (const [k, v] of Object.entries(m)) root.style.setProperty(k, v);
   };
   const start = () => {
     root = document.documentElement;
     if (location.protocol === 'file:') dress();
-    if (/\/aviso\.html$/.test(location.pathname)) { root.classList.toggle('sem-mouse', !ipcRenderer.sendSync('mouse')); return; } // aviso não tem faixa
+    if (/\/aviso\.html$/.test(location.pathname)) { cursors(); return; } // aviso não tem faixa
     bar = document.createElement('div');
     bar.className = 'bz-barra';
     bar.setAttribute('aria-hidden', 'true');
     Object.assign(bar.style, { position: 'fixed', top: 0, left: 0, right: 0, height: 'var(--bar)', zIndex: 60 });
     if (MAC) bar.style.setProperty('-webkit-app-region', 'drag');
     root.classList.add('janela');
-    if (location.protocol === 'file:') root.classList.toggle('sem-mouse', !ipcRenderer.sendSync('mouse'));
+    if (location.protocol === 'file:') cursors();
     full(isFull);
     document.body.append(bar);
-    new MutationObserver(tint).observe(root, { subtree: true, attributes: true, attributeFilter: ['data-light', 'data-theme', 'data-season', 'open'] });
+    new MutationObserver(tint).observe(root, { subtree: true, attributes: true, attributeFilter: ['data-light', 'data-theme', 'data-season', 'data-cur', 'open'] });
     tint();
     window.addEventListener('resize', () => full(isFull)); // mudar o tamanho da letra não muda a faixa
   };

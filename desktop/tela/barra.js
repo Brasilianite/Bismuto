@@ -4,6 +4,7 @@ window.barra.state((s) => {
   const c = document.documentElement.classList;
   c.toggle('escuro', s.dark);
   c.toggle('sem-mouse', !s.mouse);
+  for (const k of ['--cur-arrow', '--cur-hand', '--cur-text']) if (s.mouse && s.mouse[k]) document.documentElement.style.setProperty(k, s.mouse[k]); else document.documentElement.style.removeProperty(k);
   c.toggle('cheia', s.max);
   max.setAttribute('aria-label', s.max ? 'Restaurar' : 'Maximizar');
 });
