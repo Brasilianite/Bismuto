@@ -14,6 +14,7 @@ const { createSocial } = require('./social');
 const { createChat } = require('./chat');
 const { createLive } = require('./live');
 const { createIce } = require('./ice');
+const { createMeeting } = require('./ponto');
 const { createCopies } = require('./copies');
 const { createUpdater } = require('./updater');
 const { createLimiter } = require('./limit');
@@ -40,6 +41,7 @@ function createServer(cfg = loadConfig(), { onRestart = () => process.exit(RESTA
   const media = createMedia({ dir: path.join(cfg.dataDir, 'media'), db });
   const allow = createLimiter();
   const ice = createIce(cfg.turn);
+  const meeting = createMeeting({ db, firebase: cfg.firebase, authEmulator: cfg.emulator });
   const updater = createUpdater({ root: ROOT });
   const live = createLive({
     onChange(user, on) {
@@ -75,7 +77,7 @@ function createServer(cfg = loadConfig(), { onRestart = () => process.exit(RESTA
   const ipOf = (req) => (local(req) && String(req.headers['cf-connecting-ip'] || '').slice(0, 64)) || req.socket.remoteAddress || '';
   /** O pedido saiu desta máquina, sem passar pelo túnel nem por outro proxy. */
   const onHost = (req) => local(req) && !['cf-connecting-ip', 'x-forwarded-for', 'x-forwarded-proto', 'forwarded'].some((h) => req.headers[h]) && /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(req.headers.host || '');
-  const hostInfo = () => ({ host: true, url: cfg.url || publicUrl, port: server.address()?.port || cfg.port, node: process.version, up: process.uptime(), mem: process.memoryUsage().rss, online: (() => { let n = 0; live.each(() => { n++; }); return n; })(), data: cfg.dataDir, backup: copies.state, turn: !!cfg.turn.keyId, gifs: gifs.isKey(cfg.klipy), restart: !!process.send });
+  const hostInfo = () => ({ host: true, url: cfg.url || publicUrl, port: server.address()?.port || cfg.port, node: process.version, up: process.uptime(), mem: process.memoryUsage().rss, online: (() => { let n = 0; live.each(() => { n++; }); return n; })(), data: cfg.dataDir, backup: copies.state, turn: !!cfg.turn.keyId, meeting: meeting.state, gifs: gifs.isKey(cfg.klipy), restart: !!process.send });
   const secure = (req) => cfg.url.startsWith('https:') || (local(req) && String(req.headers['x-forwarded-proto'] || '').startsWith('https'));
   const originOf = (req) => cfg.url || `${secure(req) ? 'https' : 'http'}://${req.headers.host}`;
   function sameOrigin(req) {
@@ -147,7 +149,15 @@ function createServer(cfg = loadConfig(), { onRestart = () => process.exit(RESTA
   async function outside(req, res, m, p, url) {
     const ip = ipOf(req);
     if (m === 'GET' && p === 'config') {
-      json(res, 200, { firebase: cfg.firebase, emulator: cfg.emulator, ready: !!(cfg.firebase.apiKey && cfg.firebase.projectId), open: social.isOpen(), empty: !db.get('SELECT 1 FROM users'), signup: cfg.signupUrl || '', version: VERSION });
+      json(res, 200, { firebase: cfg.firebase, emulator: cfg.emulator, ready: !!(cfg.firebase.apiKey && cfg.firebase.projectId), open: social.isOpen(), empty: !db.get('SELECT 1 FROM users'), signup: cfg.signupUrl || '', version: VERSION, id: meeting.id, at: originOf(req) });
+      return true;
+    }
+    // o app confere se é mesmo o Bismuto de antes, sem precisar entrar
+    if (m === 'GET' && p === 'prova') {
+      allow('proof', ip, 240, 600);
+      const c = url.searchParams.get('c') || '';
+      if (!/^[\w-]{20,64}$/.test(c)) throw fail(400, 'Pedido inválido');
+      json(res, 200, meeting.prove(String(req.headers.host || ''), c));
       return true;
     }
     if (m === 'GET' && p.startsWith('invite/')) {
@@ -221,6 +231,7 @@ function createServer(cfg = loadConfig(), { onRestart = () => process.exit(RESTA
     const before = num(url.searchParams.get('before'));
 
     if (is('GET', 'me')) return ok(social.self(s.u));
+    if (is('GET', 'ponto')) return ok({ ...meeting.card(), by: db.get('SELECT name FROM users WHERE admin = 1 AND banned = 0 ORDER BY created LIMIT 1')?.name || '' });
     if (is('PUT', 'me')) return ok(social.updateMe(me, body));
     if (is('GET', 'me', 'export')) return ok(social.exportMe(me));
     if (is('GET', 'home')) return ok({ stories: social.storyTray(me), tags: social.trending(me), people: social.suggest(me) });
@@ -362,6 +373,7 @@ function createServer(cfg = loadConfig(), { onRestart = () => process.exit(RESTA
   let closing = null;
   function close() {
     return (closing ||= (async () => {
+      meeting.close();
       live.close();
       chat.close();
       await new Promise((r) => { server.close(r); server.closeAllConnections(); });
@@ -371,10 +383,12 @@ function createServer(cfg = loadConfig(), { onRestart = () => process.exit(RESTA
   function setPublicUrl(url) {
     if (!/^https:\/\/[\w.-]+$/.test(url) || url === publicUrl) return;
     publicUrl = url;
+    meeting.publish(cfg.url || publicUrl);
     live.each((u) => live.send(u, { t: 'site', url: cfg.url || publicUrl }));
   }
+  if (cfg.url) meeting.publish(cfg.url);
   return {
-    cfg, server, db, social, chat, live, close, firstInvite, setPublicUrl,
+    cfg, server, db, social, chat, live, meeting, close, firstInvite, setPublicUrl,
     listen: () => new Promise((ok, no) => { server.once('error', no); server.listen(cfg.port, cfg.host, () => ok(server.address().port)); }),
   };
 }

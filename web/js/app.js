@@ -255,6 +255,7 @@ const BzApp = (() => {
   async function check() { try { const me = await api('GET', 'me'); S.me = me; shell(); setBadge('notifs', me.unseen); } catch { /* sem conexão: tenta de novo quando voltar */ } }
   async function enter(me) {
     S.me = me;
+    if (bz.native && bz.native.entered) bz.native.entered();
     badges = { notifs: 0, chat: 0 };
     BzMotion.away($('#boot'));
     $('#app').classList.remove('hidden');

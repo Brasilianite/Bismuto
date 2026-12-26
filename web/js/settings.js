@@ -266,6 +266,7 @@ const BzSettings = (() => {
     return [
       ['Endereço', h.url ? `<code>${esc(h.url)}</code>` : 'Só neste computador'], ['Porta', `<code>${h.port}</code>`], ['Ligado há', up], ['Pessoas conectadas', h.online], ['Memória', `${Math.round(h.mem / 1048576)} MB`],
       ['Node', `<code>${esc(h.node)}</code>`], ['Dados', `<code>${esc(h.data)}</code>`], ['Cópia', h.backup && h.backup.dir ? (h.backup.error ? esc(h.backup.error) : at ? (at === 'agora' ? 'Feita agora' : `Feita há ${at}`) : 'Fazendo a primeira') : 'Desligada'],
+      ['Ponto de encontro', { ligado: 'Ligado: o app dos outros acha o endereço novo sozinho', esperando: 'Esperando o endereço do túnel', erro: 'Não consegui guardar o endereço. O README mostra como ligar no Firebase', desligado: 'Desligado' }[h.meeting] || 'Desligado'],
       ['TURN', h.turn ? 'Ligado' : 'Desligado: em algumas redes a chamada não conecta'], ['Busca de GIFs', h.gifs ? 'Ligada' : 'Falta a chave no <code>.env</code>'],
     ].map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
   };

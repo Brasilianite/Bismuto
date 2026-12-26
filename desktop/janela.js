@@ -7,7 +7,7 @@ if (location.protocol === 'file:') {
     list: () => ipcRenderer.invoke('telas'),
     pick: (id, sound) => ipcRenderer.send('tela', id, !!sound),
     sound: () => ipcRenderer.invoke('telas-som'),
-    retry: (enter) => ipcRenderer.invoke('tentar', !!enter),
+    retry: (enter) => ipcRenderer.invoke('tentar', enter === 'agora' ? enter : !!enter),
     host: () => ipcRenderer.invoke('casa'),
     hostOn: () => ipcRenderer.invoke('ligar'),
     update: () => ipcRenderer.send('atualizar'),
@@ -20,6 +20,8 @@ if (location.protocol === 'file:') {
 } else if (window.top === window) {
   contextBridge.exposeInMainWorld('bismuto', {
     version: ipcRenderer.sendSync('versao'),
+    site: () => ipcRenderer.sendSync('site'), // o endereço de verdade: o da página é o da ponte
+    entered: () => ipcRenderer.send('entrou'),
     update: () => ipcRenderer.send('atualizar'),
     host: () => ipcRenderer.invoke('casa-ver'),
     hostDo: (what) => ipcRenderer.invoke('casa-fazer', String(what)),

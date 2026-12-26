@@ -47,6 +47,16 @@ O Firebase só confere quem está entrando. Publicações e conversas nunca pass
 3. Em **Configurações do projeto**, crie um **app da Web** e copie `apiKey`, `authDomain`, `projectId` e `appId` pro `bismuto.config.json`. Esses quatro não são segredo: toda página com Firebase mostra os seus.
 4. Em **Authentication**, **Configurações**, **Domínios autorizados**, coloque o endereço do seu Bismuto (ex.: `bismuto.seudominio.com`). Sem isso o botão do Google não funciona por ele.
 
+### Ponto de encontro (pra quem usa o endereço de teste)
+
+O endereço de teste muda toda vez que o Bismuto liga. Com o ponto de encontro, o servidor deixa o endereço atual no Firestore do seu projeto e o app de quem já entrou acha ele sozinho, com o mesmo login e as mesmas conversas.
+
+1. No Firebase, em **Firestore Database**, crie o banco `(default)` no modo de produção. O plano grátis serve.
+2. Em **Regras**, cole o conteúdo de `firestore.rules` e publique.
+3. Deixe o login por **E-mail/senha** ligado: o servidor cria uma conta só dele (`ponto-...@bismuto.invalid`) pra poder gravar. Não apague ela em **Authentication**.
+
+O endereço vai cifrado e assinado, e a chave só chega a quem tem conta no seu Bismuto. Quem for removido ainda consegue descobrir o endereço, mas não entrar. Vale pro app de computador: no navegador, só um domínio próprio mantém tudo igual.
+
 ## Colocar na internet com o Cloudflare Tunnel
 
 O servidor só escuta no próprio computador. Quem leva pra internet é o `cloudflared`, com https e sem abrir porta no roteador.

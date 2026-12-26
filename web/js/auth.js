@@ -190,7 +190,7 @@ const BzAuth = (() => {
     clearInterval(poll);
     let d;
     try { d = await api('POST', 'device'); } catch (e) { frame(`<h2>Entrar</h2><p class="muted">${esc(e.message)}</p><button type="button" data-app>Tentar de novo</button>`); return; }
-    const url = `${location.origin}/entrar-no-app?c=${d.code}`;
+    const url = `${cfg.at || location.origin}/entrar-no-app?c=${d.code}`;
     frame(`<h2>Entrar pelo navegador</h2><p class="muted">Abri uma página no seu navegador. Entre por lá e confira se o código é este:</p><div class="g-code">${esc(d.code)}</div><button type="button" data-open>${I.globe}Abrir de novo</button><div class="g-links"><button type="button" class="link" data-to="login">Entrar com e-mail e senha</button></div>`);
     $('[data-open]', el).onclick = () => window.open(url);
     window.open(url);

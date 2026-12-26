@@ -8,6 +8,9 @@ const fs = require('fs');
 const path = require('path');
 const { createNotices } = require('./aviso');
 const { createHost } = require('./servidor');
+const { createBridge } = require('./ponte');
+const { move } = require('./mudanca');
+const meeting = require('./encontro');
 
 const TELA = path.join(__dirname, 'tela', 'index.html');
 const CFG = path.join(app.getPath('userData'), 'bismuto.json');
@@ -22,7 +25,13 @@ let tray = null;
 const tell = createNotices({ owner: () => win, icon: ICON, back: () => color('--panel', '#202635') });
 let quitting = false;
 let unread = 0;
-const home = () => (cfg.url ? new URL(cfg.url).origin : '');
+/*
+ * Onde a página abre. Um Bismuto que sabe provar quem é (cfg.id) abre pela ponte, num endereço que não muda; cfg.url é por onde
+ * se chega nele agora. Um servidor antigo, sem id, abre direto no endereço dele.
+ */
+const bridge = createBridge({ down: () => hunt() });
+const originOf = (url) => { try { return new URL(url).origin; } catch { return ''; } };
+const home = () => (cfg.id ? bridge.origin(cfg.id) : originOf(cfg.url));
 const isHome = (url) => { try { return !!home() && new URL(url).origin === home(); } catch { return false; } };
 const fromHome = (e) => isHome(e.senderFrame?.url);
 const fromTela = (e) => !!e.senderFrame?.url.startsWith('file:');
@@ -45,18 +54,85 @@ async function ask(base, ms = 12000) {
   } catch { return null; }
 }
 const projectOf = (j) => j?.firebase?.projectId || '';
-/** O endereço guardado, se ainda responde. O do túnel de teste muda toda vez: se o Bismuto está neste computador, fica com o daqui. */
-async function find() {
-  const here = home() === new URL(local()).origin ? Promise.resolve(null) : ask(local(), 2500);
-  const j = await ask(cfg.url);
-  if (j) { if (projectOf(j) !== cfg.project) save({ project: projectOf(j) }); return cfg.url; }
-  const near = await here;
-  if (!near || (cfg.project && cfg.project !== projectOf(near))) return '';
-  save({ url: local(), project: projectOf(near) });
-  return local();
+/** Quem está em `base`: { url, id, project }, ou null. Quem diz ter um id e não prova não é ninguém. */
+async function who(base, ms) {
+  const j = await ask(base, ms);
+  if (!j) return null;
+  if (j.id && !(await meeting.prove(base, j.id, ms))) return null;
+  return { url: base, id: j.id || '', project: projectOf(j) };
+}
+let asked = { at: 0, n: 0 }; // o plano grátis do Firestore tem limite de leituras por dia: quem espera muito pergunta menos
+async function atMeeting(now) {
+  if (!cfg.ponto?.doc || cfg.ponto.id !== cfg.id) return null;
+  if (!now && Date.now() - asked.at < (asked.n < 20 ? 15000 : 120000)) return null;
+  asked = { at: Date.now(), n: asked.n + 1 };
+  const m = await meeting.meet(cfg.ponto);
+  if (!m || m.at < (cfg.ponto.at || 0)) return null; // mais velho que o último que eu vi: alguém repetiu um antigo
+  const w = await who(m.url);
+  if (w?.id !== cfg.id) return null;
+  save({ ponto: { ...cfg.ponto, at: m.at } });
+  return w;
+}
+/** O último Bismuto: no endereço guardado, neste computador ou no que estiver no ponto de encontro. */
+async function find(now) {
+  const near = cfg.url === local() ? null : who(local(), 2500);
+  const far = await who(cfg.url);
+  if (far && (!cfg.id || far.id === cfg.id)) return far;
+  const n = await near;
+  if (n && (cfg.id ? n.id === cfg.id : !cfg.project || n.project === cfg.project)) return n;
+  return cfg.id ? atMeeting(now) : null;
 }
 let finding = null;
-const locate = () => (finding ||= find().finally(() => { finding = null; }));
+let found = { at: 0, w: null }; // o que a última procura achou: quem entra logo depois não procura tudo de novo
+const locate = (now) => (finding ||= find(now).then((w) => { found = { at: Date.now(), w }; return w; }).finally(() => { finding = null; }));
+/** Passa a usar o Bismuto `w` e devolve onde a página abre. Login e conversas vão junto quando esse lugar muda. */
+let using = Promise.resolve();
+const use = (w) => (using = using.catch(() => {}).then(() => enter(w)));
+async function enter(w) {
+  asked = { at: 0, n: 0 };
+  if (!w.id) { save({ url: w.url, id: '', project: w.project }); return w.url; }
+  const port = await bridge.start(cfg.ponte || 47810);
+  const to = bridge.set(w.id, w.url);
+  let from = cfg.dados?.[w.id] || '';
+  if (!from && !cfg.id && cfg.url) {
+    // vinha de um Bismuto sem id. No mesmo endereço, ou neste computador, é ele; noutro, só a pessoa sabe dizer
+    const old = originOf(cfg.url);
+    if (old === originOf(w.url) || (w.url === local() && cfg.project === w.project)) from = old;
+    else if (cfg.project === w.project && await tell({ icon: 'pergunta', title: 'É o mesmo Bismuto de antes?', text: `O endereço mudou de\n${new URL(cfg.url).host}\npra\n${new URL(w.url).host}\n\nSe for, seu login e suas conversas vão junto. Só confirme se foi quem hospeda o seu Bismuto que te passou ele.`, buttons: ['É o mesmo', 'Não é'], cancel: 1 }) === 0) from = old;
+  }
+  if (from && from !== to) {
+    try { await move(from, to); } catch (e) {
+      console.error('[mudança]', e.message);
+      if (!cfg.id && from === originOf(w.url)) { save({ url: w.url, project: w.project }); return w.url; } // ainda dá pra abrir como antes
+      throw new Error('Não consegui levar seu login e suas conversas pro endereço novo. Feche o app e abra de novo');
+    }
+  }
+  save({
+    url: w.url, id: w.id, project: w.project, ponte: port, dados: { ...cfg.dados, [w.id]: to },
+    ponto: cfg.ponto?.id === w.id ? cfg.ponto : undefined,
+    entrada: cfg.entrada && from && cfg.entrada.em === from ? { ...cfg.entrada, em: to } : cfg.entrada,
+  });
+  return to + '/';
+}
+/** A ponte não achou ninguém do outro lado: procura o endereço novo sem tirar a pessoa da página. */
+let hunted = 0;
+async function hunt() {
+  if (opening || finding || Date.now() - hunted < 3000) return;
+  hunted = Date.now();
+  const w = await locate();
+  if (w && w.id && w.id === cfg.id && w.url !== cfg.url) await use(w).catch(() => {});
+}
+/** Depois de entrar, guarda o cartão do ponto de encontro. Logo que o servidor liga ele pode ainda não ter um. */
+let carding = null;
+async function getCard(tries = 0) {
+  clearTimeout(carding);
+  const id = cfg.id;
+  if (!id) return;
+  const c = await session.defaultSession.fetch(home() + '/api/ponto', { credentials: 'include' }).then((r) => (r.ok ? r.json() : null)).then((j) => meeting.card(j, id), () => null);
+  if (cfg.id !== id) return;
+  if (c) save({ ponto: { ...c, doc: c.doc || (cfg.ponto?.doc ?? ''), at: cfg.ponto?.at || 0 } });
+  if (!c?.doc && tries < 20) carding = setTimeout(() => getCard(tries + 1), 60000);
+}
 // ---------- hospedar neste computador ----------
 const LOG = path.join(app.getPath('userData'), 'servidor.log');
 const host = createHost({ log: LOG, answers: () => ask(local(), 2500), changed: () => { if (tray) drawTray(); } });
@@ -88,10 +164,12 @@ async function leave() {
 
 let opening = null;
 /** Abre o Bismuto, ou a tela de sem conexão, que fica tentando. Só uma tentativa por vez. */
-const open = (quiet = false) => (opening ||= (async () => {
+const open = (quiet = false, now = false) => (opening ||= (async () => {
   if (!quiet) await win?.loadFile(TELA, { query: { abrindo: '1' } }).catch(() => {});
   if (host.starting && cfg.url === local()) await host.starting.catch(() => {}); // ligou junto com o app
-  const url = await locate();
+  const w = found.w && Date.now() - found.at < 8000 ? found.w : await locate(now);
+  found = { at: 0, w: null };
+  const url = w && await use(w).catch((e) => { tell({ icon: 'erro', title: 'Não consegui entrar', text: e.message }); return ''; });
   if (!win) return false;
   if (url) win.loadURL(url).catch(() => {}); // a falha chega em did-fail-load
   else if (!quiet) win.loadFile(TELA, { query: { falha: '1', url: cfg.url } }).catch(() => {});
@@ -324,6 +402,8 @@ ipcMain.on('tela', (e, id, sound) => { if (picker(e)) picking.done(id, sound ===
 
 // ---------- conversa com a página ----------
 ipcMain.on('versao', (e) => { e.returnValue = app.getVersion(); });
+ipcMain.on('site', (e) => { e.returnValue = fromHome(e) ? originOf(cfg.url) : ''; });
+ipcMain.on('entrou', (e) => { if (fromHome(e)) getCard(); });
 ipcMain.on('contador', (e, n) => { if (fromHome(e)) setBadge(n); });
 ipcMain.on('mostrar', (e) => { if (fromHome(e)) show(); });
 /*
@@ -339,7 +419,7 @@ ipcMain.handle('entrada', async (e) => {
   try { login = JSON.parse(safeStorage.decryptString(Buffer.from(cfg.entrada.dados, 'base64'))); } catch { save({ entrada: undefined }); return null; } // de outro computador
   if (cfg.entrada.em !== at) {
     if (refused.has(at)) return null;
-    const yes = await tell({ icon: 'pergunta', title: 'Usar suas credenciais aqui?', text: `Você guardou a entrada de ${login.mail} em outro endereço, e este é novo:\n${new URL(at).host}\n\nSó use se foi quem hospeda o seu Bismuto que te passou ele.`, buttons: ['Usar aqui', 'Agora não'] }) === 0;
+    const yes = await tell({ icon: 'pergunta', title: 'Usar suas credenciais aqui?', text: `Você guardou a entrada de ${login.mail} em outro endereço, e este é novo:\n${new URL(cfg.url).host}\n\nSó use se foi quem hospeda o seu Bismuto que te passou ele.`, buttons: ['Usar aqui', 'Agora não'] }) === 0;
     if (!yes || home() !== at || !fromHome(e)) { refused.add(at); return null; }
     save({ entrada: { ...cfg.entrada, em: at } });
   }
@@ -360,15 +440,17 @@ ipcMain.on('barra', (e, isDark, mouse, look) => {
   paint();
 });
 /** O último Bismuto em que a pessoa entrou, pra tela de sem conexão. */
-ipcMain.handle('ultimo', (e) => (fromTela(e) && cfg.url ? { host: new URL(cfg.url).host, here: cfg.url === local(), seen: cfg.seen || 0, auto: cfg.auto !== false } : null));
+ipcMain.handle('ultimo', (e) => (fromTela(e) && cfg.url ? { host: new URL(cfg.url).host, name: cfg.ponto?.by || '', meet: !!cfg.ponto?.doc, here: cfg.url === local(), seen: cfg.seen || 0, auto: cfg.auto !== false } : null));
 ipcMain.handle('casa', (e) => (fromTela(e) ? { set: !!cfg.casa, version: app.getVersion() } : null));
 /** Liga o Bismuto daqui e entra nele. Quem hospeda usa o endereço deste computador, que não muda. */
 ipcMain.handle('ligar', async (e) => {
   if (!fromTela(e)) return { error: 'Não permitido' };
   try {
     if (!(await hostOn())) return {}; // desistiu de escolher a pasta
-    save({ url: local(), project: projectOf(await ask(local())) });
-    win?.loadURL(cfg.url + (host.invite ? 'convite/' + host.invite : '')).catch(() => {});
+    const w = await who(local());
+    if (!w) throw new Error('O Bismuto ligou, mas não respondeu. Tente de novo');
+    const url = await use(w);
+    win?.loadURL(url + (host.invite ? 'convite/' + host.invite : '')).catch(() => {});
     return { ok: true };
   } catch (x) { return { error: x.message }; }
 });
@@ -376,7 +458,7 @@ ipcMain.handle('ligar', async (e) => {
  * Os ajustes de desenvolvedor de quem hospeda por aqui. A página só fala com o servidor deste computador se foi ele que a
  * entregou: aberta de outro Bismuto, ela não vê nem mexe em nada.
  */
-const fromOwn = (e) => fromHome(e) && !!cfg.casa && [local(), host.site].some((u) => { try { return new URL(u).origin === home(); } catch { return false; } });
+const fromOwn = (e) => fromHome(e) && !!cfg.casa && [local(), host.site].some((u) => u && originOf(u) === originOf(cfg.url));
 ipcMain.handle('casa-ver', (e) => (fromOwn(e) ? { state: host.state, dir: cfg.casa, auto: !!cfg.ligar } : null));
 ipcMain.handle('casa-fazer', (e, what) => {
   if (!fromOwn(e)) return;
@@ -389,7 +471,7 @@ let told = false; // já avisei que ele voltou
 /** Procura o Bismuto. Com `enter`, já abre; sem, só diz se ele voltou, e avisa quem está em outra janela. */
 ipcMain.handle('tentar', async (e, enter) => {
   if (!fromTela(e) || !cfg.url) return false;
-  if (enter) return open(true);
+  if (enter) return open(true, enter === 'agora');
   const up = !!(await locate());
   if (up && !told && cfg.auto === false && win && !win.isFocused() && Notification.isSupported()) {
     const n = new Notification({ title: 'O Bismuto voltou', body: 'Toque pra abrir e entrar', icon: path.join(__dirname, 'icon.png') });
@@ -405,11 +487,13 @@ ipcMain.handle('endereco', async (e, text) => {
   try { url = new URL(/^https?:\/\//i.test(text) ? text : (/^(localhost|127\.0\.0\.1)([:/]|$)/i.test(text) ? 'http://' : 'https://') + text); } catch { return { error: 'Confira o endereço' }; }
   if (url.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(url.hostname)) url.protocol = 'https:';
   const here = url.origin === new URL(local()).origin;
-  const [j, near] = await Promise.all([ask(url.origin + '/'), here ? null : ask(local(), 2500)]);
-  if (!j) return { error: 'Não achei um Bismuto nesse endereço. Se ele foi ligado de novo, o endereço mudou: peça o novo' };
+  const [w, near] = await Promise.all([who(url.origin + '/'), here ? null : who(local(), 2500)]);
+  if (!w) return { error: 'Não achei um Bismuto nesse endereço. Se ele foi ligado de novo, o endereço mudou: peça o novo' };
   // o mesmo Bismuto hospedado aqui: o endereço local não muda nunca
-  save({ url: near && projectOf(near) === projectOf(j) ? local() : url.origin + '/', project: projectOf(j) });
-  win.loadURL(cfg.url + (/^\/convite\/[\w-]+$/.test(url.pathname) ? url.pathname.slice(1) : '')).catch(() => {});
+  const same = near && near.id === w.id && near.project === w.project;
+  let to;
+  try { to = await use(same ? near : w); } catch (x) { return { error: x.message }; }
+  win.loadURL(to + (/^\/convite\/[\w-]+$/.test(url.pathname) ? url.pathname.slice(1) : '')).catch(() => {});
   return {};
 });
 

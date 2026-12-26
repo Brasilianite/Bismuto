@@ -57,7 +57,7 @@ label.auto { flex-direction: row; align-items: center; justify-content: space-be
 .auto input::after { content: ""; position: absolute; left: 3px; top: 3px; width: 21px; height: 21px; border-radius: 50%; background: var(--text); transition: transform .18s cubic-bezier(.2, .8, .2, 1); }
 .auto input:checked { background: var(--lima); }
 .auto input:checked::after { transform: translateX(19px); background: var(--floresta); }
-@media (max-height: 760px) { .falha .logo { width: 92px; height: 92px; margin-bottom: 4px; } .falha .logo img { width: 80px; height: 80px; } .falha h1 { font-size: 34px; } }
+@media (max-height: 900px) { .falha .logo { width: 92px; height: 92px; margin-bottom: 4px; } .falha .logo img { width: 80px; height: 80px; } .falha h1 { font-size: 34px; } }
 @media (prefers-reduced-motion: reduce) { #ponto { animation: none; } .auto input, .auto input::after { transition: none; } }
 label { display: flex; flex-direction: column; gap: 6px; font-size: 15px; }
 #trocar { align-self: center; }
