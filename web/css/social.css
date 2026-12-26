@@ -602,11 +602,15 @@ body[data-page="config"] .right { display: none; }
 .ix.on .ix-1 { font-weight: 700; }
 .ix .ix-2.on { color: var(--text); background: var(--hover); }
 .ix mark { background: color-mix(in srgb, var(--lima) 40%, transparent); color: inherit; border-radius: 4px; }
-/* os # são desenho: quem usa leitor de tela ouve só o título */
-.ix-1::before, .cfg-doc h1::before { content: "#"; content: "#" / ""; }
-.ix-2::before, .cfg-doc h2::before { content: "##"; content: "##" / ""; }
-.cfg-doc h3::before { content: "###"; content: "###" / ""; }
-.ix a::before, .cfg-doc :is(h1, h2, h3)::before { flex-shrink: 0; margin-right: .35em; color: var(--brand-text); font-weight: 700; font-size: 1em; -webkit-text-stroke: .03em currentColor; letter-spacing: .07em; }
+/* os # são desenho (--n deles, lado a lado): grosso, com o furo aberto e nítido em qualquer tamanho. Leitor de tela ouve só o título */
+.ix-1, .cfg-doc h1 { --n: 1; }
+.ix-2, .cfg-doc h2 { --n: 2; }
+.cfg-doc h3 { --n: 3; }
+.ix a::before, .cfg-doc :is(h1, h2, h3)::before {
+  content: ""; display: inline-block; flex-shrink: 0; width: calc(var(--n) * .84em); height: .8em; margin-right: .3em; vertical-align: -.06em; background: var(--brand-text);
+  --hash: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 21 20'%3E%3Cpath d='M7.9 2 5.9 18M15.1 2l-2 16M2.9 6.6h15.6M2.1 13.4h15.6' fill='none' stroke='%23000' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E");
+  -webkit-mask: var(--hash) 0 0 / .84em 100% repeat-x; mask: var(--hash) 0 0 / .84em 100% repeat-x;
+}
 .ix a::before { margin-right: 0; }
 .cfg-doc { min-width: 0; }
 .cfg-doc h1 { padding-bottom: 12px; font-size: 34px; line-height: 1.15; border-bottom: 1px solid var(--line-2); }
