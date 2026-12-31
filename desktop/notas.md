@@ -1,16 +1,17 @@
-O Bismuto chegou no Android, e a chamada ficou mais fácil de controlar.
+A voz da chamada ficou mais limpa, e o Bismuto combina mais com o seu tema.
 
 ## O que mudou
 
-- **App pro Android**, com as chamadas, os avisos enquanto ele está aberto e o mesmo login, mesmo quando o endereço muda
-- A janelinha da chamada tem os **botões do Windows na própria faixa**, sem a barra branca em cima
-- **Botão direito em alguém na chamada** abre os volumes: voz, transmissão e os sons que a pessoa toca. No celular, segure o dedo nela
-- Os sons da chamada agora são só **gravações de verdade**, bem mais baixos, e o volume deles tem controle na mesa e em Ajustes. O disco riscado saiu
-- O **mouse do Bismuto muda de cor**: escolha em Ajustes, Aparência
+- A **voz sai mais limpa**: a redução de barulho agora é Forte, Normal ou Desligada, em Ajustes, Chamadas. Volume alto não estoura mais
+- O selo de **Admin** ficou fácil de ler, com um brilho na cor do tema
+- A reação **Brilho** e o **mouse do Bismuto** acompanham o tema. Se você escolheu uma cor pro mouse, ela continua
+- O botão **Ir pro fim** some quando você já está no fim da conversa
+- Os **Ajustes** foram refeitos, com as partes em grupos e um cartão pra cada assunto
 
 ## Pra quem hospeda
 
-- Dá pra ter um **endereço fixo e grátis** no Cloudflare Pages, que abre o seu Bismuto em qualquer navegador e não muda quando o túnel liga de novo. O passo a passo está no README
+- **Atualizar sozinho**, em Administração: o servidor pega a versão nova de madrugada, com ninguém em chamada e com cópia dos dados antes. Vem desligado
+- **Chamadas em qualquer rede**, em Administração: ligue o TURN da Cloudflare, de graça até 1.000 GB por mês, pra quem não consegue conectar
 - Atualize o servidor em Administração pra tudo isso valer
 
 ## Como instalar
@@ -19,13 +20,13 @@ Quem já tem o app recebe o aviso e atualiza por ele. Pra instalar do zero:
 
 No Windows:
 
-1. Baixe o **Bismuto-Setup-1.0.12.exe**, aqui embaixo em Assets.
+1. Baixe o **Bismuto-Setup-1.0.14.exe**, aqui embaixo em Assets.
 2. Abra o arquivo. O Windows pode mostrar um aviso azul, porque o instalador ainda não tem assinatura digital: clique em **Mais informações** e em **Executar assim mesmo**.
 3. Quando o app abrir, cole o link de convite que te mandaram. É por ele que você cria a sua conta.
 
 No Android:
 
-1. Baixe o **Bismuto-1.0.12.apk** pelo celular e abra o arquivo.
+1. Baixe o **Bismuto-1.0.14.apk** pelo celular e abra o arquivo.
 2. Se o Android perguntar, deixe o navegador instalar apps.
 3. Cole o endereço do Bismuto ou o link de convite.
 

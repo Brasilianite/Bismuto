@@ -1,5 +1,19 @@
 # Novidades do Bismuto
 
+## 1.0.14, 31/12/2026
+
+A voz da chamada ficou mais limpa, e o Bismuto combina mais com o seu tema.
+
+- A **voz sai mais limpa**: a redução de barulho agora é Forte, Normal ou Desligada, em Ajustes, Chamadas. Volume alto não estoura mais
+- O selo de **Admin** ficou fácil de ler, com um brilho na cor do tema
+- A reação **Brilho** e o **mouse do Bismuto** acompanham o tema. Se você escolheu uma cor pro mouse, ela continua
+- O botão **Ir pro fim** some quando você já está no fim da conversa
+
+### Pra quem hospeda
+
+- **Atualizar sozinho**, em Administração: o servidor pega a versão nova de madrugada, com ninguém em chamada e com cópia dos dados antes. Vem desligado
+- **Chamadas em qualquer rede**, em Administração: ligue o TURN da Cloudflare, de graça até 1.000 GB por mês, pra quem não consegue conectar
+
 ## 1.0.13, 31/12/2026
 
 Os Ajustes ficaram mais fáceis de achar e de ler.
