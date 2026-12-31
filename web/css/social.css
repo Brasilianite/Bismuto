@@ -381,10 +381,11 @@ a.p-quote:hover { background: var(--hover); }
 .prof-top .status { right: 6px; bottom: 6px; width: 20px; height: 20px; border-width: 3px; }
 .prof-top .ib { border: 1px solid var(--line-2); width: 36px; height: 36px; }
 .prof h1 { margin-top: 4px; font-size: 32px; overflow-wrap: anywhere; }
-.adm { display: inline-flex; align-items: center; gap: 4px; margin-left: 9px; padding: 3px 10px 3px 7px; border-radius: 99px; background: var(--lima); color: var(--floresta); font-size: 13px; font-weight: 700; line-height: 1.2; letter-spacing: 0; vertical-align: middle; white-space: nowrap; }
+.adm { display: inline-flex; align-items: center; gap: 4px; margin-left: 9px; padding: 3px 10px 3px 7px; border-radius: 99px; background: var(--lima); color: var(--floresta); box-shadow: 0 0 0 1px color-mix(in srgb, var(--lima) 45%, transparent), 0 0 14px color-mix(in srgb, var(--lima) 55%, transparent); font-size: 13px; font-weight: 700; line-height: 1.2; letter-spacing: 0; vertical-align: middle; white-space: nowrap; }
 .adm svg { width: 15px; height: 15px; stroke-width: 2.2; }
-.prow .b .adm { display: inline-flex; margin-left: 7px; padding: 1px 8px 1px 5px; font-size: 12px; }
-.prow .adm svg { width: 13px; height: 13px; }
+.prow .b .adm { display: inline-flex; margin-left: 8px; padding: 2px 9px 2px 6px; font-size: 13px; color: var(--floresta); overflow: visible; }
+.prow .b b:has(.adm) { margin: -14px 0; padding: 14px 0; } /* o corte do nome comprido não pega o brilho do selo */
+.prow .adm svg { width: 14px; height: 14px; }
 .tag { display: inline-block; margin-left: 8px; padding: 1px 10px; border-radius: 99px; background: var(--brand-soft); color: var(--brand-text); font-size: 13px; }
 .mood { align-self: flex-start; min-height: 0; padding: 7px 16px; border-radius: 4px 18px 18px 18px; background: var(--brand-soft); color: var(--text); overflow-wrap: anywhere; }
 .mood.add { background: none; border: 1px dashed var(--line-2); color: var(--muted); font-weight: 400; font-size: 14.5px; }
@@ -596,10 +597,8 @@ body[data-page="config"] .right { display: none; }
 .cfg-top { padding: 0 12px; }
 .cfg-top b { display: block; font-size: 26px; line-height: 1.15; }
 .cfg-top small { color: var(--muted); font-size: 14.5px; }
-/* seções em grupos; a aberta fica acesa. Os títulos de dentro só aparecem na busca */
-.ix-g, .ix { display: flex; flex-direction: column; gap: 2px; }
-.ix-g > b { padding: 0 12px 4px; font-size: 14px; color: var(--muted); }
-.ix-g + .ix-g { margin-top: 14px; }
+/* seções em ordem alfabética; a aberta fica acesa. Os títulos de dentro só aparecem na busca */
+.ix { display: flex; flex-direction: column; gap: 2px; }
 .ix a { display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 5px 12px; border-radius: 12px; color: var(--text); text-decoration: none; line-height: 1.2; }
 .ix a:hover { background: var(--hover); }
 .ix-1 { font-size: 16px; }
@@ -692,6 +691,14 @@ body[data-page="config"] .right { display: none; }
 .days button:hover { filter: none; background: var(--hover); }
 .days button.on { border-color: var(--oliva); background: var(--brand-soft); }
 .days img { width: 54px; height: 54px; object-fit: contain; }
+.turn summary { display: flex; align-items: center; gap: 8px; min-height: 44px; list-style: none; cursor: var(--cur-hand, pointer); }
+.turn summary::-webkit-details-marker { display: none; }
+.turn summary svg { width: 18px; height: 18px; color: var(--muted); transition: rotate .2s; }
+.turn[open] summary svg { rotate: 90deg; }
+.turn ol { margin: 4px 0 14px; padding-left: 22px; display: flex; flex-direction: column; gap: 6px; }
+.turn form { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.turn label { display: flex; flex-direction: column; gap: 6px; width: 100%; max-width: 460px; }
+.turn label input { font-size: 16px; }
 #cfgFoot2 { display: none; }
 #vols { margin-top: 10px; }
 :is(#vols, #md-fxvol) .snd-vol span { flex: 0 1 200px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -704,8 +711,7 @@ body[data-page="config"] .right { display: none; }
   .cfg-side { position: static; max-height: none; align-self: stretch; margin-bottom: 16px; }
   .cfg-side nav { flex-flow: row wrap; gap: 6px; overflow: visible; }
   .cfg-top { padding: 0; }
-  #page-config:not(.finding) :is(.ix-g, .ix) { display: contents; }
-  #page-config:not(.finding) .ix-g > b { display: none; }
+  #page-config:not(.finding) .ix { display: contents; }
   .ix a { border: 1px solid var(--line); border-radius: 99px; padding: 5px 14px; font-size: 15px; background: var(--panel); }
   .ix.on a.ix-1 { border-color: var(--oliva); }
   #cfgFoot { display: none; }

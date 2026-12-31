@@ -208,7 +208,7 @@ function mouseLook() {
   const cur = /^#[0-9a-f]{6} #[0-9a-f]{6}$/i.test(cfg.cur || '') ? cfg.cur : '';
   if (cur !== drawn.cur) {
     const [top, low] = cur.split(' ');
-    const art = (file, x, y, or) => `url("data:image/svg+xml,${encodeURIComponent(fs.readFileSync(path.join(__dirname, 'tela', file), 'utf8').replace('#A9D943', top).replace('#A1A60A', low))}") ${x} ${y}, ${or}`;
+    const art = (file, x, y, or) => `url("data:image/svg+xml,${encodeURIComponent(fs.readFileSync(path.join(__dirname, 'tela', file), 'utf8').replace('#F99BD1', top).replace('#36BABA', low))}") ${x} ${y}, ${or}`;
     drawn.cur = cur;
     drawn.set = !cur || { '--cur-arrow': art('seta.svg', 4, 3, 'default'), '--cur-hand': art('mao.svg', 12, 3, 'pointer'), '--cur-text': art('texto.svg', 16, 16, 'text') };
   }

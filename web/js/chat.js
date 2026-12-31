@@ -762,8 +762,19 @@ const BzChat = (() => {
   let stuck = true;
   box.addEventListener('scroll', () => { stuck = atEnd(); }, { passive: true });
   // o campo cresceu, apareceu anexo ou resposta: a conversa encolhe, mas quem estava no fim continua vendo o fim
-  new ResizeObserver(() => { if (stuck && !newer) toEnd(); }).observe(box);
-  for (const ev of ['load', 'loadedmetadata']) box.addEventListener(ev, () => { if (stuck && !newer) toEnd(); }, true);
+  new ResizeObserver(() => { if (stuck && !newer) toEnd(); lookDown(); }).observe(box);
+  /** Dá pra chegar no fim sem rolar: a chamada fechou, uma mensagem sumiu, uma foto carregou. O botão confere em toda mudança. */
+  let looking = 0;
+  function lookDown() {
+    looking ||= requestAnimationFrame(() => {
+      looking = 0;
+      if (!cur || !box.clientHeight) return;
+      if (newer && atEnd()) more('after');
+      renderDown();
+    });
+  }
+  new MutationObserver(lookDown).observe(box, { childList: true, subtree: true });
+  for (const ev of ['load', 'loadedmetadata']) box.addEventListener(ev, () => { if (stuck && !newer) toEnd(); lookDown(); }, true);
   // formato que o app não sabe abrir (ex.: vídeo HEVC de iPhone): vira arquivo pra baixar
   box.addEventListener('error', (e) => {
     const f = e.target.dataset && e.target.dataset.f && msgs.flatMap((m) => m.files).find((x) => x.id === e.target.dataset.f);

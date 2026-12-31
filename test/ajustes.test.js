@@ -46,3 +46,19 @@ test('os controles do servidor só abrem no computador que hospeda, pra quem adm
   assert.equal((await ana.api('POST', 'admin/host', { do: 'backup' })).host, true);
   await assert.rejects(ana.api('POST', 'admin/host', { do: 'restart' }), (e) => e.status === 400); // ninguém ligaria ele de novo
 });
+
+test('cada tema tem o seu mouse, com cores do próprio tema', () => {
+  const css = fs.readFileSync(path.join(ROOT, 'web', 'css', 'base.css'), 'utf8');
+  for (const t of BzThemes.LIST) {
+    const own = css.split(`[data-theme="${t.id}"] {`)[1].split('}')[0].toLowerCase();
+    for (const c of t.cur) assert.ok(own.includes(c.toLowerCase()), `${t.name}: ${c}`);
+  }
+  assert.equal(new Set(BzThemes.LIST.map((t) => t.cur.join())).size, BzThemes.LIST.length, 'nenhum repetido');
+  const el = { dataset: {}, style: { setProperty() {}, removeProperty() {} }, toggleAttribute() {}, querySelectorAll: () => [], querySelector: () => null };
+  BzThemes.apply('rubi', '', el);
+  assert.equal(el.dataset.cur, BzThemes.get('rubi').cur.join(' '));
+  BzThemes.mouseColor = '#3072c1';
+  BzThemes.apply('rubi', '', el);
+  assert.notEqual(el.dataset.cur, BzThemes.get('rubi').cur.join(' '), 'a cor escolhida ganha da do tema');
+  BzThemes.mouseColor = '';
+});
