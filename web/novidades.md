@@ -1,5 +1,13 @@
 # Novidades do Bismuto
 
+## 1.0.13, 31/12/2026
+
+Os Ajustes ficaram mais fáceis de achar e de ler.
+
+- As partes agora ficam **em grupos** no menu, e cada assunto tem o seu cartão
+- Os títulos ganharam a **cerquilha na cor do tema**, e as chaves ficam antes do nome
+- Os temas aparecem todos juntos, dos escuros pros claros
+
 ## 1.0.12, 26/12/2026
 
 O Bismuto chegou no Android, e a chamada ficou mais fácil de controlar.
