@@ -93,7 +93,9 @@
               <span class="av-meter" id="avMeter"><i id="avLevel"></i></span>
               <input type="range" min="0" max="90" data-av="gate" />
               <small class="muted">Fale normalmente e deixe a marca logo abaixo da sua voz. O que ficar cinza não é transmitido.</small></label>
-            <label class="inline"><input type="checkbox" class="sw" data-av="noise" /> Reduzir o barulho de fundo</label>
+            <label>Reduzir o barulho de fundo <select data-av="noise">
+                <option value="strong">Forte</option><option value="normal">Normal</option><option value="off">Desligado</option></select>
+              <small class="muted" id="avNoise"></small></label>
             <div class="inline av-try"><button type="button" class="small ghost" id="avMic">Testar microfone</button><span class="muted">Fale e veja a barra acima se mexer.</span></div>
             <h3>Saída <button type="button" class="small ghost" id="avTest">Testar o som</button></h3>
             <label>Alto-falante ou fone <select data-av="outId"></select></label>

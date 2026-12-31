@@ -2,74 +2,130 @@
  * Microfone, saída de som e câmera: escolha do aparelho, volumes e sensibilidade.
  * Os ajustes ficam em S.cfg.call e valem pra chamada; o áudio gravado no chat usa o mesmo microfone e volume.
  *
- *   microfone -> volume -> (medidor) -> atraso curto -> porta -> quem ouve
+ *   microfone -> volume -> grave demais sai -> rede neural (noise-worklet.js, na supressão forte) -> limpeza (voz.js) -> quem ouve
  *
- * A porta é a sensibilidade: fecha enquanto o som não passa da marca. O atraso deixa ela abrir antes da primeira sílaba.
+ * A limpeza abaixa o chiado entre as falas, faz a sensibilidade e não deixa o volume estourar.
  */
 window.BzDevices = (() => {
   const conf = () => S.cfg.call;
-  const HOLD = 400; // continua aberta entre uma palavra e outra
-  const pct = (rms) => Math.max(0, Math.min(100, (20 * Math.log10(rms || 1e-9) + 70) / 0.6)); // -70 dB = 0, -10 dB = 100
-  const audioOpt = () => ({ deviceId: conf().micId ? { ideal: conf().micId } : undefined, echoCancellation: true, noiseSuppression: conf().noise !== false, autoGainControl: true });
-  const grab = async () => {
+  // nos ajustes antigos era uma chave: desligada continua desligada, ligada vira a forte
+  const noise = () => (conf().noise === false ? 'off' : ['off', 'normal'].includes(conf().noise) ? conf().noise : 'strong');
+  let weak = false; // este aparelho não deu conta da rede: fica com a do navegador até a pessoa escolher de novo
+  let brain = null; // o arquivo da rede, baixado uma vez só
+  const loadBrain = () => (brain ||= fetch('/vendor/rnnoise.wasm').then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); }).catch((e) => { brain = null; throw e; }));
+  const audioOpt = (native) => ({ deviceId: conf().micId ? { ideal: conf().micId } : undefined, echoCancellation: true, noiseSuppression: native, autoGainControl: true });
+  const grab = async (native) => {
     try {
-      return await navigator.mediaDevices.getUserMedia({ audio: audioOpt() });
+      return await navigator.mediaDevices.getUserMedia({ audio: audioOpt(native) });
     } catch (e) {
       // o aparelho escolhido pode estar preso em outro programa: tenta o padrão do aparelho
       if (!conf().micId || e.name === 'NotAllowedError') throw e;
-      return navigator.mediaDevices.getUserMedia({ audio: { ...audioOpt(), deviceId: undefined } });
+      return navigator.mediaDevices.getUserMedia({ audio: { ...audioOpt(native), deviceId: undefined } });
     }
   };
   const tidy = (label) => label.replace(/^(Default|Communications|Padrão|Comunicações) - /, '').replace(/ \([0-9a-f]{4}:[0-9a-f]{4}\)$/i, '');
   const halt = (s) => s.getTracks().forEach((t) => t.stop());
 
+  function voiceContext() {
+    // 48 mil é a medida da chamada: com fone Bluetooth o padrão cai pra 16 mil e a voz sai abafada.
+    // O Firefox não junta medidas diferentes, então lá fica a do aparelho.
+    try { if (!/Firefox/.test(navigator.userAgent)) return new AudioContext({ latencyHint: 0.04, sampleRate: 48000 }); } catch {}
+    return new AudioContext({ latencyHint: 0.04 });
+  }
   /** Abre o microfone. `stream` nunca muda, nem trocando de aparelho no meio: quem está ouvindo não percebe corte. */
   async function openMic({ gate = false } = {}) {
-    let raw = await grab();
-    const ctx = new AudioContext();
-    const out = ctx.createMediaStreamDestination();
+    // um fôlego de 40 ms: com o computador ocupado (jogo, transmissão), o bloco curto do padrão falha e vira estalo
+    const ctx = voiceContext();
+    let plain = false; // a rede não abriu neste microfone
+    const strong = () => noise() === 'strong' && !weak && !plain && ctx.sampleRate === 48000 && !!ctx.audioWorklet;
+    const native = () => noise() !== 'off' && !strong(); // as duas juntas estragam a voz
+    let raw;
+    let cur = native(); // como o microfone aberto está
+    try { raw = await grab(cur); } catch (e) { ctx.close(); throw e; }
+    const out = new MediaStreamAudioDestinationNode(ctx, { channelCount: 1 });
     const vol = ctx.createGain();
-    const an = Object.assign(ctx.createAnalyser(), { fftSize: 1024 });
-    const delay = ctx.createDelay(1);
-    const door = ctx.createGain();
-    delay.delayTime.value = gate ? 0.05 : 0;
-    vol.connect(an);
-    vol.connect(delay).connect(door).connect(out);
+    const low = new BiquadFilterNode(ctx, { type: 'highpass', frequency: 80 }); // tranco na mesa, vento, rede elétrica
+    vol.connect(low);
+    let door = null;
+    try {
+      await ctx.audioWorklet.addModule('/js/voz.js');
+      door = new AudioWorkletNode(ctx, 'voz', { numberOfOutputs: 1, outputChannelCount: [1], channelCount: 1, channelCountMode: 'explicit' });
+      low.connect(door).connect(out);
+      door.port.onmessage = (e) => { mic.level = e.data.level; mic.open = e.data.open; if (mic.level > 3) mic.heard = true; };
+      door.onprocessorerror = () => { door.disconnect(); low.connect(out); mic.open = mic.heard = true; };
+    } catch { low.connect(out); } // navegador sem isso: a voz vai sem a limpeza
     let src = null;
     let closed = false;
-    let openAt = 0;
-    const buf = new Float32Array(1024);
-    const mic = { stream: out.stream, level: 0, heard: false, /* já captou algum som */ get name() { return tidy(raw.getTracks()[0].label); }, open: true, apply, swap, close };
+    let net = null;
+    let turn = 0;
+    /** Põe ou tira a rede do caminho, conforme o ajuste. Se ela falhar, o microfone reabre com a supressão do navegador. */
+    async function tune() {
+      if (!strong()) {
+        if (!net) return;
+        low.disconnect();
+        net.disconnect();
+        net.port.postMessage('fim');
+        net = null;
+        low.connect(door || out);
+        return;
+      }
+      if (net) return;
+      let node = null;
+      try {
+        const [wasm] = await Promise.all([loadBrain(), ctx.audioWorklet.addModule('/js/noise-worklet.js')]);
+        if (closed || net || !strong()) return;
+        node = new AudioWorkletNode(ctx, 'bz-noise', { numberOfOutputs: 1, outputChannelCount: [1], channelCount: 1, channelCountMode: 'explicit', processorOptions: { wasm } });
+        await new Promise((ok, no) => {
+          node.port.onmessage = ok;
+          node.onprocessorerror = no;
+          setTimeout(no, 5000);
+          node.connect(door || out); // sem ligar em nada, alguns navegadores nem começam
+          ctx.resume();
+        });
+        if (closed || net || !strong()) { node.disconnect(); node.port.postMessage('fim'); return; }
+      } catch {
+        if (node) node.disconnect();
+        if (closed || !strong()) return;
+        plain = true;
+        return swap();
+      }
+      const drop = () => { if (net === node) { weak = true; paintNoise(); swap().catch(() => {}); } };
+      node.port.onmessage = (e) => { if (e.data === 'slow') drop(); };
+      node.onprocessorerror = drop;
+      net = node;
+      low.disconnect();
+      low.connect(net);
+      apply();
+    }
+    const mic = { stream: out.stream, level: 0, heard: !door, /* já captou algum som */ get name() { return tidy(raw.getTracks()[0].label); }, open: true, get strong() { return !!net; }, apply, swap, close };
     function plug() {
       src = ctx.createMediaStreamSource(raw);
       src.connect(vol);
       const mine = raw;
       raw.getTracks()[0].onended = () => { if (!closed && raw === mine) swap().catch(() => {}); }; // tiraram o fone: vai pro que sobrou
     }
-    function apply() { vol.gain.value = (conf().micVol ?? 100) / 100; }
+    function apply() {
+      vol.gain.value = (conf().micVol ?? 100) / 100;
+      if (door) door.port.postMessage({ gate: gate ? conf().gate || 0 : 0, clean: noise() === 'normal' || (noise() === 'strong' && !net) }); // com a rede o fundo já sai limpo
+    }
     async function swap() {
-      const next = await grab();
-      if (closed) return halt(next);
+      const mine = ++turn;
+      const want = native();
+      if (want !== cur) halt(raw); // com o antigo ainda aberto, o Chrome ignora a troca da supressão
+      const next = await grab(want);
+      if (closed || mine !== turn) return halt(next);
       src.disconnect();
       halt(raw);
       raw = next;
+      cur = want;
       plug();
+      await tune();
+      apply();
     }
-    const timer = setInterval(() => {
-      an.getFloatTimeDomainData(buf);
-      let sum = 0;
-      for (const x of buf) sum += x * x;
-      mic.level = pct(Math.sqrt(sum / buf.length));
-      if (mic.level > 3) mic.heard = true;
-      const min = gate ? conf().gate || 0 : 0;
-      if (mic.level >= min) openAt = Date.now();
-      const open = !min || Date.now() - openAt < HOLD;
-      if (open !== mic.open) door.gain.setTargetAtTime(open ? 1 : 0, ctx.currentTime, open ? 0.005 : 0.04);
-      mic.open = open;
-    }, 30);
     function close() {
       closed = true;
-      clearInterval(timer);
+      if (door) door.port.postMessage('fim');
+      if (net) net.port.postMessage('fim');
       halt(raw);
       halt(out.stream);
       ctx.close();
@@ -77,6 +133,7 @@ window.BzDevices = (() => {
     apply();
     plug();
     ctx.resume();
+    await Promise.race([tune(), new Promise((ok) => setTimeout(ok, 1500))]); // internet lenta: a voz já vai, e a rede entra quando chegar
     return mic;
   }
   // câmera de mentira: a do celular ligado ao Windows ou a de um programa. O Windows costuma pôr ela na frente da do computador
@@ -155,8 +212,11 @@ window.BzDevices = (() => {
       $(`[data-av=${k}]`, box).value = v;
       $(`[data-n=${k}]`, box).textContent = k === 'gate' ? (v ? `corta abaixo de ${v}%` : 'sempre aberto') : v + '%';
     }
-    $('[data-av=noise]', box).checked = conf().noise !== false;
+    $('[data-av=noise]', box).value = noise();
+    paintNoise();
   }
+  const NOISE = { strong: 'Uma rede neural separa a sua voz do resto, mesmo com muito barulho. Usa um pouco mais do processador.', normal: 'A do próprio navegador, mais leve. Boa pra barulho baixo e constante.', off: 'O som vai como o microfone capta. Boa pra tocar música.' };
+  function paintNoise() { $('#avNoise', box).textContent = weak && noise() === 'strong' ? 'Este aparelho não deu conta da forte, então a normal está no lugar. Escolha de novo pra tentar outra vez.' : NOISE[noise()]; }
   function meter() {
     if (box.parentElement !== home && !dlg.open) goHome();
     if (own && box.parentElement === home && (!box.offsetParent || Date.now() > testUntil)) release();
@@ -222,9 +282,10 @@ window.BzDevices = (() => {
   async function change(e) {
     const k = e.target.dataset.av;
     if (!k) return;
-    const value = k === 'noise' ? e.target.checked : k in NUM ? Number(e.target.value) : e.target.value;
+    const value = k in NUM ? Number(e.target.value) : e.target.value;
     if (value === conf()[k]) return;
     conf()[k] = value;
+    if (k === 'noise') weak = false;
     paint();
     clearTimeout(saving);
     pend[k] = value;

@@ -6,3 +6,4 @@
 web/vendor/*.js linguist-vendored -diff
 *.jar binary
 *.mp3 binary
+*.wasm binary
