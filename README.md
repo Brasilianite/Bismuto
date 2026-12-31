@@ -135,7 +135,7 @@ A pasta `dist/conta` leva a chave do ponto de encontro, então não mande ela pr
 
 ## Chamadas em qualquer rede
 
-A voz e o vídeo vão direto de um aparelho pro outro. Em algumas redes de celular ou empresa isso não passa, e é preciso um servidor TURN. A Cloudflare tem um: crie uma chave TURN em **Realtime** e coloque em `"turn": { "keyId": "", "token": "" }`.
+A voz e o vídeo vão direto de um aparelho pro outro. Em algumas redes de celular ou empresa isso não passa, e é preciso um servidor TURN. A Cloudflare tem um, de graça até 1.000 GB por mês: crie uma chave TURN em **Realtime** e cole os dois códigos em **Administração**, **Chamadas em qualquer rede**. O Bismuto confere a chave antes de guardar. Quem preferir pode colocar em `"turn": { "keyId": "", "token": "" }`, no `bismuto.config.json`.
 
 ## Busca de GIFs
 
@@ -152,7 +152,7 @@ Ligue o Bismuto de novo e pronto, os GIFs funcionam pra todo mundo.
 Tudo vem deste repositório, e nada é instalado sem você mandar.
 
 - **Servidor instalado pelo app:** vem dentro do app e se atualiza junto com ele.
-- **Servidor ligado pelo código:** em Administração aparece quando saiu coisa nova, com o que mudou e o botão de atualizar.
+- **Servidor ligado pelo código:** em Administração aparece quando saiu coisa nova, com o que mudou e o botão de atualizar. Quem quiser liga **Atualizar sozinho**: entre 3h e 6h da manhã, com ninguém em chamada, ele faz uma cópia dos dados e pega a versão que passou nos testes. Vem desligado.
 - **App do Windows:** avisa quando sai uma versão em [Releases](https://github.com/Brasilianite/Bismuto/releases) e pergunta se quer atualizar. Dá pra deixar pra depois.
 
 Pra publicar uma versão do app, escreva as novidades em `desktop/notas.md`, crie a etiqueta e o GitHub monta o instalador:

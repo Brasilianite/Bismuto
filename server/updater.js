@@ -22,7 +22,7 @@ function createUpdater({ root, app = false, repo = REPO, branch = BRANCH }) {
     await git('fetch', '--quiet', repo, `+refs/heads/${branch}:refs/bismuto/${branch}`);
     const range = `HEAD..refs/bismuto/${branch}`;
     const news = (await git('log', '--no-merges', '-n', '30', '--format=%s', range)).split('\n').filter(Boolean);
-    return { git: true, repo, at: Date.now(), version: await git('rev-parse', '--short', 'HEAD'), behind: Number(await git('rev-list', '--count', range)), news };
+    return { git: true, repo, sha: await git('rev-parse', `refs/bismuto/${branch}`), at: Date.now(), version: await git('rev-parse', '--short', 'HEAD'), behind: Number(await git('rev-list', '--count', range)), news };
   }
   return {
     /** Olha o GitHub, no máximo de 10 em 10 minutos. */
@@ -30,8 +30,8 @@ function createUpdater({ root, app = false, repo = REPO, branch = BRANCH }) {
       if (last && !force && Date.now() - last.at < 600000) return last;
       return (last = await look());
     },
-    /** Traz a versão nova. Quem chama reinicia o servidor. */
-    apply() {
+    /** Traz a versão nova, ou até `sha`, se vier. Quem chama reinicia o servidor. */
+    apply(sha) {
       return (busy ||= (async () => {
         const s = await look();
         if (s.app) throw new Error('Este servidor veio com o app e se atualiza junto com ele');
@@ -39,10 +39,12 @@ function createUpdater({ root, app = false, repo = REPO, branch = BRANCH }) {
         if (!s.behind) return false;
         const lock = () => { try { return fs.readFileSync(path.join(root, 'package-lock.json'), 'utf8'); } catch { return ''; } };
         const before = lock();
-        try { await git('merge', '--ff-only', `refs/bismuto/${branch}`); } catch (e) {
+        const from = await git('rev-parse', 'HEAD');
+        try { await git('merge', '--ff-only', sha || `refs/bismuto/${branch}`); } catch (e) {
           throw new Error('Esta cópia tem mudanças próprias e não dá pra atualizar por cima. ' + e.message);
         }
-        if (lock() !== before) await npm();
+        // sem as partes novas ela não ligaria: volta pra que estava funcionando
+        if (lock() !== before) try { await npm(); } catch (e) { await git('reset', '--keep', from); await npm().catch(() => {}); throw e; }
         last = null;
         return true;
       })().finally(() => { busy = null; }));

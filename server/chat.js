@@ -822,6 +822,7 @@ function createChat({ dir, user, people, circle, blocked, mayWrite, json }) {
       compact();
       saveState();
     },
+    get calling() { return calls.size > 0; },
     close() {
       clearTimeout(dueTimer);
       clearTimeout(expTimer);

@@ -16,6 +16,7 @@ const { createLive } = require('./live');
 const { createIce } = require('./ice');
 const { createMeeting } = require('./ponto');
 const { createCopies } = require('./copies');
+const { createAuto } = require('./auto');
 const { createUpdater } = require('./updater');
 const { createLimiter } = require('./limit');
 const links = require('./link-preview');
@@ -24,7 +25,7 @@ const gifs = require('./gifs');
 const VERSION = require('../package.json').version;
 const RESTART = 75; // quem ligou o servidor (iniciar.js) liga de novo quando ele sai com este código
 const WEB = path.join(ROOT, 'web');
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg', '.txt': 'text/plain; charset=utf-8', '.md': 'text/markdown; charset=utf-8' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg', '.wasm': 'application/wasm', '.txt': 'text/plain; charset=utf-8', '.md': 'text/markdown; charset=utf-8' };
 const fail = (status, msg, code) => Object.assign(new Error(msg), { status, code });
 
 function json(res, status, data) {
@@ -40,7 +41,7 @@ function createServer(cfg = loadConfig(), { onRestart = () => process.exit(RESTA
   const devices = createDevices();
   const media = createMedia({ dir: path.join(cfg.dataDir, 'media'), db });
   const allow = createLimiter();
-  const ice = createIce(cfg.turn);
+  const ice = createIce({ fixed: cfg.turn, db });
   const meeting = createMeeting({ db, firebase: cfg.firebase, authEmulator: cfg.emulator });
   const updater = createUpdater({ root: ROOT, app: !!process.env.BISMUTO_HOME });
   const live = createLive({
@@ -94,7 +95,7 @@ function createServer(cfg = loadConfig(), { onRestart = () => process.exit(RESTA
   const ipOf = (req) => (siteOf(req) && String(req.headers['x-bismuto-ip'] || '').slice(0, 64)) || (local(req) && String(req.headers['cf-connecting-ip'] || '').slice(0, 64)) || req.socket.remoteAddress || '';
   /** O pedido saiu desta máquina, sem passar pelo túnel nem por outro proxy. */
   const onHost = (req) => local(req) && !['cf-connecting-ip', 'x-forwarded-for', 'x-forwarded-proto', 'forwarded'].some((h) => req.headers[h]) && /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(req.headers.host || '');
-  const hostInfo = () => ({ host: true, url: cfg.url || publicUrl, port: server.address()?.port || cfg.port, node: process.version, up: process.uptime(), mem: process.memoryUsage().rss, online: (() => { let n = 0; live.each(() => { n++; }); return n; })(), data: cfg.dataDir, backup: copies.state, turn: !!cfg.turn.keyId, meeting: meeting.state, gifs: gifs.isKey(cfg.klipy), restart: !!process.send });
+  const hostInfo = () => ({ host: true, url: cfg.url || publicUrl, port: server.address()?.port || cfg.port, node: process.version, up: process.uptime(), mem: process.memoryUsage().rss, online: (() => { let n = 0; live.each(() => { n++; }); return n; })(), data: cfg.dataDir, backup: copies.state, turn: ice.state.on, meeting: meeting.state, gifs: gifs.isKey(cfg.klipy), restart: !!process.send });
   const secure = (req) => cfg.url.startsWith('https:') || (local(req) && String(req.headers['x-forwarded-proto'] || '').startsWith('https'));
   const directOf = (req) => `${secure(req) ? 'https' : 'http'}://${req.headers.host}`;
   const originOf = (req) => cfg.url || (siteOf(req) ? 'https://' + siteOf(req) : directOf(req));
@@ -133,7 +134,7 @@ function createServer(cfg = loadConfig(), { onRestart = () => process.exit(RESTA
   const emu = cfg.emulator ? `http://${cfg.emulator}` : '';
   const CSP = [
     "default-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'", "manifest-src 'self'", "worker-src 'self'", "font-src 'self'",
-    `script-src 'self' https://apis.google.com`, "style-src 'self' 'unsafe-inline'",
+    `script-src 'self' 'wasm-unsafe-eval' https://apis.google.com`, "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https://*.klipy.com https://*.googleusercontent.com", "media-src 'self' blob:",
     `connect-src 'self' ws: wss: https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://apis.google.com https://api.klipy.com ${emu}`,
     `frame-src 'self' ${fbHost} ${emu} https://www.youtube-nocookie.com https://player.vimeo.com https://www.tiktok.com`,
@@ -153,7 +154,7 @@ function createServer(cfg = loadConfig(), { onRestart = () => process.exit(RESTA
     if (!etags.has(key)) etags.set(key, '"' + crypto.createHash('sha1').update(fs.readFileSync(full)).digest('base64url') + '"');
     const tag = etags.get(key);
     const ext = path.extname(full);
-    const headers = { ...PAGE_HEADERS, ETag: tag, 'Cache-Control': /\.(woff2|png|ico|mp3)$/.test(ext) ? 'public, max-age=86400' : 'no-cache', 'Content-Type': TYPES[ext] || 'application/octet-stream' };
+    const headers = { ...PAGE_HEADERS, ETag: tag, 'Cache-Control': /\.(woff2|png|ico|mp3|wasm)$/.test(ext) ? 'public, max-age=86400' : 'no-cache', 'Content-Type': TYPES[ext] || 'application/octet-stream' };
     if (secure(req)) headers['Strict-Transport-Security'] = 'max-age=31536000';
     if (req.headers['if-none-match'] && req.headers['if-none-match'].replace(/^W\//, '') === tag) { res.writeHead(304, headers); res.end(); return true; }
     res.writeHead(200, { ...headers, 'Content-Length': st.size });
@@ -316,7 +317,7 @@ function createServer(cfg = loadConfig(), { onRestart = () => process.exit(RESTA
     if (is('GET', 'preview')) { allow('preview', me, 60, 600); return ok({ card: await links.preview(String(url.searchParams.get('u') || '')) }); }
     if (is('GET', 'gifs')) { allow('gifs', me, 90, 600); return ok(await gifs.search(cfg.klipy, url.searchParams.get('q') || '', url.searchParams.get('page'))); }
     if (is('POST', 'gifs', 'shared')) { gifs.shared(cfg.klipy, String(body.slug || ''), body.q); return ok(); }
-    if (is('GET', 'ice')) return ok(await ice());
+    if (is('GET', 'ice')) return ok(await ice.list());
 
     if (is('GET', 'invites')) return ok(social.invites(me));
     if (is('POST', 'invites')) { const code = social.newInvite(me, body.max); return ok({ code, url: `${originOf(req)}/convite/${code}` }); }
@@ -324,8 +325,10 @@ function createServer(cfg = loadConfig(), { onRestart = () => process.exit(RESTA
 
     if (a === 'admin') {
       boss();
-      if (is('GET', 'admin')) return ok({ ...social.admin(me), turn: !!cfg.turn.keyId, backup: copies.state, version: VERSION });
+      if (is('GET', 'admin')) return ok({ ...social.admin(me), turn: ice.state, auto: auto.state, backup: copies.state, version: VERSION });
       if (is('PUT', 'admin')) {
+        if (body.turn !== undefined) { await ice.save(body.turn); return ok({ turn: ice.state }); }
+        if (body.auto !== undefined) { auto.set(!!body.auto); return ok({ auto: auto.state }); }
         if (body.open !== undefined) db.set('open', body.open ? '1' : '0');
         if (body.invites !== undefined) db.set('invites', body.invites === 'admin' ? 'admin' : 'all');
         return ok(social.admin(me));
@@ -391,8 +394,10 @@ function createServer(cfg = loadConfig(), { onRestart = () => process.exit(RESTA
     return code;
   }
   let closing = null;
+  const auto = createAuto({ db, updater, can: !!process.send && !process.env.BISMUTO_HOME, busy: () => chat.calling, backup: async () => { await copies.run(); if (copies.state.error) throw new Error('Não consegui fazer a cópia dos dados antes: ' + copies.state.error); }, restart: () => setTimeout(() => close().then(onRestart), 500) });
   function close() {
     return (closing ||= (async () => {
+      auto.close();
       meeting.close();
       live.close();
       chat.close();
