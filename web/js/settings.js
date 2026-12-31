@@ -68,12 +68,13 @@ const BzSettings = (() => {
   const nameOf = Object.fromEntries(TABS.map((t) => [t[0], t[2]]));
   const btn = (what, label, cls = 'ghost') => `<button type="button" class="small ${cls}" data-x="${what}">${label}</button>`;
   const row = (icon, label, hint, ctl) => `<div class="srow">${icon}<span class="b"><b>${label}</b><small>${hint}</small></span>${ctl}</div>`;
-  /** Um título do documento, com o controle do lado, a explicação embaixo e, se tiver, o resto do conteúdo. */
-  const item = (id, hint, ctl = '', more = '', label = '') => {
-    const name = nameOf[tab][id][0];
-    return `<section class="md-s" id="md-${id}"><div class="md-h"><h2>${label ? `<label for="${label}">${name}</label>` : name}</h2>${ctl}</div>${hint ? `<p class="md-q">${hint}</p>` : ''}${more}</section>`;
-  };
-  const sw = (id, key, hint, on) => item(id, hint, `<input type="checkbox" class="sw" id="c-${key}" data-c="${key}" ${on ? 'checked' : ''} />`, '', 'c-' + key);
+  /** Um cartão com título. Ele junta vários itens, ou é um item só (o id vem de `solo`). */
+  const card = (name, body, { id = '', hint = '', ctl = '' } = {}) => (body || hint || ctl ? `<section class="cfg-c" ${id ? `id="md-${id}"` : ''}><div class="md-h"><h2>${name}</h2>${ctl}</div>${hint ? `<p class="md-q">${hint}</p>` : ''}${body}</section>` : '');
+  const solo = (id, hint, ctl = '', more = '') => card(nameOf[tab][id][0], more, { id, hint, ctl });
+  /** Um item dentro do cartão: nome e explicação de um lado, o controle do outro e, se tiver, o resto embaixo. */
+  const item = (id, hint, ctl = '', more = '') => `<div class="md-s" id="md-${id}"><div class="md-i"><span class="b"><b>${nameOf[tab][id][0]}</b>${hint ? `<small>${hint}</small>` : ''}</span>${ctl}</div>${more}</div>`;
+  /** Uma chave: ela vem antes do nome, e a linha toda liga e desliga. */
+  const sw = (id, key, hint, on, more = '') => `<div class="md-s" id="md-${id}"><label class="md-i md-sw"><input type="checkbox" class="sw" data-c="${key}" ${on ? 'checked' : ''} /><span class="b"><b>${nameOf[tab][id][0]}</b><small>${hint}</small></span></label>${more}</div>`;
   /** Amostra de um tema: as cores vêm dele mesmo, pelo data-theme. */
   const sample = (id) => `<i data-theme="${id}"><b></b><b></b><b></b></i>`;
   const BUBBLES = [['#f99bd1', 'Rosa'], ['#89e7e6', 'Turquesa'], ['#a9d943', 'Lima'], ['#f2c14e', 'Dourado'], ['#f28a5b', 'Coral'], ['#d8504f', 'Vermelho'], ['#8e6bd8', 'Roxo'], ['#3072c1', 'Azul'], ['#1f7a43', 'Verde'], ['#3a4156', 'Grafite']];
@@ -89,74 +90,74 @@ const BzSettings = (() => {
   const wait = (h) => `<div class="skel" style="height:${h}px"></div>`;
 
   const DRAW = {
-    conta: () => item('perfil', `${esc(S.me.name)}, <code>@${S.me.handle}</code>`, btn('edit', I.edit + 'Editar'))
+    conta: () => card('Quem é você', item('perfil', `${esc(S.me.name)}, <code>@${S.me.handle}</code>`, btn('edit', I.edit + 'Editar'))
       + item('recado', S.me.mood ? esc(S.me.mood) : 'Uma frase do lado do seu nome', btn('mood', S.me.mood ? 'Mudar' : 'Escrever'))
-      + item('senha', `Mando um link pra ${esc(S.me.email)}`, btn('pass', 'Trocar'))
-      + item('aparelhos', '', '', `<div id="sess">${seen ? sessRows(seen) : wait(60)}</div>`)
-      + item('convidar', 'Traga quem você gosta', '<button type="button" class="small ghost" data-invite>Convidar</button>')
+      + item('senha', `Mando um link pra ${esc(S.me.email)}`, btn('pass', 'Trocar')))
+      + solo('aparelhos', '', '', `<div id="sess">${seen ? sessRows(seen) : wait(60)}</div>`)
+      + card('O seu Bismuto', item('convidar', 'Traga quem você gosta', '<button type="button" class="small ghost" data-invite>Convidar</button>')
       + (bz.native ? item('app', `Versão <code>${esc(bz.native.version)}</code>. Atualiza pelo GitHub, só quando você quiser`, btn('appup', 'Procurar atualização') + (bz.native.change ? btn('appchg', 'Trocar de Bismuto') : '')) : item('app', 'Pro Windows e pro Android. Acha o Bismuto sozinho quando o endereço muda', '<a class="btn small ghost" href="https://github.com/Brasilianite/Bismuto/releases/latest" target="_blank" rel="noreferrer">Baixar</a>'))
-      + item('dados', 'Perfil, publicações, quem você segue. As conversas são cifradas e não entram', btn('export', 'Baixar'))
-      + item('sair', 'Só deste aparelho. As conversas ficam guardadas aqui', btn('out', 'Sair'))
-      + item('excluir', 'Apaga tudo e não tem volta', btn('erase', 'Excluir', 'danger')),
+      + item('dados', 'Perfil, publicações, quem você segue. As conversas são cifradas e não entram', btn('export', 'Baixar')))
+      + card('Ir embora', item('sair', 'Só deste aparelho. As conversas ficam guardadas aqui', btn('out', 'Sair'))
+      + item('excluir', 'Apaga tudo e não tem volta', btn('erase', 'Excluir', 'danger'))),
     aparencia: () => {
       const c = S.cfg;
       const now = BzThemes.season();
-      const on = (id) => `class="th ${id === 'auto' ? 'wide ' : ''}${c.look.theme === id ? 'on' : ''}" data-theme-set="${id}" aria-pressed="${c.look.theme === id}"`;
-      return item('tema', '', '', `<button type="button" ${on('auto')}><span class="duo">${sample('claro')}${sample('bismuto')}</span><span><b>Igual ao aparelho</b><small>${BzThemes.get('claro').name} no claro, ${BzThemes.get('bismuto').name} no escuro</small></span></button>
-        ${[['Escuros', (t) => !t.light], ['Claros', (t) => t.light]].map(([title, fits]) => `<h3>${title}</h3><div class="themes">${BzThemes.LIST.filter(fits).map((t) => `<button type="button" ${on(t.id)}>${sample(t.id)}<span><b>${t.name}</b><small>${t.kind}</small></span></button>`).join('')}</div>`).join('')}`)
-        + sw('datas', 'look.seasons', now ? `Agora é ${now.name}, até ${BzThemes.rangeText(now).split(' a ').pop()}` : 'Natal, Carnaval, Festa Junina e outras', c.look.seasons !== false)
+      const on = (id) => `class="th ${c.look.theme === id ? 'on' : ''}" data-theme-set="${id}" aria-pressed="${c.look.theme === id}"`;
+      const all = [...BzThemes.LIST].sort((a, b) => !!a.light - !!b.light); // os escuros primeiro
+      return solo('tema', '', '', `<div class="themes"><button type="button" ${on('auto')}><span class="duo">${sample('claro')}${sample('bismuto')}</span><span><b>Automático</b><small>igual ao aparelho</small></span></button>${all.map((t) => `<button type="button" ${on(t.id)}>${sample(t.id)}<span><b>${t.name}</b><small>${t.kind}</small></span></button>`).join('')}</div>`)
+        + card('Detalhes', sw('datas', 'look.seasons', now ? `Agora é ${now.name}, até ${BzThemes.rangeText(now).split(' a ').pop()}` : 'Natal, Carnaval, Festa Junina e outras', c.look.seasons !== false)
         + sw('neve', 'look.snow', 'Ela se junta no fundo da tela. Toque pra tirar com a pá', c.look.snow !== false)
-        + item('mouse', 'Troca a setinha pela da marca, no computador', `<input type="checkbox" class="sw" id="c-look.mouse" data-c="look.mouse" ${c.look.mouse !== false ? 'checked' : ''} />`,
+        + sw('mouse', 'look.mouse', 'Troca a setinha pela da marca, no computador', c.look.mouse !== false,
           `<div class="minha ${c.look.mouse === false || !matchMedia('(pointer: fine)').matches ? 'hidden' : ''}" id="mouCor"><div class="picks" role="group" aria-label="Cor do mouse">
           <button type="button" class="minha-t" data-mou="" aria-pressed="false">Da marca</button>${BUBBLES.map(([hex, n]) => `<button type="button" data-mou="${hex}" style="--c:${hex}" title="${n}" aria-label="${n}" aria-pressed="false"></button>`).join('')}
-          <label class="minha-any" title="Outra cor">${I.edit}<input type="color" data-mou-any value="${c.look.mouseColor || '#a9d943'}" aria-label="Escolher outra cor pro mouse" /></label></div></div>`, 'c-look.mouse')
-        + sw('videos', 'feed.autoplay', 'Sem som, enquanto estão na tela', c.feed.autoplay !== false);
+          <label class="minha-any" title="Outra cor">${I.edit}<input type="color" data-mou-any value="${c.look.mouseColor || '#a9d943'}" aria-label="Escolher outra cor pro mouse" /></label></div></div>`)
+        + sw('videos', 'feed.autoplay', 'Sem som, enquanto estão na tela', c.feed.autoplay !== false));
     },
     avisos: () => {
       const p = web();
-      return sw('avisar', 'notify', 'Reações, comentários, gente nova e mensagens, com o Bismuto aberto', S.cfg.notify !== false)
-        + (p === 'default' ? item('navegador', 'Pra saber mesmo em outra aba', btn('allow', 'Ligar', '')) : p === 'denied' ? item('navegador', 'Estão bloqueados. Libere no cadeado do lado do endereço') : '');
+      return card('Avisos', sw('avisar', 'notify', 'Reações, comentários, gente nova e mensagens, com o Bismuto aberto', S.cfg.notify !== false)
+        + (p === 'default' ? item('navegador', 'Pra saber mesmo em outra aba', btn('allow', 'Ligar', '')) : p === 'denied' ? item('navegador', 'Estão bloqueados. Libere no cadeado do lado do endereço') : ''));
     },
     conversas: () => {
       const c = S.cfg;
-      return item('cofre', BzChat.vault ? 'Ligada. Com ela você abre suas conversas em outro aparelho' : 'Sem ela, se perder este aparelho você perde o histórico', `<button type="button" class="small ${BzChat.vault ? 'ghost' : ''}" data-x="vault" ${BzChat.ready ? '' : 'disabled'}>${BzChat.vault ? 'Trocar' : 'Criar'}</button>`,
+      return solo('cofre', BzChat.vault ? 'Ligada. Com ela você abre suas conversas em outro aparelho' : 'Sem ela, se perder este aparelho você perde o histórico', `<button type="button" class="small ${BzChat.vault ? 'ghost' : ''}" data-x="vault" ${BzChat.ready ? '' : 'disabled'}>${BzChat.vault ? 'Trocar' : 'Criar'}</button>`,
         '<p>Suas conversas são cifradas de ponta a ponta. Nem quem hospeda o Bismuto consegue ler, e por isso ninguém consegue recuperar essa senha pra você.</p>')
-        + item('cor', 'Só na sua tela, neste aparelho. O resto do Bismuto continua na cor do tema, e as outras pessoas veem na cor delas', '', `<div class="minha"><div class="picks">
+        + solo('cor', 'Só na sua tela, neste aparelho. O resto do Bismuto continua na cor do tema, e as outras pessoas veem na cor delas', '', `<div class="minha"><div class="picks">
           <button type="button" class="minha-t" data-bub="" aria-pressed="false">Do tema</button>${BUBBLES.map(([hex, n]) => `<button type="button" data-bub="${hex}" style="--c:${hex}" title="${n}" aria-label="${n}" aria-pressed="false"></button>`).join('')}
           <label class="minha-any" title="Outra cor">${I.edit}<input type="color" data-bub-any value="${c.chat.bubble || '#f99bd1'}" aria-label="Escolher outra cor" /></label></div>
           <div class="minha-p" aria-hidden="true"><div class="cm"><div class="bw"><div class="bb"><div class="tx">E aí, qual cor ficou?</div></div></div></div><div class="cm mine"><div class="bw"><div class="bb"><div class="tx">Essa aqui. Olha um <a>link</a> e um <code>código</code></div><div class="mt"><i>14:32</i></div></div></div></div></div></div>`)
-        + sw('enter', 'chat.enterSends', 'Desligado, Enter pula linha e Ctrl com Enter envia', c.chat.enterSends !== false)
+        + card('Do seu jeito', sw('enter', 'chat.enterSends', 'Desligado, Enter pula linha e Ctrl com Enter envia', c.chat.enterSends !== false)
         + sw('links', 'chat.links', 'YouTube, Vimeo e TikTok tocam sem sair daqui', c.chat.links !== false)
-        + sw('animar', 'chat.animations', 'Elas chegam e saem em movimento', c.chat.animations !== false);
+        + sw('animar', 'chat.animations', 'Elas chegam e saem em movimento', c.chat.animations !== false));
     },
     chamadas: () => {
       const c = S.cfg.call;
-      return sw('mudo', 'call.joinMuted', 'Seu microfone começa desligado em toda chamada', !!c.joinMuted)
+      return card('Durante a chamada', sw('mudo', 'call.joinMuted', 'Seu microfone começa desligado em toda chamada', !!c.joinMuted)
         + sw('tela', 'call.shareSound', 'Quem assiste à sua tela ouve o que toca no computador. No navegador, ele pergunta na hora', c.shareSound !== false)
-        + sw('eco', 'call.ownSound', 'Desligado, a chamada fica fora da transmissão e ninguém se escuta de volta', !!c.ownSound)
-        + sw('mesa', 'call.fx', 'Risada, trompete triste e os outros que tocam na chamada. Desligado, você ainda vê quem tocou', c.fx !== false)
-        + item('fxvol', 'Risadas, buzina e os outros, separados da voz das pessoas', '', `<label class="snd-vol"><span>Volume</span><input type="range" min="0" max="100" value="${BzFx.volume()}" data-fx-vol /><b>${BzFx.volume()}%</b></label>`)
-        + item('volumes', 'Vale só pra você. Durante a chamada, clique com o botão direito na pessoa. No celular, segure o dedo nela', '', `<div id="vols">${volRows()}</div>`);
+        + sw('eco', 'call.ownSound', 'Desligado, a chamada fica fora da transmissão e ninguém se escuta de volta', !!c.ownSound))
+        + card('Mesa de sons', sw('mesa', 'call.fx', 'Risada, trompete triste e os outros que tocam na chamada. Desligado, você ainda vê quem tocou', c.fx !== false)
+        + item('fxvol', 'Risadas, buzina e os outros, separados da voz das pessoas', '', `<label class="snd-vol"><span>Volume</span><input type="range" min="0" max="100" value="${BzFx.volume()}" data-fx-vol /><b>${BzFx.volume()}%</b></label>`))
+        + solo('volumes', 'Vale só pra você. Durante a chamada, clique com o botão direito na pessoa. No celular, segure o dedo nela', '', `<div id="vols">${volRows()}</div>`);
     },
-    privacidade: () => item('quem', '', '', `<div class="opts"><label class="inline"><input type="radio" name="dm" value="all" ${S.me.prefs.dm === 'all' ? 'checked' : ''} /> Todo mundo do Bismuto</label><label class="inline"><input type="radio" name="dm" value="follow" ${S.me.prefs.dm === 'follow' ? 'checked' : ''} /> Só quem eu sigo</label></div>`)
-      + item('bloqueados', '', '', `<div id="blks">${blocked ? blockRows(blocked) : wait(40)}</div>`)
-      + item('saber', '', '', '<ul><li>O Bismuto é fechado: só vê as publicações quem tem conta.</li><li>As fotos são refeitas no seu aparelho antes de subir, então o local e os dados da câmera não vão junto.</li><li>Dá pra deixar cada publicação ou momento só pra amigos, que são as pessoas que você segue e te seguem de volta.</li></ul>'),
-    sobre: () => item('bismuto', '', '', `<div class="ab"><img src="/images/${BzThemes.logo(S.season)}" alt="" data-logo width="84" height="84" /><p>Uma rede social fácil e "secreta", que permite comunicação rápida e compartilhamento de tela e de arquivos sem envolver grandes empresas. Alguém liga o Bismuto no próprio computador, chama as pessoas por convite, e as publicações, fotos e conversas ficam com elas.</p></div>
+    privacidade: () => solo('quem', '', '', `<div class="opts"><label class="inline"><input type="radio" name="dm" value="all" ${S.me.prefs.dm === 'all' ? 'checked' : ''} /> Todo mundo do Bismuto</label><label class="inline"><input type="radio" name="dm" value="follow" ${S.me.prefs.dm === 'follow' ? 'checked' : ''} /> Só quem eu sigo</label></div>`)
+      + solo('bloqueados', '', '', `<div id="blks">${blocked ? blockRows(blocked) : wait(40)}</div>`)
+      + solo('saber', '', '', '<ul><li>O Bismuto é fechado: só vê as publicações quem tem conta.</li><li>As fotos são refeitas no seu aparelho antes de subir, então o local e os dados da câmera não vão junto.</li><li>Dá pra deixar cada publicação ou momento só pra amigos, que são as pessoas que você segue e te seguem de volta.</li></ul>'),
+    sobre: () => solo('bismuto', '', '', `<div class="ab"><img src="/images/${BzThemes.logo(S.season)}" alt="" data-logo width="84" height="84" /><p>Uma rede social fácil e "secreta", que permite comunicação rápida e compartilhamento de tela e de arquivos sem envolver grandes empresas. Alguém liga o Bismuto no próprio computador, chama as pessoas por convite, e as publicações, fotos e conversas ficam com elas.</p></div>
         <p>O código é todo aberto: dá pra ler, mudar e hospedar o seu.</p><p class="inline"><a class="btn small ghost" href="https://github.com/Brasilianite/Bismuto" target="_blank" rel="noreferrer">${I.link}Código no GitHub</a></p>`)
-      + item('brasilianite', '', '', `<p>É quem faz o Bismuto. O nome vem da brasilianita, a pedra verde e amarela que nasceu em Minas, a mesma da logo.</p><p class="inline"><a class="btn small ghost" href="https://brasilianite.pages.dev/" target="_blank" rel="noreferrer">${I.link}Site</a><a class="btn small ghost" href="https://www.instagram.com/brasilianite.br/" target="_blank" rel="noreferrer">${I.insta}@brasilianite.br</a></p>`)
-      + item('versao', '', bz.native ? btn('appup', 'Procurar atualização') : '', `<div id="vers">${versRows()}</div>`)
-      + item('novidades', '', '', `<div id="news">${news ? news : wait(160)}</div>`),
+      + solo('brasilianite', '', '', `<p>É quem faz o Bismuto. O nome vem da brasilianita, a pedra verde e amarela que nasceu em Minas, a mesma da logo.</p><p class="inline"><a class="btn small ghost" href="https://brasilianite.pages.dev/" target="_blank" rel="noreferrer">${I.link}Site</a><a class="btn small ghost" href="https://www.instagram.com/brasilianite.br/" target="_blank" rel="noreferrer">${I.insta}@brasilianite.br</a></p>`)
+      + solo('versao', '', bz.native ? btn('appup', 'Procurar atualização') : '', `<div id="vers">${versRows()}</div>`)
+      + solo('novidades', '', '', `<div id="news">${news ? news : wait(160)}</div>`),
     dev: () => {
       const f = S.cfg.dev.season;
       const day = (id, name, art) => `<button type="button" class="${f === id ? 'on' : ''}" data-day="${id}" aria-pressed="${f === id}"><img src="/images/${BzThemes.logo(art)}" alt="" loading="lazy" /><span>${name}</span></button>`;
       const today = BzThemes.season(new Date(), '');
-      return item('epoca', 'Veste o Bismuto pra qualquer data, só neste aparelho. Toque na logo do menu pra ver a animação dela', '', `<div class="days">${day('', 'Pelo calendário', today ? today.art : '')}${day('nenhuma', 'Dia comum', '')}${BzThemes.SEASONS.map((s) => day(s.id, s.name, s.art)).join('')}</div>`)
-        + (host && host.host ? item('servidor', 'Só aparece pra quem administra, aberto no computador que hospeda', '', `<dl class="kv">${hostRows()}</dl><p class="inline">${/^https:/.test(host.url) ? btn('h-copy', I.copy + 'Copiar o endereço') : ''}${host.backup && host.backup.dir ? btn('h-backup', I.down + 'Fazer cópia agora') : ''}${host.restart ? btn('h-restart', I.update + 'Reiniciar') : ''}</p>`) : '')
-        + (mine ? item('programa', { desligado: 'O Bismuto daqui foi ligado por fora do app', ligando: 'Ligando', ligado: 'O Bismuto está ligado por este app', desligando: 'Desligando' }[mine.state], '', `<dl class="kv"><dt>Pasta</dt><dd><code>${esc(mine.dir)}</code></dd></dl><label class="inline sw-row"><span>Ligar junto com o app</span><input type="checkbox" class="sw" data-app-auto ${mine.auto ? 'checked' : ''} /></label><p class="inline">${btn('a-dir', 'Abrir a pasta')}${btn('a-log', 'Ver o registro')}</p>`) : '')
-        + item('teste', 'Mostra um aviso com o som, do jeito que chega de verdade', btn('d-test', 'Testar'))
+      return solo('epoca', 'Veste o Bismuto pra qualquer data, só neste aparelho. Toque na logo do menu pra ver a animação dela', '', `<div class="days">${day('', 'Pelo calendário', today ? today.art : '')}${day('nenhuma', 'Dia comum', '')}${BzThemes.SEASONS.map((s) => day(s.id, s.name, s.art)).join('')}</div>`)
+        + (host && host.host ? solo('servidor', 'Só aparece pra quem administra, aberto no computador que hospeda', '', `<dl class="kv">${hostRows()}</dl><p class="inline">${/^https:/.test(host.url) ? btn('h-copy', I.copy + 'Copiar o endereço') : ''}${host.backup && host.backup.dir ? btn('h-backup', I.down + 'Fazer cópia agora') : ''}${host.restart ? btn('h-restart', I.update + 'Reiniciar') : ''}</p>`) : '')
+        + (mine ? solo('programa', { desligado: 'O Bismuto daqui foi ligado por fora do app', ligando: 'Ligando', ligado: 'O Bismuto está ligado por este app', desligando: 'Desligando' }[mine.state], '', `<dl class="kv"><dt>Pasta</dt><dd><code>${esc(mine.dir)}</code></dd></dl><label class="inline sw-row"><span>Ligar junto com o app</span><input type="checkbox" class="sw" data-app-auto ${mine.auto ? 'checked' : ''} /></label><p class="inline">${btn('a-dir', 'Abrir a pasta')}${btn('a-log', 'Ver o registro')}</p>`) : '')
+        + card('Ferramentas', item('teste', 'Mostra um aviso com o som, do jeito que chega de verdade', btn('d-test', 'Testar'))
         + item('diagnostico', 'Pra mandar quando algo der errado. Não tem nome, e-mail nem endereço', btn('d-copy', I.copy + 'Copiar'), `<pre id="diag">${esc(diag())}</pre>`)
         + item('padrao', 'Tema, avisos, sons e o resto dos ajustes deste aparelho. Conta e conversas não mudam', btn('d-reset', 'Voltar'))
-        + item('desligar', 'Esta parte some, e a data volta pra do calendário', btn('d-off', 'Desligar'));
+        + item('desligar', 'Esta parte some, e a data volta pra do calendário', btn('d-off', 'Desligar')));
     },
   };
   const volRows = () => {
@@ -170,6 +171,7 @@ const BzSettings = (() => {
     tab = tabs().some(([k]) => k === t) ? t : 'conta';
     if (was !== tab) BzMotion.swap($('.cfg-doc'));
     $('#cfgTitle').textContent = TABS.find(([k]) => k === tab)[1];
+    $('#cfgSub').textContent = SUB[tab];
     $('#cfgSound').classList.toggle('hidden', tab !== 'avisos');
     $('#cfgCall').classList.toggle('hidden', tab !== 'chamadas');
     $('#cfgBody').innerHTML = DRAW[tab]();
@@ -197,15 +199,18 @@ const BzSettings = (() => {
     return [...name].map((c, i) => `${on[i] && !on[i - 1] ? '<mark>' : ''}${esc(c)}${on[i] && !on[i + 1] ? '</mark>' : ''}`).join('');
   }
   const TAB_IC = { conta: I.user, aparencia: I.look, avisos: I.bell, chamadas: I.phone, conversas: I.chat, privacidade: I.shield, sobre: I.crystal, dev: I.gear };
+  const SUB = { conta: 'Quem é você no Bismuto e por onde você entra', aparencia: 'Como o Bismuto se parece neste aparelho', avisos: 'O que chama sua atenção e com que som', chamadas: 'Voz, vídeo e tela com o pessoal', conversas: 'Como suas mensagens aparecem e ficam guardadas', privacidade: 'Quem fala com você e o que os outros veem', sobre: 'O que é isso aqui e quem faz', dev: 'Pra testar e descobrir o que deu errado' };
+  const GROUPS = [['Você', ['conta', 'aparencia', 'privacidade']], ['Comunicação', ['avisos', 'conversas', 'chamadas']], ['Aplicativo', ['sobre', 'dev']]];
   function index() {
     const words = BzEmojis.fold(find.value).split(/\s+/).filter(Boolean);
-    const out = tabs().map((t) => {
+    const link = (t) => {
       const [k, name] = t;
       const hits = itemsOf(t).filter(([, [n, more]]) => { const all = BzEmojis.fold(`${name} ${n} ${more}`); return words.every((w) => all.includes(w)); });
       if (words.length ? !hits.length : false) return '';
-      const open = words.length || k === tab;
-      return `<div class="ix ${k === tab ? 'on' : ''}"><a class="ix-1" href="/ajustes/${k}" ${k === tab ? 'aria-current="page"' : ''}>${TAB_IC[k]}<span>${lit(name, words)}</span></a>${open ? hits.map(([id, [n]]) => `<a class="ix-2" href="/ajustes/${k}#${id}"><span>${lit(n, words)}</span></a>`).join('') : ''}</div>`;
-    }).join('');
+      return `<div class="ix ${k === tab ? 'on' : ''}"><a class="ix-1" href="/ajustes/${k}" ${k === tab ? 'aria-current="page"' : ''}>${TAB_IC[k]}<span>${lit(name, words)}</span></a>${words.length ? hits.map(([id, [n]]) => `<a class="ix-2" href="/ajustes/${k}#${id}"><span>${lit(n, words)}</span></a>`).join('') : ''}</div>`;
+    };
+    const shown = tabs();
+    const out = GROUPS.map(([name, ids]) => { const l = ids.map((id) => shown.find(([k]) => k === id)).filter(Boolean).map(link).join(''); return l && `<div class="ix-g"><b>${name}</b>${l}</div>`; }).join('');
     $('#page-config').classList.toggle('finding', !!words.length);
     $('#cfgTabs').innerHTML = out || '<p class="muted">Nenhum título com isso.</p>';
   }
@@ -223,7 +228,6 @@ const BzSettings = (() => {
     el.classList.remove('lit');
     void el.offsetWidth;
     el.classList.add('lit');
-    for (const a of $$('#cfgTabs .ix-2')) a.classList.toggle('on', a.hash === '#' + id);
   }
 
   // ---------- o que vem do servidor ----------

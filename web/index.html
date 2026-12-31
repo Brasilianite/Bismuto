@@ -75,14 +75,16 @@
     </section>
     <section class="page hidden" id="page-config" data-tab="config">
       <aside class="cfg-side">
+        <div class="cfg-top"><b>Ajustes</b><small>Tudo aqui salva sozinho</small></div>
         <label class="searchbar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20.5 20.5"/></svg><input type="search" id="cfgFind" placeholder="Buscar nos ajustes" aria-label="Buscar nos ajustes" autocomplete="off" /></label>
         <nav id="cfgTabs" aria-label="Títulos dos ajustes"></nav>
         <div id="cfgFoot"></div>
       </aside>
       <div class="cfg-doc">
         <h1 id="cfgTitle"></h1>
+        <p class="cfg-sub" id="cfgSub"></p>
         <div id="cfgCall" class="hidden">
-          <section class="md-s" id="md-audio"><div class="md-h"><h2>Microfone, som e câmera</h2></div><p class="md-q">Vale pras chamadas e pros áudios que você grava nas conversas</p>
+          <section class="cfg-c" id="md-audio"><div class="md-h"><h2>Microfone, som e câmera</h2></div><p class="md-q">Vale pras chamadas e pros áudios que você grava nas conversas</p>
           <div><div class="av-box" id="avBox">
             <h3>Entrada</h3>
             <label>Microfone <select data-av="micId"></select></label>
@@ -101,7 +103,7 @@
           </div></div></section>
         </div>
         <div id="cfgBody"></div>
-        <div id="cfgSound" class="hidden"><section class="md-s" id="md-sons"><div class="md-h"><h2>Sons</h2></div><div id="sounds"></div></section></div>
+        <div id="cfgSound" class="hidden"><section class="cfg-c" id="md-sons"><div class="md-h"><h2>Sons</h2></div><div id="sounds"></div></section></div>
         <div id="cfgFoot2"></div>
       </div>
     </section>
