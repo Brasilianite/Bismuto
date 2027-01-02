@@ -266,7 +266,7 @@ function createChat({ dir, user, people, circle, blocked, mayWrite, json }) {
     const read = Math.max(own(reads, me) || 0, from);
     const members = c.members;
     let unread = 0;
-    for (let i = all.length - 1; i >= 0 && all[i].id > read; i--) if (all[i].from !== me && !all[i].deleted) unread++;
+    for (let i = all.length - 1; i >= 0 && all[i].id > read; i--) if (all[i].from !== me && !all[i].deleted && !all[i].sys) unread++;
     return {
       id: c.id, type: c.type, by: c.by, at: c.at, meta: c.meta, members, reads, got: st.got[c.id] || {}, unread, last: lastId(c.id) > from ? all.at(-1) : null, call: callView(c.id),
       hideOld: !!c.hideOld, quiet: !!c.quiet, ttl: c.ttl || 0, admins: c.admins || [], perms: c.perms || {}, stickers: c.stickers || null, fresh: c.hideOld ? members.filter((d) => isFresh(c, d)) : [],
@@ -374,6 +374,13 @@ function createChat({ dir, user, people, circle, blocked, mayWrite, json }) {
       expire();
     }
     return m;
+  }
+  /** Aviso do grupo, que o próprio servidor escreve. k: in (entrou), out (saiu), kick (tiraram), boss (virou administrador), unboss (deixou de ser). Não conta como mensagem nova. */
+  function note(c, by, k, who) {
+    who = who.filter((d) => user(d));
+    if (!who.length || !c.members.length) return;
+    const names = Object.fromEntries([by, ...who].map((d) => [d, user(d)?.name || ''])); // quem saiu pode não aparecer mais pra quem ficou
+    post(c, by, { cid: crypto.randomBytes(16).toString('hex'), env: null, files: [], reply: null }, { sys: { k, who, names } });
   }
   let expTimer = null;
   /** Some com as temporárias que venceram, com os anexos, e espera a próxima. O que venceu com o servidor desligado some assim que ele volta. */
@@ -663,6 +670,7 @@ function createChat({ dir, user, people, circle, blocked, mayWrite, json }) {
         const boss = isBoss(c, me);
         if (c.type === 'dm') throw fail(400, 'Só dá pra mudar grupos');
         const before = [...c.members];
+        const bosses = before.filter((d) => isBoss(c, d));
         const remove = list(body.remove);
         // tudo é conferido antes de mudar qualquer coisa
         if (remove.some((m) => m !== me) && !boss) throw fail(403, 'Só os administradores podem tirar pessoas');
@@ -699,6 +707,12 @@ function createChat({ dir, user, people, circle, blocked, mayWrite, json }) {
         handOver(c);
         saveState();
         emit(c, { t: 'conv' }, before);
+        const left = before.filter((d) => !isMember(c, d));
+        note(c, me, 'in', c.members.filter((d) => !before.includes(d)));
+        note(c, me, 'out', left.filter((d) => d === me));
+        note(c, me, 'kick', left.filter((d) => d !== me));
+        note(c, me, 'boss', c.members.filter((d) => isBoss(c, d) && !bosses.includes(d))); // vale também pra quem herdou o grupo
+        note(c, me, 'unboss', bosses.filter((d) => isMember(c, d) && !isBoss(c, d)));
         return json(res, 200, { ok: true });
       }
     }
@@ -728,6 +742,7 @@ function createChat({ dir, user, people, circle, blocked, mayWrite, json }) {
       const c = convFor(m.conv, me);
       if (!sees(c, me, m.id)) throw fail(404, 'Mensagem não encontrada');
       if (m.deleted) throw fail(410, 'Esta mensagem foi apagada');
+      if (m.sys) throw fail(400, 'Os avisos do grupo não mudam');
       if (req.method !== 'DELETE') open(c, me);
       if (is('POST', 'messages', 'react')) {
         if (body.env) m.rx[me] = envelope(body.env, key, 2000);
@@ -804,7 +819,7 @@ function createChat({ dir, user, people, circle, blocked, mayWrite, json }) {
         if (!isMember(c, id)) continue;
         leaveCall(c.id, id);
         const before = [...c.members];
-        const gone = c.type === 'dm' ? listOf(c.id) : listOf(c.id).filter((m) => m.from === id);
+        const gone = c.type === 'dm' ? listOf(c.id) : listOf(c.id).filter((m) => m.from === id || m.sys?.who.includes(id));
         for (const m of gone) {
           byId.delete(m.id);
           for (const f of m.files) { files.delete(f); fs.rmSync(path.join(filesDir, f), { force: true }); }

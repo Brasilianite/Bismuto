@@ -311,6 +311,7 @@ class ChatClient {
   message(m, quote = true) {
     const out = { sched: !!m.sched, id: m.id, conv: m.conv, from: m.from, at: m.at, edited: m.edited, deleted: m.deleted, cid: m.cid, ver: m.ver, text: '', files: [], mentions: [], reply: null, reactions: {}, locked: false, warn: false };
     if (m.deleted) return out;
+    if (m.sys) { out.sys = m.sys; return out; } // aviso do grupo: quem escreve é o servidor
     const slot = `${m.id}:${m.ver}`;
     let r = this.cache.get(slot);
     if (!r) {
@@ -409,7 +410,8 @@ class ChatClient {
   }
   /** Só conta como recebida a mensagem que este aparelho consegue abrir. */
   arrived(m) {
-    if (m.id > (this.due.get(m.conv) || 0) && (m.deleted || this.keyOf(m.conv, m.env.e))) this.due.set(m.conv, m.id);
+    const e = m.sys ? this.over.convs.find((c) => c.id === m.conv)?.keys.length : m.env?.e; // o aviso não tem chave: vale a atual, por causa das mensagens antes dele
+    if (m.id > (this.due.get(m.conv) || 0) && (m.deleted || (e && this.keyOf(m.conv, e)))) this.due.set(m.conv, m.id);
   }
   /** Conta pro servidor o que chegou. Se não der agora, vai junto na próxima. */
   async ack() {
@@ -547,7 +549,7 @@ class ChatClient {
     if (!x || (!live && x.msgs.has(m.id))) return;
     const d = this.message(m, false);
     if (d.locked) return;
-    x.msgs.set(m.id, d.deleted ? null : { hay: fold([d.text, ...d.files.map((f) => f.name)].join(' ')), d });
+    x.msgs.set(m.id, d.deleted || d.sys ? null : { hay: fold([d.text, ...d.files.map((f) => f.name)].join(' ')), d });
   }
   /** Sem o tempo real não dá pra saber o que mudou: o que foi guardado deixa de valer. */
   forget(live = false) {

@@ -193,12 +193,26 @@ const BzChat = (() => {
   const fileLabel = (f) => (f.sticker ? 'Sticker' : kind(f) === 'audio' ? 'Áudio' : kind(f) === 'image' ? 'Foto' : kind(f) === 'video' ? 'Vídeo' : f.name);
   const fileIcon = (f) => (f.sticker ? IC.sticker : { audio: IC.mic, image: IC.photo, video: IC.cam }[kind(f)] || IC.file);
   /** Aviso do sistema. O texto é montado aqui, não vem da mensagem. */
-  const isNote = (m) => !!m.call && !m.deleted && !m.locked;
-  const noteText = (m) => `${m.from === data.me ? 'Você' : nameOf(m.from)} começou uma chamada`;
+  const isNote = (m) => !!(m.call || m.sys) && !m.deleted && !m.locked;
+  function noteText(m) {
+    const name = (id) => (id === data.me ? 'Você' : people[id] ? people[id].name : (m.sys && m.sys.names[id]) || 'Conta apagada');
+    if (!m.sys) return `${name(m.from)} começou uma chamada`;
+    const who = [...m.sys.who].sort((a, b) => (b === data.me) - (a === data.me)).map(name);
+    const names = who.length > 1 ? `${who.slice(0, -1).join(', ')} e ${who.at(-1)}` : who[0];
+    const many = who.length > 1;
+    return {
+      in: `${names} ${many ? 'entraram' : 'entrou'} no grupo`,
+      out: `${names} saiu do grupo`,
+      kick: `${name(m.from)} tirou ${names} do grupo`,
+      boss: `${names} agora ${many ? 'são admins' : 'é admin'} do grupo`,
+      unboss: `${names} ${many ? 'deixaram' : 'deixou'} de ser admin do grupo`,
+    }[m.sys.k] || 'O grupo mudou';
+  }
+  const noteIcon = (m) => (!m.sys ? IC.phone : { in: IC.user, boss: IC.star, unboss: IC.star }[m.sys.k] || IC.out);
   const preview = (m) => (m.deleted ? 'Mensagem apagada' : isNote(m) ? noteText(m) : m.gif ? 'GIF' : m.locked ? 'Mensagem trancada' : m.text || (m.files[0] ? fileLabel(m.files[0]) + (m.files.length > 1 ? ` +${m.files.length - 1}` : '') : ''));
   /** O mesmo, com o ícone do que é. */
   const previewHtml = (m) => {
-    const icon = m.deleted ? '' : isNote(m) ? IC.phone : m.gif ? IC.gif : m.locked ? IC.lock : !m.text && m.files[0] ? fileIcon(m.files[0]) : '';
+    const icon = m.deleted ? '' : isNote(m) ? noteIcon(m) : m.gif ? IC.gif : m.locked ? IC.lock : !m.text && m.files[0] ? fileIcon(m.files[0]) : '';
     return `${icon ? `<i class="ic">${icon}</i>` : ''}${esc(preview(m))}`;
   };
 
@@ -580,7 +594,7 @@ const BzChat = (() => {
   const cards = new Map(); // link -> prévia, null (não tem) ou undefined (buscando)
   /** O primeiro link da mensagem. */
   function linkOf(m) {
-    if (S.cfg.chat.links === false || m.deleted || m.locked || m.call || m.gif || !m.text) return '';
+    if (S.cfg.chat.links === false || m.deleted || m.locked || isNote(m) || m.gif || !m.text) return '';
     const t = m.text.split(PIECES).find((x, i) => i % 2 && x[0] !== '`');
     return t ? hrefOf(cutLink(t)[0]) : '';
   }
@@ -648,7 +662,7 @@ const BzChat = (() => {
   }
   $('#chDlg').addEventListener('close', () => { facts = null; });
   const slot = {
-    text: (m) => (isNote(m) ? `<i class="ic">${IC.phone}</i>${esc(noteText(m))}` : isGif(m) && !m.warn && !m.deleted ? gifHtml(m.gif) : m.deleted ? '<div class="tx">Mensagem apagada</div>' : m.locked ? `<div class="tx lk"><i class="ic">${IC.lock}</i>Você ainda não tem a chave desta mensagem</div>` : (m.warn ? `<div class="tx err"><i class="ic">${IC.warn}</i>Não deu pra confirmar quem mandou esta mensagem</div>` : '') + (m.text ? `<div class="tx ${jumbo(m.text) ? 'jumbo' : ''}">${format(m.text, conv(m.conv))}</div>` : '')),
+    text: (m) => (isNote(m) ? `<i class="ic">${noteIcon(m)}</i>${esc(noteText(m))}` : isGif(m) && !m.warn && !m.deleted ? gifHtml(m.gif) : m.deleted ? '<div class="tx">Mensagem apagada</div>' : m.locked ? `<div class="tx lk"><i class="ic">${IC.lock}</i>Você ainda não tem a chave desta mensagem</div>` : (m.warn ? `<div class="tx err"><i class="ic">${IC.warn}</i>Não deu pra confirmar quem mandou esta mensagem</div>` : '') + (m.text ? `<div class="tx ${jumbo(m.text) ? 'jumbo' : ''}">${format(m.text, conv(m.conv))}</div>` : '')),
     meta: (m) => {
       if (isNote(m)) return `<time title="${new Date(m.at).toLocaleString('pt-BR')}">${hour(m.at)}</time>`;
       let tick = '';
@@ -918,6 +932,7 @@ const BzChat = (() => {
     }
     if (c.last && c.last.id >= m.id) return upsert(m); // já veio na resposta do envio
     c.last = m;
+    if (m.sys) { upsert(m); return renderList(); } // entrou, saiu, administrador: aparece, mas não avisa nem conta como nova
     if (!m.sched) c.reads[m.from] = m.id; // agendada sai sozinha: não quer dizer que a pessoa leu a conversa
     if (typing[c.id]) { delete typing[c.id][m.from]; renderTyping(); }
     const forMe = m.mentions.includes(data.me);
