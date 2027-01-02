@@ -28,6 +28,8 @@ test('a conta de backup leva uma cópia que volta inteira, e ninguém mais leva'
   assert.equal(d.people.find((p) => p.handle === 'guarda').backup, true);
   assert.equal((await guarda.api('GET', 'me')).backup, true);
   assert.equal((await bia.api('GET', 'users/guarda')).backup, undefined); // os outros não ficam sabendo
+  assert.equal((await ana.api('GET', 'users/guarda')).backup, true); // quem administra vê o selo
+  assert.equal((await ana.api('GET', 'users/bia')).backup, undefined);
 
   const dest = fs.mkdtempSync(path.join(os.tmpdir(), 'bz-copia-'));
   t.after(() => fs.rmSync(dest, { recursive: true, force: true }));

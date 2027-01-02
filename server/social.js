@@ -68,6 +68,7 @@ function createSocial({ site = () => '', db, media, live, preview = async () => 
     return {
       ...mini(u, me), bio: u.bio, link: u.link, cover: src(u.cover), created: u.created, mood: mine || presenceOf(u, me) !== 'offline' ? moodOf(u) : '',
       moodUntil: mine ? u.mood_until : 0, admin: !!u.admin, badges: badgeList(u), me: mine,
+      ...(u.backup && (mine || userRow(me)?.admin) ? { backup: true } : {}), // essa conta baixa tudo: só ela e quem administra ficam sabendo
       following: !mine && follows(me, u.id), follower: !mine && follows(u.id, me), blocked: !mine && blocked(me, u.id),
       n: {
         posts: count(`SELECT COUNT(*) n FROM ${POSTS} WHERE ${VIS} AND p.by = ?2 AND p.parent IS NULL`, me, u.id),
@@ -101,7 +102,7 @@ function createSocial({ site = () => '', db, media, live, preview = async () => 
     onPerson(id);
     const u = userRow(id);
     if (!u) return;
-    live.each((dev) => { if (dev === id || follows(dev, id) || follows(id, dev)) live.send(dev, { t: 'person', p: { ...mini(u, dev), ...(dev === id ? { admin: !!u.admin } : {}), mood: presenceOf(u, dev) === 'offline' && dev !== id ? '' : moodOf(u) } }); });
+    live.each((dev) => { if (dev === id || follows(dev, id) || follows(id, dev)) live.send(dev, { t: 'person', p: { ...mini(u, dev), ...(dev === id ? { admin: !!u.admin, backup: !!u.backup } : {}), mood: presenceOf(u, dev) === 'offline' && dev !== id ? '' : moodOf(u) } }); });
   }
 
   // ---------- entrada ----------

@@ -29,5 +29,8 @@ window.BzProfile = (() => {
   }
   /** Selo de quem administra o Bismuto. */
   const ADMIN = '<span class="adm" title="Administra este Bismuto"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7.500 3v5.500c0 4.500-3 8-7.500 9.500-4.500-1.500-7.500-5-7.500-9.500V6z"/><path d="M9 12l2.200 2.200L15.500 10"/></svg>Admin</span>';
-  return { ADMIN, PRESENCE, presence, presenceLabel, dot, status, colors, avatar };
+  const BACKUP = '<span class="adm bkp" title="Guarda a cópia de segurança deste Bismuto"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5.500" rx="7.500" ry="2.800"/><path d="M4.500 5.500v13c0 1.500 3.400 2.800 7.500 2.800s7.500-1.300 7.500-2.800v-13M4.500 12c0 1.500 3.400 2.800 7.500 2.800s7.500-1.300 7.500-2.800"/></svg>Backuper</span>';
+  /** Os selos do lado do nome. O de Backuper só chega pra própria conta e pra quem administra. */
+  const seals = (p) => (p.admin ? ' ' + ADMIN : '') + (p.backup ? ' ' + BACKUP : '');
+  return { seals, PRESENCE, presence, presenceLabel, dot, status, colors, avatar };
 })();

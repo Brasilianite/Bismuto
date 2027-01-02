@@ -61,7 +61,7 @@ const BzPeople = (() => {
       <div class="prof-in"><div class="prof-top"><button type="button" class="pic ${p.story ? 'ring ' + (p.story === 'new' ? '' : 'seen') : ''}" data-pic aria-label="${p.story ? 'Ver momento' : 'Ver foto'}">${face(p, 'xl', false)}</button><span class="spacer"></span>
         ${p.me ? `<button type="button" class="small ghost" data-edit>${I.edit}Editar perfil</button>` : p.blocked ? '<button type="button" class="small ghost" data-unblock>Desbloquear</button>' : `<button type="button" class="ib" data-talk title="Conversar" aria-label="Conversar">${I.chat}</button>${followBtn(p)}`}
         ${BzPages.again}<button type="button" class="ib" data-more aria-label="Mais opções" aria-haspopup="menu">${I.dots}</button></div>
-        <h1>${esc(p.name)}${p.admin ? BzProfile.ADMIN : ''}</h1><div class="muted">@${p.handle}${p.follower ? '<span class="tag">Segue você</span>' : ''}</div>
+        <h1>${esc(p.name)}${BzProfile.seals(p)}</h1><div class="muted">@${p.handle}${p.follower ? '<span class="tag">Segue você</span>' : ''}</div>
         ${p.mood ? `<p class="mood">${esc(p.mood)}</p>` : p.me ? '<button type="button" class="mood add" data-mood>Deixar um recado</button>' : ''}
         ${p.bio ? `<p class="bio">${rich(p.bio)}</p>` : ''}
         <div class="facts">${p.link ? `<a href="${esc(p.link)}" target="_blank" rel="noreferrer nofollow">${I.link}${esc(p.link.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''))}</a>` : ''}<span>${I.crystal}No Bismuto desde ${bday}</span></div>
@@ -199,7 +199,7 @@ const BzPeople = (() => {
   bz.on('live', (ev) => {
     if (ev.t !== 'person') return;
     for (const n of $$(`.avwrap[data-p="${ev.p.id}"]`)) n.innerHTML = BzProfile.avatar(ev.p, n.dataset.cls) + BzProfile.dot(ev.p);
-    if (ev.p.id === S.me.id && (ev.p.name !== S.me.name || ev.p.photo !== S.me.photo || ev.p.on !== S.me.presence || ev.p.admin !== S.me.admin)) BzApp.check();
+    if (ev.p.id === S.me.id && (ev.p.name !== S.me.name || ev.p.photo !== S.me.photo || ev.p.on !== S.me.presence || ev.p.admin !== S.me.admin || ev.p.backup !== S.me.backup)) BzApp.check();
   });
   return { rows, followBtn, page, talk, block, rank, unlock, edit, mood, presence, handleCheck };
 })();

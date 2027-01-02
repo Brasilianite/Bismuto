@@ -15,7 +15,7 @@ const ROOT = path.join(__dirname, '..');
 const DIR = path.join(ROOT, 'dist', 'teste');
 const DOOR = Number(process.env.PORTA) || 8791;
 const PORT = DOOR + 1;
-const PEOPLE = [['ana', 'Ana Prado', 'Administra'], ['bia', 'Bia Rocha', 'Com foto e momentos'], ['caio', 'Caio Lima', 'Sem foto'], ['davi', 'Davi Nunes', 'Sem foto']];
+const PEOPLE = [['ana', 'Ana Prado', 'Administra e guarda a cópia'], ['bia', 'Bia Rocha', 'Com foto e momentos'], ['caio', 'Caio Lima', 'Sem foto'], ['davi', 'Davi Nunes', 'Sem foto']];
 const base = `http://127.0.0.1:${PORT}`;
 
 if (process.argv.includes('novo')) fs.rmSync(DIR, { recursive: true, force: true });
@@ -60,6 +60,7 @@ async function fill(app) {
   }
   const { ana, bia, caio, davi } = all;
   for (const [a, c] of Object.entries(all)) for (const b of Object.keys(all)) if (a !== b && !(a === 'davi' && b === 'ana')) await c.api('POST', `users/${b}/follow`, { on: true });
+  await ana.api('PUT', 'admin/users/ana', { backup: true });
   await bia.api('PUT', 'me', { photo: await bia.photo('icon-512.png') });
   await ana.api('POST', 'posts', { text: 'Essa é a versão de teste. Pode publicar, comentar e apagar à vontade, nada daqui vai pro Bismuto de verdade.' });
   const p = await bia.api('POST', 'posts', { text: 'Uma foto pra testar o feed', media: [await bia.photo('cartao.jpg')] });

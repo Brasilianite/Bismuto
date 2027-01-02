@@ -478,7 +478,7 @@ const BzSettings = (() => {
       return row(I.shield, 'Cópia em outro computador', !who ? 'Nenhuma conta de backup. Em Pessoas, abra as opções de uma conta e toque em Tornar conta de backup. Depois entre com ela no app do Windows do computador que vai guardar'
         : `Feita por ${esc(who)}, pelo app do Windows. ${d.copied ? `Última ${ago(d.copied.at) === 'agora' ? 'agora' : 'há ' + ago(d.copied.at)}, com ${plural(d.copied.files, 'arquivo', 'arquivos')}` : 'Nenhuma chegou lá ainda'}`, '');
     };
-    const people = (q) => { const f = BzEmojis.fold(q); $('[data-pl]', el).innerHTML = d.people.filter((p) => BzEmojis.fold(p.name + ' ' + p.handle).includes(f)).map((p) => `<div class="prow">${face(p, 's')}<a class="b" href="/@${p.handle}"><b>${esc(p.name)}${p.admin ? BzProfile.ADMIN : ''}</b><small>@${p.handle}${p.banned ? ', suspensa' : ''}${p.backup ? ', conta de backup' : ''}, visto há ${ago(p.seen)}</small></a>${`<button type="button" class="ib" data-pm="${p.handle}" aria-label="Opções de ${esc(p.name)}">${I.dots}</button>`}</div>`).join(''); };
+    const people = (q) => { const f = BzEmojis.fold(q); $('[data-pl]', el).innerHTML = d.people.filter((p) => BzEmojis.fold(p.name + ' ' + p.handle).includes(f)).map((p) => `<div class="prow">${face(p, 's')}<a class="b" href="/@${p.handle}"><b>${esc(p.name)}${BzProfile.seals(p)}</b><small>@${p.handle}${p.banned ? ', suspensa' : ''}, visto há ${ago(p.seen)}</small></a>${`<button type="button" class="ib" data-pm="${p.handle}" aria-label="Opções de ${esc(p.name)}">${I.dots}</button>`}</div>`).join(''); };
     async function update(force) {
       const box = $('#upd', el);
       let u;
