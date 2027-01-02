@@ -1,5 +1,13 @@
 # Novidades do Bismuto
 
+## 1.0.20, 02/01/2027
+
+Publicação nova agora avisa todo mundo, e você escolhe de quem quer receber cada aviso.
+
+- **Publicações novas:** quando alguém publica, você fica sabendo na hora. Várias da mesma pessoa viram um aviso só na tela Avisos
+- **De quem você quer aviso:** em Ajustes, Avisos e sons, escolha entre todo mundo, só quem você segue ou ninguém. Vale separado pra publicações, conversas, ligações e reações
+- **Em todos os aparelhos:** a escolha fica na sua conta. O botão Me avisar continua desligando só o aparelho em que você está
+
 ## 1.0.19, 02/01/2027
 
 Os links ficaram mais espertos e mais seguros, e abrir um comentário mostra a conversa inteira.
