@@ -43,7 +43,8 @@ body:not(.falha, .abrindo) .logo i { display: none; }
 @keyframes pulo { 0% { transform: translateY(0) scale(1, 1); animation-timing-function: ease-out; } 16% { transform: translateY(0) scale(1.12, .84); animation-timing-function: cubic-bezier(.2, .7, .4, 1); } 46% { transform: translateY(-46px) scale(.97, 1.05); animation-timing-function: cubic-bezier(.6, 0, .8, .4); } 76% { transform: translateY(0) scale(1.1, .88); animation-timing-function: ease-out; } 100% { transform: translateY(0) scale(1, 1); } }
 /* o giro fica separado do pulo: junto, o navegador ia até 180 e voltava */
 @keyframes volta { 0%, 14% { rotate: 0deg; animation-timing-function: cubic-bezier(.35, .1, .65, .9); } 76%, 100% { rotate: 360deg; } }
-@media (prefers-reduced-motion: reduce) { .logo img, .logo i { animation: none; } }
+.abrindo .logo img, .abrindo .logo img.pulo { animation: pulo 1.05s infinite, volta 1.05s infinite; } /* carregando: pula sem parar */
+@media (prefers-reduced-motion: reduce) { .logo img, .abrindo .logo img, .abrindo .logo img.pulo, .logo i { animation: none; } }
 #ultimo { width: 100%; padding: 4px 18px; border: 1px solid var(--line); border-radius: 20px; background: var(--panel); text-align: left; }
 .srv { display: flex; gap: 14px; padding: 12px 0; }
 .srv > div { min-width: 0; display: flex; flex-direction: column; }

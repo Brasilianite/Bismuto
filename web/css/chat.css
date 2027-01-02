@@ -108,9 +108,11 @@ html[data-bubble] .cm.mine .ca .pp { color: var(--bubble); }
 .mt .tick.all, .mt .tick.some { color: var(--seen); }
 .mt .tick.some .t2 { stroke: var(--muted); }
 
-.cm.mine .mt .tick { padding: 1px 4px; margin-right: -4px; border-radius: 8px; } /* sempre do mesmo tamanho: ser visualizada não mexe no balão */
-.cm.mine .mt .tick.all, .cm.mine .mt .tick.some { background: #fff; }
-.cm.mine .mt .tick.some .t2 { stroke: #8a8a8a; }
+/* no meu balão o azul se mistura com a cor do texto, pra aparecer em qualquer cor; o que ainda não foi visto fica apagado */
+.cm.mine .mt .tick { --seen: color-mix(in oklab, #0a6cf0 55%, var(--floresta)); }
+.cm.mine .mt .tick:not(.all, .some) { opacity: .6; }
+.cm.mine .mt .tick:is(.all, .some) .tk { stroke-width: 2.5; }
+.cm.mine .mt .tick.some .t2 { stroke-width: 2.1; opacity: .55; }
 .qt { max-width: 100%; display: block; text-align: left; padding: 5px 10px; background: color-mix(in srgb, var(--bg) 45%, transparent); box-shadow: inset 3px 0 0 var(--brand); border-radius: 6px; color: var(--text-2); font-weight: 400; font-size: 12.5px; }
 .qt b, .qt span { display: block; max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .qt:has(img) { position: relative; padding-right: 56px; }
@@ -285,12 +287,12 @@ body:has(#page-chat:not(.hidden)) .savechip { bottom: 104px; }
 .ch-main:has(> .call.tall) > :not(.call, .ch-head, .ch-off) { display: none; }
 .call.small { position: fixed; right: 24px; bottom: 24px; z-index: 30; width: 330px; height: 290px; border: 1px solid var(--line-2); border-radius: 18px; box-shadow: 0 30px 80px -20px rgba(0, 0, 0, .6); animation: pop .2s ease-out; }
 body:has(#page-chat:not(.hidden)) .call.small { bottom: 104px; }
-.call.popped { flex: 1; min-height: 0; }
-.bzcall { display: flex; height: 100dvh; margin: 0; overflow: hidden; }
 .call.small { user-select: none; }
 .call.small :is(header, .cl-grid, #clBar) { touch-action: none; } /* arrasta pra qualquer canto */
 .call.small header { cursor: var(--cur-hand, grab); }
 .call.moving, .call.moving * { cursor: var(--cur-hand, grabbing) !important; }
+.call.popped { flex: 1; min-height: 0; }
+.bzcall { display: flex; height: 100dvh; margin: 0; overflow: hidden; }
 .call header { display: flex; align-items: center; gap: 6px; padding: 8px 10px 8px 18px; font-size: 14px; flex-shrink: 0; }
 .call header > span { color: var(--muted); font-size: 12.5px; white-space: nowrap; margin-left: 6px; }
 .call header b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -585,6 +587,7 @@ fieldset.bare { display: contents; }
 /* fora do balão valem as cores da página, não as dele */
 #chMsgs { --out: var(--muted); }
 #chMsgs .cm.stk .bb > .tl, #chMsgs .cm.stk .mt { --muted: var(--out); color: var(--out); }
+#chMsgs .cm.stk .mt .tick { --seen: color-mix(in oklab, #0a6cf0 55%, var(--out)); } /* sem balão: o fundo é o da conversa */
 .ch-ibody > * { flex-shrink: 0; } /* painel comprido rola, em vez de espremer as linhas */
 .ch-shut { display: none; align-items: center; justify-content: center; gap: 8px; min-height: 48px; font-size: 14px; color: var(--muted); }
 .ch-shut svg { width: 18px; height: 18px; flex-shrink: 0; }
