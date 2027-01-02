@@ -1,5 +1,11 @@
 # Novidades do Bismuto
 
+## 1.0.24, 02/01/2027
+
+Fechar um momento não faz mais ele pular pra esquerda da tela.
+
+- **Momentos:** ao fechar, o momento some no lugar dele. Antes, ele aparecia por um instante no canto esquerdo
+
 ## 1.0.23, 02/01/2027
 
 Avisos com o Bismuto fechado, momentos com as cores do seu tema, mensagem fixada e um Bismuto que abre mais rápido.
