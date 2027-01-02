@@ -14,7 +14,7 @@ const BzPosts = (() => {
     const m0 = p.media[0];
     const ratio = Math.max(0.75, Math.min(1.91, (m0.w || 4) / (m0.h || 3)));
     return `<div class="p-media ${n === 1 ? 'one' : 'n' + Math.min(n, 4)}">${show.map((m, i) => (m.type.startsWith('video/')
-      ? `<div class="p-m vid"${n === 1 ? ` style="aspect-ratio:${ratio}"` : ''}><video src="/media/${m.id}#t=0.01" playsinline loop muted preload="metadata" ${n === 1 ? 'data-auto' : ''}></video><button type="button" class="p-play" data-view="${i}" aria-label="Abrir vídeo">${I.play}</button>${n === 1 ? `<button type="button" class="p-snd" data-snd-t aria-label="Ligar o som">${I.mute}</button>` : ''}</div>`
+      ? `<div class="p-m vid"${n === 1 ? ` style="aspect-ratio:${ratio}"` : ''}><video data-src="/media/${m.id}#t=0.01" playsinline loop muted preload="metadata" ${n === 1 ? 'data-auto' : ''}></video><button type="button" class="p-play" data-view="${i}" aria-label="Abrir vídeo">${I.play}</button>${n === 1 ? `<button type="button" class="p-snd" data-snd-t aria-label="Ligar o som">${I.mute}</button>` : ''}</div>`
       : `<button type="button" class="p-m" data-view="${i}"${n === 1 ? ` style="aspect-ratio:${ratio}"` : ''} aria-label="Abrir foto ${i + 1} de ${n}"><img src="${picOf(m)}" alt="Foto de ${esc(p.by.name)}" loading="lazy" />${i === 3 && n > 4 ? `<b>+${n - 4}</b>` : ''}</button>`)).join('')}</div>`;
   }
   function pollHtml(p) {
@@ -49,13 +49,15 @@ const BzPosts = (() => {
     const big = !long && p.text.length < 90 && !p.media.length && !p.gif && !p.link && !p.quote && !p.poll && !p.parent;
     return `<div class="p-text ${big ? 'big' : ''} ${long ? 'cut' : ''}">${rich(p.text, p.names)}</div>${long ? '<button type="button" class="link" data-more>Ver mais</button>' : ''}`;
   }
-  const faces = (c) => Object.entries(c.by).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k]) => (REACT[k] ? REACT[k].icon : '')).join('');
+  const faces = (c) => Object.entries(c.by).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k]) => BzReact.get(k).icon).join('');
+  const kcls = (k) => 'on k-' + (REACT[k] ? k : 'emoji');
+  const word = () => (BzReact.main() === 'brilho' ? 'Brilho' : 'Reagir');
   const heart = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.500l6 5.700-1.700 9.300L12 21.500l-4.300-4L6 8.200z"/><path d="M6 8.200l4.900 1.500L18 8.200M10.900 9.700L12 21.500"/></svg>';
   function barHtml(p) {
     const c = p.counts;
-    const mine = p.mine && REACT[p.mine];
+    const mine = p.mine && BzReact.get(p.mine);
     return `<div class="p-nums">${sum(c) ? `<button type="button" data-a="who">${faces(c)}<span>${count(sum(c))}</span></button>` : '<span></span>'}<span class="spacer"></span>${c.com ? `<a href="/p/${p.id}">${plural(c.com, 'comentário', 'comentários')}</a>` : ''}${c.rep ? `<span>${plural(c.rep, 'republicação', 'republicações')}</span>` : ''}</div>
-      <div class="p-bar"><button type="button" data-a="react" class="${mine ? 'on k-' + p.mine : ''}" aria-pressed="${!!mine}" title="Segure pra escolher outra reação">${mine ? mine.icon : heart}<span>${mine ? mine.name : 'Brilho'}</span></button>
+      <div class="p-bar"><button type="button" data-a="react" class="${mine ? kcls(p.mine) : ''}" aria-pressed="${!!mine}" title="Segure pra escolher outra reação">${mine ? mine.icon : heart}<span>${mine ? mine.name : word()}</span></button>
       <button type="button" data-a="comment">${I.comment}<span>Comentar</span></button>
       ${p.audience === 'all' ? `<button type="button" data-a="repost" class="${p.reposted ? 'on' : ''}">${I.repost}<span>Republicar</span></button>` : ''}
       <button type="button" data-a="save" class="${p.saved ? 'on' : ''} last" aria-label="${p.saved ? 'Tirar dos salvos' : 'Salvar'}" title="${p.saved ? 'Tirar dos salvos' : 'Salvar'}">${p.saved ? I.saved : I.save}</button></div>`;
@@ -79,7 +81,7 @@ const BzPosts = (() => {
     return `<div class="cmt" data-post="${p.id}"><div class="cmt-in">${face(p.by, 's')}<div class="b"><div class="bub"><a class="nm" href="/@${p.by.handle}">${esc(p.by.name)}</a>${textHtml(p, true)}</div>${mediaHtml(p)}<div class="cmt-bar" data-cbar>${cbar(p)}</div></div></div>${kids(p, depth)}</div>`;
   }
   const kids = (p, depth) => (p.replies && p.replies.length ? `<div class="kids ${depth > 1 ? 'flat' : ''}">${p.replies.map((r) => comment(r, depth + 1)).join('')}</div>` : '');
-  const cbar = (p) => `<time data-at="${p.at}" title="${fullDate(p.at)}">${ago(p.at)}</time><button type="button" data-a="react" class="${p.mine ? 'on k-' + p.mine : ''}">${p.mine ? REACT[p.mine].name : 'Brilho'}</button><button type="button" data-a="reply">Responder</button>${sum(p.counts) ? `<button type="button" data-a="who" class="n">${faces(p.counts)}${count(sum(p.counts))}</button>` : ''}<button type="button" data-a="menu" class="ib" aria-label="Opções do comentário">${I.dots}</button>`;
+  const cbar = (p) => `<time data-at="${p.at}" title="${fullDate(p.at)}">${ago(p.at)}</time><button type="button" data-a="react" class="${p.mine ? kcls(p.mine) : ''}">${p.mine ? (REACT[p.mine] ? REACT[p.mine].name : esc(p.mine)) : word()}</button><button type="button" data-a="reply">Responder</button>${sum(p.counts) ? `<button type="button" data-a="who" class="n">${faces(p.counts)}${count(sum(p.counts))}</button>` : ''}<button type="button" data-a="menu" class="ib" aria-label="Opções do comentário">${I.dots}</button>`;
 
   /** Redesenha só os botões e números de uma publicação. */
   function redraw(id) {
@@ -123,7 +125,7 @@ const BzPosts = (() => {
     if (now) { p.counts.re++; p.counts.by[now] = (p.counts.by[now] || 0) + 1; }
     p.mine = now;
     redraw(id);
-    if (now) { hop(id, 'react'); BzSounds.play('like'); burst(from && from.isConnected ? from : $('[data-a=react]', nodes(id)[0] || document), now); }
+    if (now) { BzReact.count('posts', now); hop(id, 'react'); BzSounds.play('like'); burst(from && from.isConnected ? from : $('[data-a=react]', nodes(id)[0] || document), now); }
     try { const r = await api('POST', `posts/${id}/react`, { kind: now }); p.mine = r.mine; p.counts = r.counts; } catch (e) { p.mine = was; p.counts = old; oops(e); }
     redraw(id);
   }
@@ -133,7 +135,7 @@ const BzPosts = (() => {
     const r = el.getBoundingClientRect();
     const b = document.createElement('span');
     b.className = 'burst';
-    b.innerHTML = REACT[kind].icon;
+    b.innerHTML = BzReact.get(kind).icon;
     b.style.cssText = `left:${r.left + Math.min(r.width / 2, 40)}px;top:${r.top + r.height / 2}px`;
     document.body.append(b);
     b.animate([{ transform: 'translate(-50%, -50%)', opacity: 0 }, { transform: 'translate(-50%, -90%)', opacity: 1, offset: 0.25 }, { transform: 'translate(-50%, -260%)', opacity: 0 }], { duration: 800, easing: 'cubic-bezier(.2,.8,.2,1)' }).onfinish = () => b.remove();
@@ -143,13 +145,13 @@ const BzPosts = (() => {
   pal.className = 'rx-pop';
   pal.popover = 'manual';
   pal.setAttribute('role', 'menu');
-  pal.innerHTML = Object.entries(REACT).map(([k, r]) => `<button type="button" role="menuitem" data-k="${k}" title="${r.name}" aria-label="${r.name}">${r.icon}</button>`).join('');
   document.body.append(pal);
   let palFor = null;
   let palTimer = null;
   function openPal(btn, cb) {
     (btn.closest('dialog[open]') || document.body).append(pal);
     palFor = { btn, cb };
+    pal.innerHTML = BzReact.bar('posts').map((k) => `<button type="button" role="menuitem" data-k="${esc(k)}" title="${esc(BzReact.label(k))}" aria-label="${esc(BzReact.label(k))}">${BzReact.get(k).icon}</button>`).join('') + `<button type="button" role="menuitem" class="plus" data-plus title="Escolher outro emoji" aria-label="Escolher outro emoji">${BzReact.plus}</button>`;
     pal.showPopover();
     const r = btn.getBoundingClientRect();
     const w = pal.getBoundingClientRect();
@@ -157,7 +159,15 @@ const BzPosts = (() => {
     pal.style.top = (r.top - w.height - 8 > 8 ? r.top - w.height - 8 : r.bottom + 8) + 'px';
   }
   const closePal = () => { clearTimeout(palTimer); palFor = null; if (pal.matches(':popover-open')) pal.hidePopover(); };
-  pal.addEventListener('click', (e) => { const b = e.target.closest('[data-k]'); if (b && palFor) { const { cb } = palFor; closePal(); cb(b.dataset.k); } });
+  pal.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-k], [data-plus]');
+    if (!b || !palFor) return;
+    const { btn, cb } = palFor;
+    closePal();
+    if (b.dataset.k) return cb(b.dataset.k);
+    pickEmoji(btn, (k) => { emojiPop.hidePopover(); cb(k); }, { own: true });
+  });
+  bz.on('react', () => { for (const id of all.keys()) redraw(id); }); // mudou a reação do toque simples
   const reactBtn = (e) => e.target.closest?.('[data-post] [data-a=react]');
   const idOf = (el) => Number(el.closest('[data-post]').dataset.post);
   document.addEventListener('pointerover', (e) => {
@@ -191,7 +201,7 @@ const BzPosts = (() => {
     const a = el.closest('[data-a]');
     if (a) {
       const what = a.dataset.a;
-      if (what === 'react') { if (held) { held = false; return; } closePal(); return void react(id, p.mine || 'brilho', a); }
+      if (what === 'react') { if (held) { held = false; return; } closePal(); return void react(id, p.mine || BzReact.main(), a); }
       if (what === 'comment') return opened() === id ? $('.composer textarea', $('#page-view')).focus() : go(`/p/${id}?comentar`);
       if (what === 'reply') return replyTo(root, p);
       if (what === 'who') return reactors(p);
@@ -261,7 +271,9 @@ const BzPosts = (() => {
       v.play().then(() => v.parentElement?.classList.add('on'), () => { v.muted = true; v.play().catch(() => {}); });
     }
   }, { threshold: 0.6 });
-  new MutationObserver(() => { for (const v of $$('video[data-auto]:not([data-w])')) { v.dataset.w = '1'; seen.observe(v); } }).observe(document.body, { childList: true, subtree: true });
+  // vídeo só começa a baixar quando está chegando na tela
+  const near = new IntersectionObserver((es) => { for (const { target: v, isIntersecting } of es) if (isIntersecting) { near.unobserve(v); if (!v.src) v.src = v.dataset.src; } }, { rootMargin: '500px' });
+  new MutationObserver(() => { for (const v of $$('video[data-src]:not([data-l])')) { v.dataset.l = '1'; near.observe(v); } for (const v of $$('video[data-auto]:not([data-w])')) { v.dataset.w = '1'; seen.observe(v); } }).observe(document.body, { childList: true, subtree: true });
 
   // ---------- as outras ações ----------
   async function save(p) {
@@ -331,8 +343,8 @@ const BzPosts = (() => {
     let list;
     try { list = await api('GET', `posts/${p.id}/reactors`); } catch (e) { return oops(e); }
     const kinds = [...new Set(list.map((x) => x.kind))];
-    const row = (k) => BzPeople.rows(list.filter((x) => !k || x.kind === k), (x) => REACT[x.kind].icon);
-    const dlg = sheet(`${sheetTop('Reações')}<div class="seg">${[['', 'Todas ' + list.length], ...kinds.map((k) => [k, `${REACT[k].icon} ${list.filter((x) => x.kind === k).length}`])].map(([k, t], i) => `<button type="button" data-k="${k}" class="${i ? '' : 'on'}">${t}</button>`).join('')}</div><div class="plist">${row('')}</div>`);
+    const row = (k) => BzPeople.rows(list.filter((x) => !k || x.kind === k), (x) => BzReact.get(x.kind).icon);
+    const dlg = sheet(`${sheetTop('Reações')}<div class="seg">${[['', 'Todas ' + list.length], ...kinds.map((k) => [k, `${BzReact.get(k).icon} ${list.filter((x) => x.kind === k).length}`])].map(([k, t], i) => `<button type="button" data-k="${esc(k)}" class="${i ? '' : 'on'}">${t}</button>`).join('')}</div><div class="plist">${row('')}</div>`);
     $('.seg', dlg).onclick = (e) => { const b = e.target.closest('[data-k]'); if (!b) return; BzMotion.tabs($$('.seg button', dlg), (x) => x === b); $('.plist', dlg).innerHTML = row(b.dataset.k); BzMotion.swap($('.plist', dlg)); };
   }
 

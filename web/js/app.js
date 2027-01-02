@@ -74,6 +74,8 @@ const BzApp = (() => {
   // ---------- telas ----------
   // As últimas telas ficam prontas, só escondidas: voltar pra uma é na hora, e o que mudou nela chega por trás.
   const KEEP = 8;
+  // quanto tempo a tela guardada vale sem perguntar de novo ao servidor. O botão de atualizar busca na hora em qualquer uma
+  const FRESH = { profile: 60000, tag: 60000, explore: 60000 };
   const kept = []; // a usada por último fica no fim
   let view = $('#page-view');
   const here = () => location.pathname + location.search;
@@ -100,7 +102,7 @@ const BzApp = (() => {
   }
   /** Mexendo na tela: não é hora de trocar o conteúdo sozinho. */
   const inUse = (el) => scrollY > 60 || !!$('dialog[open], [popover]:popover-open') || (el.contains(document.activeElement) && document.activeElement.matches('input, textarea')) || $$('textarea', el).some((t) => t.value);
-  const shape = (el) => el.innerHTML.replace(/<time[^>]*>[^<]*/g, '');
+  const shape = (el) => el.innerHTML.replace(/<time[^>]*>[^<]*/g, '').replace(/<video[^>]*>/g, (v) => v.match(/data-src="[^"]*"/)?.[0] || v);
   /** Busca a tela de novo sem apagar a que está aberta: a nova é montada escondida e entra pronta. `quiet`: ninguém pediu. */
   async function refresh({ quiet = false } = {}) {
     if (currentTab === 'feed') {
@@ -125,10 +127,11 @@ const BzApp = (() => {
     if (old.more) { old.more = false; setTimeout(() => refresh()); }
     const at = kept.indexOf(old);
     if (ok === false && !quiet && old === view) saveChip('Não consegui atualizar agora', 'err');
-    if (ok === false || at < 0 || (quiet && ((old === view && inUse(old)) || shape(el) === shape(old)))) { land(old); return el.remove(); }
+    if (ok === false || at < 0 || (quiet && ((old === view && inUse(old)) || shape(el) === shape(old)))) { land(old); if (ok !== false) old.at = Date.now(); return el.remove(); }
     // as fotos e os vídeos que continuam iguais são os mesmos de antes: não piscam
-    const had = $$('img, video', old).map((n) => [n.outerHTML, n]);
-    for (const n of $$('img, video', el)) { const i = had.findIndex(([h]) => h === n.outerHTML); if (i >= 0) n.replaceWith(had.splice(i, 1)[0][1]); }
+    const same = (n) => n.dataset.src || n.outerHTML;
+    const had = $$('img, video', old).map((n) => [same(n), n]);
+    for (const n of $$('img, video', el)) { const i = had.findIndex(([h]) => h === same(n)); if (i >= 0) n.replaceWith(had.splice(i, 1)[0][1]); }
     kept[at] = el;
     if (old === view) { old.removeAttribute('id'); el.id = 'page-view'; view = el; el.className = old.className; }
     old.remove();
@@ -184,7 +187,7 @@ const BzApp = (() => {
       page('page-view', tab, t);
       if (!old) Promise.resolve(fn(el)).then((ok) => { if (ok === false && kept.includes(el)) kept.splice(kept.indexOf(el), 1); });
       else if (again) refresh();
-      else if (!y && Date.now() - el.at > 3000) refresh({ quiet: true });
+      else if (!y && Date.now() - el.at > (el.at > wroteAt && FRESH[tab] || 3000)) refresh({ quiet: true });
     };
     BzPosts.closePal();
     if (p === '/') {

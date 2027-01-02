@@ -3,6 +3,12 @@ const BzMoments = (() => {
   // as cinco cores são as do tema de quem publica: o momento guarda "tema-cor", e todo mundo vê do jeito que foi feito
   const WAS = { floresta: 'claro-1', lima: 'claro-2', oliva: 'claro-3', luz: 'claro-4', areia: 'claro-5' };
   const bgOf = (v) => { const [theme, n] = (WAS[v] || (/^[a-z]+-[1-5]$/.test(v) ? v : 'bismuto-1')).split('-'); return { theme, n }; };
+  /** As reações embaixo do momento. A que a pessoa deu aparece sempre, mesmo fora da lista dela. */
+  const rxBar = (mine) => {
+    const list = BzReact.bar('posts');
+    if (mine && !list.includes(mine)) list[list.length - 1] = mine;
+    return list.map((k) => `<button type="button" data-k="${esc(k)}" class="${mine === k ? 'on' : ''}" aria-label="${esc(BzReact.label(k))}">${BzReact.get(k).icon}</button>`).join('') + `<button type="button" class="plus" data-plus title="Escolher outro emoji" aria-label="Escolher outro emoji">${BzReact.plus}</button>`;
+  };
   const BG_NAME = ['', 'Escura', 'Principal', 'Forte', 'Clara', 'Suave'];
   const FOR = { all: 'Todos', following: 'Só quem eu sigo', friends: 'Só quem eu sigo e me segue' };
   /** O que dá pra fazer com os momentos de alguém. `done(saiu)` roda depois. */
@@ -107,7 +113,7 @@ const BzMoments = (() => {
         <button type="button" class="mo-side l" data-m="prev" aria-label="Anterior"></button><button type="button" class="mo-side r" data-m="next" aria-label="Próximo"></button>
         <div class="mo-rain" aria-hidden="true"></div>
         <footer class="${mine ? 'my' : ''}">${mine ? `<button type="button" class="small" data-m="views">${I.eye}${m.views.length ? plural(m.views.length, 'pessoa viu', 'pessoas viram') : 'Ninguém viu ainda'}</button>`
-    : `<div class="mo-rx">${Object.entries(REACT).map(([k, r]) => `<button type="button" data-k="${k}" class="${m.kind === k ? 'on' : ''}" aria-label="${r.name}">${r.icon}</button>`).join('')}</div><form class="mo-say"><input maxlength="2000" placeholder="Responder ${esc(first(d.by))}" aria-label="Responder em particular" autocomplete="off" enterkeyhint="send" /><button class="ib" aria-label="Enviar resposta">${I.send}</button></form>`}</footer></div>`;
+    : `<div class="mo-rx">${rxBar(m.kind)}</div><form class="mo-say"><input maxlength="2000" placeholder="Responder ${esc(first(d.by))}" aria-label="Responder em particular" autocomplete="off" enterkeyhint="send" /><button class="ib" aria-label="Enviar resposta">${I.send}</button></form>`}</footer></div>`;
       const bar = $('.mo-bars .now b', dlg);
       const video = v();
       if (video) {
@@ -140,7 +146,7 @@ const BzMoments = (() => {
     }
     /** As reações que o momento já ganhou sobem de baixo, pra quem abrir. */
     function rain(box, rx) {
-      const all = Object.entries(rx || {}).filter(([k]) => REACT[k]);
+      const all = Object.entries(rx || {});
       if (!all.length || !box || !BzMotion.on()) return;
       const total = all.reduce((s, [, n]) => s + n, 0);
       const many = Math.min(34, 12 + total * 3);
@@ -148,7 +154,7 @@ const BzMoments = (() => {
         let at = ((k + 0.5) / many) * total;
         const kind = (all.find(([, n]) => (at -= n) <= 0) || all[0])[0];
         const r = (a, b) => (a + Math.random() * (b - a)).toFixed(2);
-        return `<i style="left:${r(2, 92)}%;--s:${r(24, 46)}px;--d:${r(2.4, 4.2)}s;--w:${r(0, 1.8)}s;--x:${r(-38, 38)}px;--r:${r(-50, 50)}deg">${REACT[kind].icon}</i>`;
+        return `<i style="left:${r(2, 92)}%;--s:${r(24, 46)}px;--d:${r(2.4, 4.2)}s;--w:${r(0, 1.8)}s;--x:${r(-38, 38)}px;--r:${r(-50, 50)}deg">${BzReact.get(kind).icon}</i>`;
       }).join('');
       setTimeout(() => { if (box.isConnected) box.innerHTML = ''; }, 6500);
     }
@@ -177,17 +183,26 @@ const BzMoments = (() => {
     dlg.onkeydown = (e) => { if (e.key === 'ArrowRight') next(); if (e.key === 'ArrowLeft') i ? show(i - 1) : other(-1); if (e.key === ' ' && !e.target.closest('button')) { e.preventDefault(); pause(!paused); } };
     dlg.onclick = async (e) => {
       const m = d.items[i];
+      const plus = e.target.closest('[data-plus]');
+      if (plus) {
+        pause(true);
+        const shut = (x) => { if (x.newState !== 'closed') return; emojiPop.removeEventListener('toggle', shut); if (dlg.open) pause(false); };
+        emojiPop.addEventListener('toggle', shut);
+        return pickEmoji(plus, (k) => { emojiPop.hidePopover(); if (d.items[i] === m) send(plus, k); }, { own: true });
+      }
       const rx = e.target.closest('[data-k]');
-      if (rx) {
-        for (const b of $$('.mo-rx button', dlg)) b.classList.toggle('on', b === rx);
+      if (rx) return send(rx, rx.dataset.k);
+      function send(from, kind) {
         m.rx ||= {};
         if (m.kind) m.rx[m.kind] = Math.max(0, (m.rx[m.kind] || 1) - 1);
-        m.kind = rx.dataset.k;
+        if (m.kind !== kind) BzReact.count('posts', kind);
+        m.kind = kind;
+        $('.mo-rx', dlg).innerHTML = rxBar(kind);
         m.rx[m.kind] = (m.rx[m.kind] || 0) + 1;
         rain($('.mo-rain', dlg), { [m.kind]: 2 });
         BzSounds.play('like');
-        BzPosts.burst(rx, m.kind);
-        return void api('POST', `stories/${m.id}/seen`, { kind: m.kind }).catch(oops);
+        BzPosts.burst(from.isConnected ? from : $('.mo-rx', dlg), m.kind);
+        api('POST', `stories/${m.id}/seen`, { kind: m.kind }).catch(oops);
       }
       if (e.target.closest('header a')) return dlg.close();
       const b = e.target.closest('[data-m]');
@@ -203,7 +218,7 @@ const BzMoments = (() => {
         const [see, hush, block] = choices({ ...d.by, muted: !!list.find((x) => x.id === d.by.id)?.muted }, (out) => (out ? dlg.close() : pause(false)));
         return menu(b, [see, hush, { icon: I.flag, label: 'Denunciar momento', run: () => BzPosts.report({ story: m.id }).addEventListener('close', () => pause(false)) }, block]);
       }
-      if (what === 'views') { sheet(`${sheetTop('Quem viu')}<div class="plist">${m.views.length ? BzPeople.rows(m.views, (x) => (x.kind ? REACT[x.kind].icon : ''), false) : '<p class="muted">Ninguém viu ainda.</p>'}</div>`, { onclose: () => pause(false) }); return; }
+      if (what === 'views') { sheet(`${sheetTop('Quem viu')}<div class="plist">${m.views.length ? BzPeople.rows(m.views, (x) => (x.kind ? BzReact.get(x.kind).icon : ''), false) : '<p class="muted">Ninguém viu ainda.</p>'}</div>`, { onclose: () => pause(false) }); return; }
       if (what === 'del') {
         if (!(await ask({ title: 'Apagar momento?', text: 'Ele sai do ar agora.', action: 'Apagar' }))) return pause(false);
         try { await api('DELETE', 'stories/' + m.id); d.items.splice(i, 1); if (!d.items.length) return dlg.close(); show(Math.min(i, d.items.length - 1)); } catch (x) { oops(x); pause(false); }

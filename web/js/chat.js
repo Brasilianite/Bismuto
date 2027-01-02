@@ -1,6 +1,5 @@
 /* Tela das conversas. Usa $, esc, S, bytes, saveChip, ask, swal, pickPhoto e currentTab de ui.js, e as chaves ficam em chat-client.js. */
 const BzChat = (() => {
-  const QUICK = ['👍', '❤️', '🤣', '😮', '😰', '🙏', '💔']; // vão dando lugar às que a pessoa mais usa
   const RUN_MS = 5 * 60000; // mensagens seguidas da mesma pessoa ficam juntas
   const IC = {
     smile: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0M9 9.5h.01M15 9.5h.01"/></svg>',
@@ -1260,7 +1259,7 @@ const BzChat = (() => {
   }
   async function react(id, emoji) {
     const m = msgs.find((x) => x.id === id);
-    if (!m || !(m.reactions[emoji] || []).includes(data.me)) countUse(emoji);
+    if (!m || !(m.reactions[emoji] || []).includes(data.me)) BzReact.count('chats', emoji);
     try { upsert(await op('react', id, cur, emoji)); } catch (e) { oops(e); }
   }
   async function download(id, name) {
@@ -1346,21 +1345,13 @@ const BzChat = (() => {
   anchor.tabIndex = -1;
   document.body.append(anchor);
   let menuFor = null;
-  let uses = {};
-  try { uses = JSON.parse(localStorage.getItem('bz.reactions')) || {}; } catch {}
-  function countUse(emoji) {
-    uses[emoji] = (uses[emoji] || 0) + 1;
-    localStorage.setItem('bz.reactions', JSON.stringify(uses));
-  }
-  /** As mais usadas primeiro; o que faltar vem das prontas. */
-  const quick = () => [...new Set([...Object.keys(uses).sort((a, b) => uses[b] - uses[a]), ...QUICK])].slice(0, QUICK.length);
   BzEmojis.attach(anchor, (e) => e && menuFor && react(menuFor.id, e));
   function msgMenu(m, x, y, right, held) {
     menuFor = m;
     pop.popover = held ? 'manual' : 'auto'; // segurando: no automático, tirar o dedo já fecharia
     const mine = (e) => (m.reactions[e] || []).includes(data.me);
     const item = (t, icon, label, cls = '') => `<button type="button" role="menuitem" class="mi ${cls}" data-t="${t}">${icon}${label}</button>`;
-    pop.innerHTML = `<div class="qr">${quick().map((e) => `<button type="button" data-q="${esc(e)}" class="${mine(e) ? 'on' : ''}" title="Reagir com ${esc(e)}">${esc(e)}</button>`).join('')}<button type="button" data-q="" title="Escolher outro emoji" aria-label="Escolher outro emoji"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div>
+    pop.innerHTML = `<div class="qr">${BzReact.bar('chats').map((e) => `<button type="button" data-q="${esc(e)}" class="${mine(e) ? 'on' : ''}" title="Reagir com ${esc(e)}">${esc(e)}</button>`).join('')}<button type="button" data-q="" title="Escolher outro emoji" aria-label="Escolher outro emoji"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div>
       ${item('reply', IC.reply, 'Responder')}${m.warn ? '' : item('fwd', IC.fwd, 'Encaminhar')}${can(conv(m.conv), 'pin') ? item('pin', IC.pin, pinned(m.id) ? 'Desafixar' : 'Fixar no topo') : ''}${m.text ? item('copy', IC.copy, 'Copiar texto') : ''}${m.files.length ? item('save', IC.down, m.files.length > 1 ? 'Baixar arquivos' : 'Baixar arquivo') : ''}${m.from === data.me && conv(m.conv).type !== 'dm' ? item('facts', IC.info, 'Dados da mensagem') : ''}${m.from === data.me ? (m.gif || isSticker(m) ? '' : item('edit', IC.edit, 'Editar')) + item('del', IC.trash, 'Apagar pra todos', 'bad') : ''}`;
     pop.showPopover();
     const zoom = pop.currentCSSZoom || 1;
@@ -2179,7 +2170,6 @@ const BzChat = (() => {
   return {
     show, open, format, op, busy, connect, talk: startDm, replyStory, passwordDialog, get ready() { return !!data; },
     get vault() { return !!data && data.vault; },
-    resetReactions() { uses = {}; localStorage.removeItem('bz.reactions'); },
     get current() { return cur; },
     conv, nameOf, titleOf, personAv, can, fileUrl,
     get me() { return data && data.me; },

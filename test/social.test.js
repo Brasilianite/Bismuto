@@ -36,6 +36,9 @@ test('a rede inteira', async (t) => {
     assert.ok(n.items.some((x) => x.kind === 'mention' && x.post === pub.id));
     const r = await ana.api('POST', `posts/${pub.id}/react`, { kind: 'brilho' });
     assert.deepEqual([r.mine, r.counts.re], ['brilho', 1]);
+    for (const kind of ['🔥', '❤️', '👍🏽', '👨‍👩‍👧', '🇧🇷']) assert.deepEqual((await caio.api('POST', `posts/${pub.id}/react`, { kind })).counts.by, { brilho: 1, [kind]: 1 });
+    for (const kind of ['oi', '🔥🔥', '<b>', '1', { a: 1 }]) await no(caio.api('POST', `posts/${pub.id}/react`, { kind }), 400);
+    await caio.api('POST', `posts/${pub.id}/react`, { kind: null });
     const c = await ana.api('POST', 'posts', { text: 'oi!', parent: pub.id });
     const re = await caio.api('POST', 'posts', { text: 'resposta', parent: c.id });
     const open = await ana.api('GET', 'posts/' + re.id); // abrir um comentário mostra a publicação inteira, com ele no lugar certo
@@ -55,6 +58,11 @@ test('a rede inteira', async (t) => {
     // do mais novo pro mais antigo, mesmo com reação nas antigas, e sem pular nem repetir de uma página pra outra
     const ids = [];
     for (let i = 0; i < 22; i++) ids.unshift((await ana.api('POST', 'posts', { text: 'n' + i })).id);
+    // o perfil vem aos poucos, também sem pular nem repetir
+    const wall = [];
+    for (let next = ''; next !== null;) { const w = await caio.api('GET', 'users/ana/posts?tab=' + (next && '&before=' + next)); assert.ok(w.items.length <= 8); wall.push(...w.items.map((x) => x.id)); next = w.next; }
+    assert.equal(new Set(wall).size, wall.length);
+    assert.deepEqual(wall.slice(0, 22), ids);
     const p1 = await caio.api('POST', 'feed', { seen: [] });
     const p2 = await caio.api('POST', 'feed', { seen: p1.items.map((x) => x.id) });
     const all = [...p1.items, ...p2.items].map((x) => x.id);

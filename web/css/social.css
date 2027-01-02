@@ -190,7 +190,8 @@ body.off::before { content: 'Sem conexão. Tentando de novo'; position: fixed; l
 .mo-say input { flex: 1; min-width: 0; min-height: 46px; border: 1px solid rgba(255, 255, 255, .5); border-radius: 99px; background: rgba(12, 14, 18, .55); color: #fff; }
 .mo-say input::placeholder { color: rgba(255, 255, 255, .82); }
 .mo .mo-say .ib { flex-shrink: 0; width: 46px; height: 46px; background: rgba(12, 14, 18, .55); color: #fff; }
-.mo-foot { align-items: flex-end; }
+.foot.mo-foot { align-items: flex-end; }
+.mo-foot > button { min-height: 44px; } /* da altura da caixa do lado */
 .mo-foot label { flex: 1 1 200px; min-width: 0; font-size: 14px; }
 .mo > img, .mo > video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 dialog.full { max-width: none; border: 0; border-radius: 0; margin: var(--bar) 0 0; width: 100vw; height: var(--vh); max-height: none; background: rgba(10, 16, 12, .94); color: #fff; }
@@ -224,7 +225,9 @@ dialog.full { max-width: none; border: 0; border-radius: 0; margin: var(--bar) 0
 .mo-side.r { right: 0; }
 .mo footer { position: absolute; z-index: 3; left: 14px; right: 14px; bottom: calc(16px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
 .mo-rx { display: flex; gap: 2px; padding: 5px 8px; border-radius: 99px; background: rgba(14, 21, 17, .5); }
-.mo-rx button { width: 42px; min-height: 0; height: 42px; padding: 7px; background: none; }
+.mo-rx { max-width: 100%; }
+.mo-rx button { flex: 0 1 42px; min-width: 0; min-height: 0; height: 42px; padding: 7px 0; background: none; }
+.mo-rx .plus { color: #fff; }
 .mo-rx button svg { width: 28px; height: 28px; }
 .mo-rx button.on, .mo-rx button:hover { background: rgba(255, 255, 255, .24); filter: none; }
 .mo-dlg { width: min(460px, 94vw); }
@@ -364,6 +367,14 @@ a.p-quote:hover { background: var(--hover); }
 .rx-pop:popover-open { display: flex; gap: 2px; }
 .rx-pop button { width: 46px; min-height: 0; height: 46px; padding: 6px; background: none; transition: transform .16s; }
 .rx-pop button svg { width: 34px; height: 34px; }
+.rx-pop .plus { color: var(--muted); }
+.rx-pop .plus svg, .mo-rx .plus svg { width: 22px; height: 22px; }
+@media (max-width: 400px) { .rx-pop button { width: calc((100vw - 52px) / 7); } .rx-pop button svg { width: 30px; height: 30px; } }
+.egrid button svg { width: 27px; height: 27px; }
+.rxs { display: flex; gap: clamp(4px, 1.5vw, 8px); margin-top: 12px; }
+.rxs button { flex: 0 1 48px; min-width: 0; min-height: 0; height: 48px; padding: 0; border: 1px solid var(--line-2); border-radius: 14px; background: none; }
+.rxs button:hover { filter: none; background: var(--hover); }
+.rxs button svg { width: 30px; height: 30px; }
 .rx-pop button:hover, .rx-pop button:focus-visible { transform: translateY(-5px); filter: none; }
 .burst { position: fixed; z-index: 90; width: 46px; height: 46px; pointer-events: none; }
 .burst svg { width: 100%; height: 100%; }
@@ -727,6 +738,13 @@ body[data-page="config"] .right { display: none; }
 .minha-any input { position: absolute; inset: -8px; width: 200%; height: 200%; min-height: 0; padding: 0; opacity: 0; cursor: var(--cur-hand, pointer); }
 .minha-any:focus-within { outline: 3px solid var(--oliva); outline-offset: 2px; }
 .minha-p { display: flex; flex-direction: column; gap: 6px; padding: 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); pointer-events: none; }
+.pal { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; margin-top: 12px; }
+.pal button { flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 0; min-width: 0; padding: 6px 6px 10px; border: 1px solid var(--line); border-radius: 16px; background: none; color: var(--text); text-align: left; }
+.pal button:hover { filter: none; background: var(--hover); }
+.pal i { height: 54px; margin-bottom: 8px; border-radius: 11px; box-shadow: inset 0 0 0 1px var(--line-2); }
+.pal b, .pal code { padding: 0 5px; overflow-wrap: anywhere; }
+.pal b { font-size: 14px; line-height: 1.25; }
+.pal code { background: none; font-size: 13px; color: var(--muted); }
 .days { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 8px; margin-top: 12px; }
 .days button { flex-direction: column; justify-content: flex-start; gap: 6px; min-width: 0; padding: 10px 6px; border: 2px solid var(--line); border-radius: 16px; background: none; color: var(--text); font-size: 14px; font-weight: 400; line-height: 1.15; }
 .days button:hover { filter: none; background: var(--hover); }

@@ -21,6 +21,9 @@ const BzSettings = (() => {
       neve: ['Neve no Natal', 'pá inverno'],
       mouse: ['Mouse da Brasilianite', 'cursor setinha ponteiro cor mudar'],
       videos: ['Vídeos tocam sozinhos', 'autoplay reproduzir automático'],
+      rxauto: ['Trocar pelas que eu mais uso', 'reação reações emoji frequente automático'],
+      rxposts: ['Nas publicações e nos momentos', 'reação reações emoji personalizar brilho risada'],
+      rxchats: ['Nas conversas', 'reação reações emoji mensagem personalizar'],
     }],
     ['avisos', 'Avisos e sons', {
       avisar: ['Me avisar', 'notificação notificações ligar desligar tudo'],
@@ -55,6 +58,7 @@ const BzSettings = (() => {
     ['sobre', 'Sobre', {
       bismuto: ['O Bismuto', 'rede social código aberto github'],
       brasilianite: ['A Brasilianite', 'site instagram marca quem fez'],
+      paleta: ['Paleta do tema', 'cor cores hex código copiar ' + BzThemes.LIST.map((t) => t.name).join(' ')],
       versao: ['Versão', 'atualização servidor app'],
       novidades: ['Novidades', 'patch notes notas mudanças versões o que mudou'],
     }],
@@ -96,6 +100,14 @@ const BzSettings = (() => {
   }
   /** Amostra de um tema: as cores vêm dele mesmo, pelo data-theme. */
   const sample = (id) => `<i data-theme="${id}"><b></b><b></b><b></b></i>`;
+  // as cores de cada tema em css/base.css, com o nome do que elas fazem
+  const COLORS = [['lima', 'Principal'], ['oliva', 'Secundária'], ['luz', 'Clara'], ['areia', 'Suave'], ['floresta', 'Escura'], ['floresta-2', 'Detalhe'], ['bg', 'Fundo'], ['panel', 'Cartão'], ['line', 'Linha'], ['text', 'Texto'], ['muted', 'Texto apagado'], ['brand-text', 'Texto em destaque']];
+  /** As reações à mão, cada uma com um botão pra trocar. */
+  const slots = (where) => `<div class="rxs" data-rxs="${where}">${BzReact.bar(where).map((k, i) => `<button type="button" data-rx="${i}" title="Trocar" aria-label="Trocar ${esc(REACT[k] ? REACT[k].name : k)}">${BzReact.get(k).icon}</button>`).join('')}</div>`;
+  const drawSlots = () => { for (const el of $$('[data-rxs]')) el.outerHTML = slots(el.dataset.rxs); };
+  /** A paleta do tema que está na tela: [nome, código de cada cor]. */
+  const colorsNow = () => { const css = getComputedStyle(document.documentElement); return COLORS.map(([k, n]) => [n, css.getPropertyValue('--' + k).trim().toUpperCase()]); };
+  const palette = () => card(nameOf.sobre.paleta[0], `<div class="pal">${colorsNow().map(([n, c]) => `<button type="button" data-hex="${c}" title="Copiar ${c}"><i style="background:${c}"></i><b>${n}</b><code>${c}</code></button>`).join('')}</div>`, { id: 'paleta', hint: `As cores do ${esc(BzThemes.get(S.look).name)}, o tema que você está usando. Toque em uma pra copiar o código dela`, ctl: btn('pal', I.copy + 'Copiar todas') });
   const BUBBLES = [['#f99bd1', 'Rosa'], ['#89e7e6', 'Turquesa'], ['#a9d943', 'Lima'], ['#f2c14e', 'Dourado'], ['#f28a5b', 'Coral'], ['#d8504f', 'Vermelho'], ['#8e6bd8', 'Roxo'], ['#3072c1', 'Azul'], ['#1f7a43', 'Verde'], ['#3a4156', 'Grafite']];
   let tab = store.get('cfgTab', 'conta'); // a última parte aberta: sair e voltar cai nela
   // o que vem do servidor fica guardado: a tela abre com o que já se sabe e só troca se mudou
@@ -131,7 +143,10 @@ const BzSettings = (() => {
           `<div class="minha ${c.look.mouse === false || !matchMedia('(pointer: fine)').matches ? 'hidden' : ''}" id="mouCor"><div class="picks" role="group" aria-label="Cor do mouse">
           <button type="button" class="minha-t" data-mou="" aria-pressed="false">Do tema</button>${BUBBLES.map(([hex, n]) => `<button type="button" data-mou="${hex}" style="--c:${hex}" title="${n}" aria-label="${n}" aria-pressed="false"></button>`).join('')}
           <label class="minha-any" title="Outra cor">${I.edit}<input type="color" data-mou-any value="${c.look.mouseColor || BzThemes.get(S.look).cur[0].toLowerCase()}" aria-label="Escolher outra cor pro mouse" /></label></div></div>`)
-        + sw('videos', 'feed.autoplay', 'Sem som, enquanto estão na tela', c.feed.autoplay !== false));
+        + sw('videos', 'feed.autoplay', 'Sem som, enquanto estão na tela', c.feed.autoplay !== false))
+        + card('Suas reações', item('rxposts', 'Toque em uma pra trocar. A primeira é a do toque simples', '', slots('posts'))
+        + item('rxchats', 'As que aparecem quando você segura uma mensagem', '', slots('chats'))
+        + sw('rxauto', 'react.auto', 'Quando você usa um emoji mais que um destes, ele entra no lugar. Desligado, ficam só os que você escolheu', c.react.auto !== false), { ctl: btn('rx-reset', 'Voltar ao padrão') });
     },
     avisos: () => {
       const p = web();
@@ -169,6 +184,7 @@ const BzSettings = (() => {
     sobre: () => solo('bismuto', '', '', `<div class="ab"><img src="/images/${BzThemes.logo(S.season)}" alt="" data-logo width="84" height="84" /><p>Uma rede social fácil e "secreta", que permite comunicação rápida e compartilhamento de tela e de arquivos sem envolver grandes empresas. Alguém liga o Bismuto no próprio computador, chama as pessoas por convite, e as publicações, fotos e conversas ficam com elas.</p></div>
         <p>O código é todo aberto: dá pra ler, mudar e hospedar o seu.</p><p class="inline"><a class="btn small ghost" href="https://github.com/Brasilianite/Bismuto" target="_blank" rel="noreferrer">${I.link}Código no GitHub</a></p>`)
       + solo('brasilianite', '', '', `<p>É quem faz o Bismuto. O nome vem da brasilianita, a pedra verde e amarela que nasceu em Minas, a mesma da logo.</p><p class="inline"><a class="btn small ghost" href="https://brasilianite.pages.dev/" target="_blank" rel="noreferrer">${I.link}Site</a><a class="btn small ghost" href="https://www.instagram.com/brasilianite.br/" target="_blank" rel="noreferrer">${I.insta}@brasilianite.br</a></p>`)
+      + palette()
       + solo('versao', '', bz.native ? btn('appup', 'Procurar atualização') : '', `<div id="vers">${versRows()}</div>`)
       + solo('novidades', '', '', `<div id="news">${news ? news : wait(160)}</div>`),
     dev: () => {
@@ -404,6 +420,7 @@ const BzSettings = (() => {
       const [a, b] = k.split('.');
       await bz.saveConfig(b ? { [a]: { [b]: e.target.checked } } : { [a]: e.target.checked });
       if (a === 'look') applyLook();
+      if (a === 'react') drawSlots();
       if (a === 'notify') { (e.target.checked ? bz.push.start() : bz.push.stop()).catch((x) => console.warn('[avisos]', x.message)).then(() => tab === 'avisos' && show(tab)); if (bz.native && bz.native.guardSet) bz.native.guardSet(e.target.checked).then(() => { if (tab === 'avisos') show(tab); }); }
       if (b === 'mouse') $('#mouCor').classList.toggle('hidden', !e.target.checked || !matchMedia('(pointer: fine)').matches);
     }
@@ -418,6 +435,13 @@ const BzSettings = (() => {
     if (c) return setBubble(c.dataset.bub);
     const mou = e.target.closest('[data-mou]');
     if (mou) return setMouse(mou.dataset.mou);
+    const rx = e.target.closest('[data-rx]');
+    if (rx) {
+      const where = rx.parentElement.dataset.rxs;
+      return pickEmoji(rx, (k) => { emojiPop.hidePopover(); BzReact.put(where, Number(rx.dataset.rx), k); drawSlots(); saveChip('Salvo'); }, { own: where === 'posts' });
+    }
+    const hex = e.target.closest('[data-hex]');
+    if (hex) return void busy(hex, async () => { await navigator.clipboard.writeText(hex.dataset.hex); saveChip(hex.dataset.hex + ' copiado'); });
     const day = e.target.closest('[data-day]');
     if (day) { bz.saveConfig({ dev: { season: day.dataset.day } }); applyLook(); for (const b of $$('[data-day]')) { b.classList.toggle('on', b === day); b.setAttribute('aria-pressed', b === day); } $('#diag').textContent = diag(); BzApp.right(); return; }
     const end = e.target.closest('[data-end]');
@@ -432,6 +456,8 @@ const BzSettings = (() => {
     if (k === 'cp-open') bz.native.copyDo('abrir');
     if (k === 'cp-dir') busy(x, async () => { await bz.native.copyDo('trocar'); copyBox(); });
     if (k === 'vols') { BzCall.volumes.clear(); put('#vols', volRows()); }
+    if (k === 'rx-reset') { BzReact.reset(); drawSlots(); saveChip('Reações no padrão'); }
+    if (k === 'pal') busy(x, async () => { await navigator.clipboard.writeText(`${BzThemes.get(S.look).name}\n${colorsNow().map(([n, c]) => `${n}: ${c}`).join('\n')}`); saveChip('Paleta copiada'); });
     if (k === 'edit') BzPeople.edit();
     if (k === 'mood') BzPeople.mood();
     if (k === 'vault') BzChat.passwordDialog();
@@ -535,6 +561,7 @@ const BzSettings = (() => {
     return draw();
   }
   let chatState = '';
+  bz.on('look', () => { const el = $('#md-paleta'); if (el) el.outerHTML = palette(); }); // o tema automático trocou com a tela aberta
   bz.on('chat-state', (s) => { if (s === chatState) return; chatState = s; if (tab === 'conversas' && document.body.dataset.page === 'config') show(tab); });
   return { show, jump, admin, TABS };
 })();

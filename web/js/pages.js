@@ -4,8 +4,8 @@ const BzPages = (() => {
   const head = (title, sub = '', back = false) => `<header class="p-head">${back ? `<button type="button" class="ib" data-back aria-label="Voltar">${I.back}</button>` : ''}<div><h1>${title}</h1>${sub ? `<span class="muted">${sub}</span>` : ''}</div>${again}</header>`;
   const fail = (e) => `<div class="card empty"><span class="big">${I.warn}</span><b>${esc(e.message)}</b><button type="button" class="small" data-reload>Tentar de novo</button></div>`;
 
-  /** Lista que carrega mais ao rolar. `grid`: só as fotos, em quadradinhos. Devolve a promessa da primeira leva, com false se deu erro. */
-  function stream(box, url, { grid = false, empty = '<b>Nada por aqui ainda</b>' } = {}) {
+  /** Lista que carrega mais ao rolar. `grid`: só as fotos, em quadradinhos. `early`: a primeira leva, se já foi pedida. Devolve a promessa da primeira leva, com false se deu erro. */
+  function stream(box, url, { grid = false, empty = '<b>Nada por aqui ainda</b>', early = null } = {}) {
     let next = true;
     let busy2 = false;
     const run = {};
@@ -13,13 +13,13 @@ const BzPages = (() => {
     box.innerHTML = `<div class="${grid ? 'pgrid' : 'list'}" data-in>${'<div class="skel" style="height:200px"></div>'.repeat(grid ? 3 : 2)}</div><div class="feed-end"></div>`;
     const inn = $('[data-in]', box);
     const end = $('.feed-end', box);
-    const cell = (p) => p.media.map((m, i) => { BzPosts.keep(p); return `<div data-post="${p.id}"><button type="button" data-view="${i}" aria-label="Abrir">${m.type.startsWith('video/') ? `<video src="/media/${m.id}#t=0.01" preload="metadata" muted></video><em>${I.play}</em>` : `<img src="${picOf(m)}" alt="" loading="lazy" />`}</button></div>`; }).join('');
+    const cell = (p) => p.media.map((m, i) => { BzPosts.keep(p); return `<div data-post="${p.id}"><button type="button" data-view="${i}" aria-label="Abrir">${m.type.startsWith('video/') ? `<video data-src="/media/${m.id}#t=0.01" preload="metadata" muted></video><em>${I.play}</em>` : `<img src="${picOf(m)}" alt="" loading="lazy" />`}</button></div>`; }).join('');
     async function load(first) {
       if (busy2 || !next || box.run !== run || !box.isConnected) return;
       busy2 = true;
       let ok = true;
       try {
-        const r = await api('GET', url + (first ? '' : (url.includes('?') ? '&' : '?') + 'before=' + next));
+        const r = await (first && early) || await api('GET', url + (first ? '' : (url.includes('?') ? '&' : '?') + 'before=' + next));
         if (box.run !== run) return;
         if (first) inn.innerHTML = '';
         inn.insertAdjacentHTML('beforeend', r.items.map((p) => (grid ? cell(p) : BzPosts.card(p))).join(''));
@@ -30,7 +30,7 @@ const BzPages = (() => {
       if (next && end.getClientRects().length && end.getBoundingClientRect().top < innerHeight + 700) load(); // escondida, espera aparecer
       return ok;
     }
-    const io = new IntersectionObserver((es) => { if (!box.isConnected || box.run !== run) return io.disconnect(); if (es[0].isIntersecting && !busy2 && next !== true) load(); }, { rootMargin: '800px' });
+    const io = new IntersectionObserver((es) => { if (!box.isConnected || box.run !== run) return io.disconnect(); if (es[0].isIntersecting && !busy2 && next !== true) load(); }, { rootMargin: '1200px' });
     io.observe(end);
     return load(true);
   }
@@ -51,7 +51,7 @@ const BzPages = (() => {
       const [a, ...rest] = n.people;
       const names = `<b>${esc(a.name)}</b>${rest.length ? ` e <b>${rest.length === 1 ? esc(rest[0].name) : `mais ${rest.length}`}</b>` : ''}`;
       const href = n.post ? '/p/' + n.post : n.kind === 'story-react' ? '' : '/@' + a.handle;
-      return `<div class="nrow ${n.seen ? '' : 'new'}" data-href="${href}"><span class="nf">${n.people.slice(0, 3).map((p) => BzProfile.avatar(p, n.people.length > 1 ? 's' : '')).join('')}<i class="k-${n.kind}">${/react/.test(n.kind) ? (REACT[n.extra] || REACT.brilho).icon : ICON[n.kind] || I.bell}</i></span>
+      return `<div class="nrow ${n.seen ? '' : 'new'}" data-href="${href}"><span class="nf">${n.people.slice(0, 3).map((p) => BzProfile.avatar(p, n.people.length > 1 ? 's' : '')).join('')}<i class="k-${n.kind}">${/react/.test(n.kind) ? BzReact.get(n.extra || 'brilho').icon : ICON[n.kind] || I.bell}</i></span>
         <a class="b" href="${href || '/@' + S.me.handle}"><span>${names} ${phrase(n)}</span>${n.text ? `<small>${esc(n.text)}</small>` : ''}<time data-at="${n.at}">${ago(n.at)}</time></a>
         ${n.thumb ? `<img src="${picOf(n.thumb)}" alt="" loading="lazy" />` : n.kind === 'follow' && n.people.length === 1 ? BzPeople.followBtn({ ...a, following: n.back, follower: true }) : ''}</div>`;
     };

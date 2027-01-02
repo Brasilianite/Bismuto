@@ -8,7 +8,7 @@ const store = {
 };
 
 // ---------- ajustes deste aparelho ----------
-const DEFAULTS = { look: { theme: 'bismuto', v: 2, seasons: true, snow: true, mouse: true, mouseColor: '' }, dev: { on: false, season: '' }, notify: true, sounds: {}, call: {}, chat: { links: true, enterSends: true, animations: true, bubble: '' }, feed: { tab: 'foryou', autoplay: true } };
+const DEFAULTS = { look: { theme: 'bismuto', v: 2, seasons: true, snow: true, mouse: true, mouseColor: '' }, dev: { on: false, season: '' }, notify: true, sounds: {}, call: {}, chat: { links: true, enterSends: true, animations: true, bubble: '' }, feed: { tab: 'foryou', autoplay: true }, react: { auto: true, posts: null, chats: null } };
 const mix = (a, b) => { const out = { ...a }; for (const [k, v] of Object.entries(b || {})) out[k] = v && typeof v === 'object' && !Array.isArray(v) ? { ...(a[k] || {}), ...v } : v; return out; };
 /** O padrão antigo era "igual ao aparelho" e ficava gravado sem ninguém escolher: passa uma vez pro Bismuto. */
 function savedConfig() {
@@ -94,6 +94,52 @@ const REACT = {
   bravo: { name: 'Bravo', done: 'ficou bravo', icon: mug('<path d="M6.500 8l3.500 2M17.500 8L14 10"/><path d="M9 11.500v.01M15 11.500v.01" stroke-width="2.800"/><path d="M8.500 17a4.300 4.300 0 0 1 7 0"/>', '#EE8A4B') },
 };
 
+/** As reações à mão de cada pessoa: as prontas, as que ela escolheu nos Ajustes e, se ela deixar, as que mais usa. */
+const BzReact = (() => {
+  const BASE = { posts: Object.keys(REACT), chats: ['👍', '❤️', '🤣', '😮', '😰', '🙏', '💔'] };
+  const uses = { posts: {}, chats: store.get('reactions', {}), ...store.get('react', {}) };
+  const save = () => store.set('react', uses);
+  /** Nome e desenho de uma reação. Um emoji vira desenho, pra ter o tamanho das outras em todo lugar. */
+  const get = (k) => REACT[k] || { name: 'Reagiu', icon: `<svg viewBox="0 0 24 24" aria-hidden="true"><text x="12" y="12.500" font-size="19" text-anchor="middle" dominant-baseline="central" style="fill: currentColor; stroke: none">${esc(k)}</text></svg>` };
+  const label = (k) => (REACT[k] ? REACT[k].name : 'Reagir com ' + k);
+  const base = (where) => { const mine = S.cfg.react[where]; return Array.isArray(mine) && mine.length === BASE[where].length ? mine : BASE[where]; };
+  /** As que aparecem agora: quem é mais usada que uma da lista entra no lugar da menos usada. A primeira das publicações fica, porque é a do toque simples. */
+  function bar(where) {
+    const list = [...base(where)];
+    if (S.cfg.react.auto === false) return list;
+    const n = (k) => uses[where][k] || 0;
+    for (const k of Object.keys(uses[where]).filter((x) => !list.includes(x) && n(x) >= 3).sort((a, b) => n(b) - n(a))) {
+      let at = list.length - 1;
+      for (let i = at; i >= (where === 'posts' ? 1 : 0); i--) if (n(list[i]) < n(list[at])) at = i;
+      if (n(k) <= n(list[at])) break;
+      list[at] = k;
+    }
+    return list;
+  }
+  function count(where, k) {
+    const u = uses[where];
+    u[k] = (u[k] || 0) + 1;
+    // de tempos em tempos tudo cai pela metade: vale mais o que a pessoa usa agora
+    if (Object.values(u).reduce((a, b) => a + b, 0) > 200) for (const x of Object.keys(u)) { u[x] = Math.floor(u[x] / 2); if (!u[x]) delete u[x]; }
+    save();
+  }
+  /** Escolheu uma nos Ajustes: a lista passa a ser a da tela, e a contagem recomeça pra não desfazer a escolha. */
+  function put(where, at, k) {
+    const list = bar(where);
+    const other = list.indexOf(k);
+    if (other >= 0) list[other] = list[at];
+    list[at] = k;
+    set(where, list);
+  }
+  function set(where, list) {
+    uses[where] = {};
+    save();
+    bz.saveConfig({ react: { [where]: list } });
+    bz.emit('react');
+  }
+  return { get, label, bar, count, put, reset: () => { set('posts', null); set('chats', null); }, main: () => base('posts')[0], plus: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>' };
+})();
+
 // ---------- texto e datas ----------
 const bytes = (n) => (n < 1024 ? n + ' B' : n < 1048576 ? Math.round(n / 1024) + ' KB' : (n / 1048576).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' MB');
 const count = (n) => (n < 1000 ? String(n) : (n / 1000).toLocaleString('pt-BR', { maximumFractionDigits: n < 10000 ? 1 : 0 }) + ' mil');
@@ -143,8 +189,10 @@ function facets(seed = '', w = 12, h = 4) {
 }
 
 // ---------- API ----------
+let wroteAt = 0; // a última vez que este aparelho mudou alguma coisa: o que foi guardado antes disso pode estar velho
 async function api(method, path, body) {
   let r;
+  if (method !== 'GET') wroteAt = Date.now();
   try { r = await fetch('/api/' + path, { method, headers: body === undefined ? {} : { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) }); } catch { throw Object.assign(new Error('Sem conexão com o Bismuto. Confira a internet'), { code: 'offline' }); }
   const j = await r.json().catch(() => null);
   if (r.ok && j) return j;
@@ -538,6 +586,7 @@ function applyLook() {
   navigator.serviceWorker?.controller?.postMessage({ t: 'logo', src: '/images/' + BzThemes.logo(S.season) }); // a da página de sem internet
   if (window.BzSnow) BzSnow.sync();
   if (window.BzCall) BzCall.look();
+  if (typeof bz !== 'undefined') bz.emit('look'); // a tela de criar conta não tem
 }
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyLook);
 setInterval(applyLook, 15 * 60000); // virou a data com a página aberta
@@ -547,14 +596,16 @@ const emojiPop = document.createElement('div');
 emojiPop.className = 'emojipop';
 emojiPop.popover = 'auto';
 emojiPop.innerHTML = '<div class="ehead"><input type="search" placeholder="Buscar emoji" aria-label="Buscar emoji" maxlength="40" /></div><div class="elist"></div>';
-function pickEmoji(anchor, cb) {
+/** `own`: mostra antes as reações do Bismuto. */
+function pickEmoji(anchor, cb, { own = false } = {}) {
   if (BzEmojis.again(emojiPop, anchor)) return;
   (anchor.closest('dialog[open]') || document.body).append(emojiPop);
   const [q, list] = [$('input', emojiPop), $('.elist', emojiPop)];
   const grid = (l) => `<div class="egrid">${l.map((e) => `<button type="button" data-e="${esc(e.emoji)}" title="${esc(e.title)}" aria-label="${esc(e.title)}">${esc(e.emoji)}</button>`).join('')}</div>`;
   const draw = () => {
     const f = q.value.trim() && BzEmojis.search(q.value);
-    list.innerHTML = f ? (f.length ? grid(f) : '<div class="muted gif-note">Nenhum emoji com esse nome</div>') : [...new Set(BzEmojis.LIST.map((e) => e.group))].map((g) => `<h4>${g}</h4>${grid(BzEmojis.LIST.filter((e) => e.group === g))}`).join('');
+    const ours = own && !f ? `<h4>Do Bismuto</h4><div class="egrid">${Object.entries(REACT).map(([k, r]) => `<button type="button" data-e="${k}" title="${r.name}" aria-label="${r.name}">${r.icon}</button>`).join('')}</div>` : '';
+    list.innerHTML = ours + (f ? (f.length ? grid(f) : '<div class="muted gif-note">Nenhum emoji com esse nome</div>') : [...new Set(BzEmojis.LIST.map((e) => e.group))].sort((a, b) => (b === 'Rostos') - (a === 'Rostos')).map((g) => `<h4>${g}</h4>${grid(BzEmojis.LIST.filter((e) => e.group === g))}`).join(''));
     list.scrollTop = 0;
   };
   q.value = '';

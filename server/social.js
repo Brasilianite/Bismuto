@@ -9,6 +9,8 @@ const { BADGES, earned } = require('./badges');
 const HOUR = 3600000;
 const DAY = 24 * HOUR;
 const REACTIONS = ['brilho', 'amei', 'haha', 'uau', 'triste', 'bravo'];
+/** Uma das prontas, ou um emoji só. */
+const isReaction = (k) => REACTIONS.includes(k) || (typeof k === 'string' && k.length < 40 && /^\p{RGI_Emoji}$/v.test(k));
 const MAX_TEXT = 2000;
 const STORY_BG = /^[a-z]{3,20}-[1-5]$/; // tema de quem publicou e qual das cinco cores dele (web/js/moments.js)
 const STORY_FOR = ['all', 'following', 'friends']; // todos, quem eu sigo, quem eu sigo e me segue
@@ -322,7 +324,7 @@ function createSocial({ site = () => '', db, media, live, preview = async () => 
   }
   function react(me, id, kind) {
     const p = postFor(id, me);
-    if (kind && !REACTIONS.includes(kind)) throw fail(400, 'Reação inválida');
+    if (kind && !isReaction(kind)) throw fail(400, 'Reação inválida');
     const had = db.get('SELECT kind FROM reactions WHERE post = ? AND user = ?', p.id, me);
     if (kind) db.run('INSERT INTO reactions (post, user, kind, at) VALUES (?, ?, ?, ?) ON CONFLICT (post, user) DO UPDATE SET kind = excluded.kind', p.id, me, kind, now());
     else db.run('DELETE FROM reactions WHERE post = ? AND user = ?', p.id, me);
@@ -358,7 +360,8 @@ function createSocial({ site = () => '', db, media, live, preview = async () => 
 
   // ---------- listas ----------
   const PAGE = 20;
-  const pageOf = (rows, me, next) => ({ items: rows.slice(0, PAGE).map((r) => view(postRow(r.id), me, { via: r.via || null })), next: rows.length > PAGE ? next(rows[PAGE - 1]) : null });
+  const WALL = 8; // no perfil vem menos de cada vez: a maioria só olha as primeiras
+  const pageOf = (rows, me, next, size = PAGE) => ({ items: rows.slice(0, size).map((r) => view(postRow(r.id), me, { via: r.via || null })), next: rows.length > size ? next(rows[size - 1]) : null });
   /** Quem eu sigo e eu, do mais novo pro mais antigo, com o que republicaram. */
   function following(me, before) {
     const rows = db.all(`SELECT id, MAX(at) at, via FROM (
@@ -383,16 +386,16 @@ function createSocial({ site = () => '', db, media, live, preview = async () => 
   function wall(u, me, tab, before) {
     if (apart(u.id, me)) return { items: [], next: null };
     if (tab === 'replies') {
-      const rows = db.all('SELECT id FROM posts WHERE by = ? AND parent IS NOT NULL AND deleted = 0 AND id < ? ORDER BY id DESC LIMIT 60', u.id, before || Number.MAX_SAFE_INTEGER).filter((r) => canSee(me, postRow(r.id))).slice(0, PAGE + 1);
-      return pageOf(rows, me, (r) => r.id);
+      const rows = db.all('SELECT id FROM posts WHERE by = ? AND parent IS NOT NULL AND deleted = 0 AND id < ? ORDER BY id DESC LIMIT 60', u.id, before || Number.MAX_SAFE_INTEGER).filter((r) => canSee(me, postRow(r.id))).slice(0, WALL + 1);
+      return pageOf(rows, me, (r) => r.id, WALL);
     }
     if (tab === 'media') return listing({ on: 'p.by = ?2 AND p.parent IS NULL AND p.media IS NOT NULL' }, 'p.id DESC', me, u.id, before);
     const rows = db.all(`SELECT id, MAX(at) at, via FROM (
         SELECT p.id, p.at, NULL via FROM ${POSTS} WHERE ${VIS} AND p.parent IS NULL AND p.by = ?2
         UNION ALL
         SELECT p.id, r.at, r.user via FROM reposts r JOIN posts p ON p.id = r.post JOIN users u ON u.id = p.by WHERE ${VIS} AND r.user = ?2 AND p.by != ?2
-      ) GROUP BY id HAVING MAX(at) < ?3 ORDER BY MAX(at) DESC LIMIT ${PAGE + 1}`, me, u.id, before || now() + DAY);
-    return pageOf(rows, me, (r) => r.at);
+      ) GROUP BY id HAVING MAX(at) < ?3 ORDER BY MAX(at) DESC LIMIT ${WALL + 1}`, me, u.id, before || now() + DAY);
+    return pageOf(rows, me, (r) => r.at, WALL);
   }
   /** Uma publicação aberta, com os comentários em fio. Pedindo um comentário, vem a publicação dele, e `focus` diz qual é. */
   function thread(id, me) {
@@ -557,7 +560,7 @@ function createSocial({ site = () => '', db, media, live, preview = async () => 
   function storySeen(id, me, kind) {
     const s = storyFor(id, me);
     if (s.by === me) return;
-    if (kind && !REACTIONS.includes(kind)) throw fail(400, 'Reação inválida');
+    if (kind && !isReaction(kind)) throw fail(400, 'Reação inválida');
     const had = db.get('SELECT kind FROM story_views WHERE story = ? AND user = ?', s.id, me);
     db.run("INSERT INTO story_views (story, user, at, kind) VALUES (?, ?, ?, ?) ON CONFLICT (story, user) DO UPDATE SET kind = CASE WHEN excluded.kind = '' THEN kind ELSE excluded.kind END", s.id, me, now(), kind || '');
     if (kind && !had?.kind) notify(s.by, 'story-react', me, { story: s.id, extra: kind });

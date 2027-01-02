@@ -53,6 +53,8 @@ const BzPeople = (() => {
   async function page(el, handle, tab = '') {
     el.innerHTML = '<div class="skel" style="height:210px"></div><div class="skel" style="height:160px;margin-top:14px"></div>';
     let p;
+    const wall = (h, t) => `users/${encodeURIComponent(h)}/posts?tab=${t}`;
+    const early = api('GET', wall(handle, tab)).catch(() => null); // as publicações vêm junto com o perfil, sem esperar por ele
     try { p = await api('GET', 'users/' + encodeURIComponent(handle)); } catch (e) { el.innerHTML = `<div class="card empty"><span class="big">${I.user}</span><b>${esc(e.message)}</b><p>O @ pode ter mudado ou a conta foi excluída.</p><a class="btn small" href="/explorar">Procurar gente</a></div>`; return false; }
     el.person = p;
     if (p.wall) { el.innerHTML = `<div class="card empty">${BzProfile.avatar(p, 'xl')}<b>${esc(p.name)}</b><p>Você não pode ver este perfil.</p></div>`; return; }
@@ -71,7 +73,7 @@ const BzPeople = (() => {
       <div class="seg flat" role="tablist">${[['', 'Publicações'], ['replies', 'Comentários'], ['media', 'Fotos e vídeos']].map(([k, t]) => `<button type="button" role="tab" data-tab="${k}">${t}</button>`).join('')}</div></div>`;
     BzMotion.arrive(el.children);
     const who = { ...p, id: p.id };
-    const tabs = {}; // a aba aberta vem primeiro, e as outras se preparam escondidas
+    const tabs = {}; // cada aba só é buscada quando a pessoa abre, e depois fica pronta
     const show = (t) => {
       el.tab = t;
       BzMotion.tabs($$('.seg [data-tab]', el), (b) => b.dataset.tab === t);
@@ -84,7 +86,8 @@ const BzPeople = (() => {
       box.dataset.list = t;
       el.append(box);
       if (p.blocked) { box.innerHTML = '<div class="card empty"><b>Você bloqueou esta pessoa</b></div>'; return; }
-      return BzPages.stream(box, `users/${p.handle}/posts?tab=${t}`, {
+      return BzPages.stream(box, wall(p.handle, t), {
+        early: t === tab ? early : null,
         grid: t === 'media',
         empty: p.me ? (t ? '<b>Nada por aqui ainda</b>' : `<span class="big">${I.crystal}</span><b>Sua página está esperando</b><p>Publique uma foto, um pensamento ou uma enquete.</p><button type="button" class="small" data-write>Publicar</button>`) : '<b>Nada por aqui ainda</b>',
       });
@@ -113,9 +116,7 @@ const BzPeople = (() => {
         !p.me && !p.blocked && { icon: I.ban, label: 'Bloquear', bad: true, run: () => block(p) },
       ]);
     };
-    const ready = show(tab);
-    Promise.resolve(ready).then((ok) => { if (ok !== false && el.isConnected) for (const b of $$('.seg [data-tab]', el)) if (!tabs[b.dataset.tab]) make(b.dataset.tab); });
-    return ready;
+    return show(tab);
   }
   async function people(p, side) {
     let list;

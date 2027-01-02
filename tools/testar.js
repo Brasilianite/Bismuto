@@ -65,6 +65,7 @@ async function fill(app) {
   await ana.api('POST', 'posts', { text: 'Essa é a versão de teste. Pode publicar, comentar e apagar à vontade, nada daqui vai pro Bismuto de verdade.' });
   const p = await bia.api('POST', 'posts', { text: 'Uma foto pra testar o feed', media: [await bia.photo('cartao.jpg')] });
   await caio.api('POST', 'posts', { text: 'Que legal!', parent: p.id });
+  for (let i = 1; i <= 30; i++) await caio.api('POST', 'posts', { text: `Publicação ${i} do Caio, pra rolar o perfil`, ...(i % 10 === 0 ? { media: [await caio.photo('cartao.jpg')] } : {}) });
   await bia.api('POST', 'stories', { text: 'Me responde aqui embaixo', bg: 'bismuto-3' });
   await bia.api('POST', 'stories', { text: '', media: await bia.photo('cartao.jpg') });
   await ana.api('POST', 'stories', { text: 'Abre e vê chover', bg: 'bismuto-1' });
