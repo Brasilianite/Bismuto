@@ -70,6 +70,7 @@ const I = {
   cake: svg('<path d="M4 20h16M5 20v-8h14v8M5 15c2.300 2 4.700-1 7 .5s4.700 1.500 7-.5M12 12V8M12 5.500c1-1 .8-1.800 0-3-.8 1.200-1 2 0 3z"/>'),
   medal: svg('<circle cx="12" cy="15" r="5.500"/><path d="M8.500 10.500L5 3h5l2 4 2-4h5l-3.500 7.500"/>'),
   out: svg('<path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"/>'),
+  mobile: svg('<rect x="7" y="3" width="10" height="18" rx="2.500"/><path d="M11 18h2"/>'),
   device: svg('<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>'),
   down: svg('<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>'),
   update: svg('<path d="M20 12a8 8 0 1 1-2.400-5.700M20 4v4.500h-4.500"/>'),
@@ -188,11 +189,17 @@ function swal({ icon = 'question', title, html = '', confirm = 'Ok', cancel = 'C
 }
 const ask = ({ title, text, items = [], action }) => swal({ icon: 'warning', title, html: esc(text) + (items.length ? `<ul>${items.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''), confirm: action, danger: /apagar|excluir|bloquear|suspender/i.test(action) }).then((r) => r.ok);
 
+/** Os apps, pra quem está no navegador: o do aparelho da pessoa vem primeiro. O servidor leva pro arquivo da versão mais recente. */
+function appLinks(cls) {
+  const all = [['windows', 'Windows', I.device], ['android', 'Android', I.mobile]];
+  if (/Android/.test(navigator.userAgent)) all.reverse();
+  return all.map(([k, name, icon]) => `<a class="${cls}" href="/baixar/${k}" download>${icon}${name}</a>`).join('');
+}
 /** Link que sai do Bismuto pergunta antes, mostrando pra onde vai de verdade: o que está escrito pode ser outra coisa. */
 function leaving(e) {
   const a = e.target.closest?.('a[href]');
   if (!a || !S.me || e.defaultPrevented || e.button > 1 || !/^https?:$/.test(a.protocol)) return;
-  if ([location.origin, new URL(siteUrl()).origin].includes(a.origin)) return;
+  if ([location.origin, new URL(siteUrl()).origin].includes(a.origin) || a.closest('.by')) return; // .by: a assinatura da Brasilianite, no rodapé
   e.preventDefault();
   const rest = a.href.slice(a.href.indexOf(a.host) + a.host.length).replace(/^\/$/, '');
   swal({ icon: 'warning', title: 'Tem certeza?', html: `Isso vai te levar pra fora do Bismuto.<ul><li><b>${esc(a.host)}</b>${esc(rest.slice(0, 120))}${rest.length > 120 ? '...' : ''}</li></ul>`, confirm: 'Continuar' });

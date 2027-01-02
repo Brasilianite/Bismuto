@@ -54,16 +54,16 @@ function cleanWrap(w, box) {
 /**
  * user(id) -> { id, name, presence } de quem existe e não foi banido, ou null
  * people(me, ids) -> o que `me` pode ver de cada pessoa; circle(me) -> ids de quem ela segue e de quem a segue
- * blocked(a, b) -> a bloqueou b; mayWrite(me, id) -> `id` aceita que `me` comece uma conversa
+ * blocked(a, b) -> a bloqueou b; mayWrite(me, id) -> `id` aceita que `me` comece uma conversa; boss(id) -> administra o Bismuto
  */
-function createChat({ dir, user, people, circle, blocked, mayWrite, json }) {
+function createChat({ dir, user, people, circle, blocked, mayWrite, boss = () => false, json }) {
   const filesDir = path.join(dir, 'files');
   const logFile = path.join(dir, 'log.jsonl');
   const stateFile = path.join(dir, 'state.json');
   fs.mkdirSync(filesDir, { recursive: true });
 
   // ---------- armazenamento ----------
-  let st = { ids: {}, vaults: {}, convs: {}, reads: {}, got: {}, sched: {}, seq: 0 }; // reads e got: até qual mensagem cada um viu e recebeu
+  let st = { ids: {}, vaults: {}, vouch: {}, convs: {}, reads: {}, got: {}, sched: {}, seq: 0 }; // reads e got: até qual mensagem cada um viu e recebeu
   try {
     st = { ...st, ...JSON.parse(fs.readFileSync(stateFile, 'utf8')) };
   } catch (e) {
@@ -183,6 +183,7 @@ function createChat({ dir, user, people, circle, blocked, mayWrite, json }) {
   function reset(me, card) {
     st.ids[me] = { sign: card.sign, box: card.box, sig: card.sig };
     delete st.vaults[me];
+    delete st.vouch[me];
     pending.delete(me);
     saveState();
     for (const [conn, c] of clients) if (c.dev === me) { clients.delete(conn); conn.send({ t: 'chat-out' }); }
@@ -274,14 +275,21 @@ function createChat({ dir, user, people, circle, blocked, mayWrite, json }) {
       keys: c.keys.map((k) => ({ e: k.e, by: k.by, proof: k.proof, mine: validWrap(k, me) ? k.wraps[me] : null, holders: Object.keys(k.wraps).filter((d) => validWrap(k, d)) })),
     };
   }
+  /** Chaves novas que quem administra confirmou, assinadas por ele: { pessoa: { by, spk, sign, box, sig } }. Cada aparelho confere a assinatura. */
+  function vouched(who) {
+    const good = who.filter((d) => { const v = own(st.vouch, d); const c = v && own(st.ids, d); return c && c.sign === v.sign && c.box === v.box && boss(v.by) && own(st.ids, v.by)?.sign === v.spk; });
+    return Object.fromEntries(good.map((d) => [d, st.vouch[d]]));
+  }
   /** `extra`: gente que a tela acabou de abrir pra conversar e que ainda não está em lugar nenhum daqui. */
   function overview(me, extra = []) {
     const p = pending.get(me);
     const convs = Object.values(st.convs).filter((c) => isMember(c, me));
     const who = [...new Set([me, ...circle(me), ...convs.flatMap((c) => c.members), ...extra.slice(0, 20)])];
+    const vouch = vouched(who);
+    const cards = [...new Set([...who, ...Object.values(vouch).map((v) => v.by)])]; // a chave de quem confirmou vai junto, pra conferir a assinatura
     return {
-      me, maxFile: MAX_FILE, maxCall: MAX_CALL, people: people(me, who),
-      ids: Object.fromEntries(who.filter((d) => own(st.ids, d)).map((d) => [d, st.ids[d]])),
+      me, maxFile: MAX_FILE, maxCall: MAX_CALL, people: people(me, who), vouch,
+      ids: Object.fromEntries(cards.filter((d) => own(st.ids, d)).map((d) => [d, st.ids[d]])),
       vault: !!own(st.vaults, me),
       link: p && !p.grant ? p.card : null, // outro aparelho meu querendo entrar
       convs: convs.map((c) => view(c, me)),
@@ -598,6 +606,21 @@ function createChat({ dir, user, people, circle, blocked, mayWrite, json }) {
       return json(res, 200, { ok: true });
     }
 
+    // POST /vouch { dev, sign, box, sig }  : quem administra confirma a chave nova de alguém, e os aparelhos de todos liberam sozinhos
+    if (is('POST', 'vouch')) {
+      if (!boss(me)) throw fail(403, 'Só quem administra pode fazer isso');
+      const dev = String(body.dev || '');
+      const card = user(dev) && own(st.ids, dev);
+      if (!card) throw fail(404, 'Essa pessoa ainda não abriu as conversas');
+      if (dev === me) throw fail(400, 'Peça pra outra pessoa que administra confirmar a sua chave');
+      if (card.sign !== body.sign || card.box !== body.box) throw fail(409, 'A chave dessa pessoa acabou de mudar de novo. Confirme com ela outra vez');
+      if (!C.verify(key, C.vouchText(dev, card), String(body.sig || ''))) throw fail(400, 'Confirmação inválida');
+      st.vouch[dev] = { by: me, spk: key, sign: card.sign, box: card.box, sig: String(body.sig) };
+      saveState();
+      for (const d of new Set([...clients.values()].map((c) => c.dev))) toDev(d, { t: 'conv' });
+      return json(res, 200, { ok: true });
+    }
+
     // POST /convs { id, type, members, key, meta? }
     if (is('POST', 'convs') && !id) {
       const others = [...new Set(list(body.members))].filter((m) => m !== me && user(m) && own(st.ids, m));
@@ -835,6 +858,7 @@ function createChat({ dir, user, people, circle, blocked, mayWrite, json }) {
       }
       delete st.ids[id];
       delete st.vaults[id];
+      delete st.vouch[id];
       pending.delete(id);
       st.seq = seq;
       compact();

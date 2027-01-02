@@ -228,6 +228,7 @@ dialog:has(> .modal-inner) { overflow: hidden; }
 .sw-ic { width: 68px; height: 68px; border-radius: 50%; display: grid; place-items: center; background: var(--brand-soft); color: var(--brand-text); }
 .sw-ic svg { width: 34px; height: 34px; }
 .sw-tx { max-width: 100%; color: var(--text-2); overflow-wrap: anywhere; }
+.sw-tx p { margin-top: 12px; }
 .sw-tx ul { margin: 10px 0 0; padding: 10px 14px; list-style: none; border-radius: 12px; background: var(--panel-2); font-size: 14px; }
 .sw-bt { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 .swal label { display: flex; align-items: center; gap: 10px; font-size: 14px; }

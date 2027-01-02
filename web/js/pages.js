@@ -114,6 +114,8 @@ const BzPages = (() => {
   }
 
   // ---------- convites ----------
+  /** Baixar o app, pra quem está no navegador. */
+  const apps = () => swal({ icon: I.down, title: 'Baixar o Bismuto', confirm: 'Fechar', cancel: '', html: `Sempre a versão mais recente.<span class="g-apps">${appLinks('btn')}</span><p>No iPhone, abra o Bismuto pelo Safari, toque em Compartilhar e em Adicionar à Tela de Início.</p>` });
   async function invite() {
     let list = [];
     try { list = await api('GET', 'invites'); } catch (e) { return oops(e); }
@@ -131,5 +133,5 @@ const BzPages = (() => {
     });
   }
   document.addEventListener('click', (e) => { if (e.target.closest('[data-invite]')) invite(); if (e.target.closest('[data-reload]')) BzApp.refresh(); });
-  return { head, again, stream, notifs, explore, tag, saved, invite, phrase, tagRow };
+  return { head, again, stream, notifs, explore, tag, saved, invite, apps, phrase, tagRow };
 })();

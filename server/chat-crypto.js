@@ -93,6 +93,8 @@ function fingerprint(c) {
   return Array.from({ length: 6 }, (_, i) => String(h.readUIntBE(i * 5, 5) % 100000).padStart(5, '0')).join(' ');
 }
 
+/** O que quem administra assina pra confirmar a chave nova de alguém. */
+const vouchText = (dev, c) => `bz-vouch|${dev}|${c.sign}|${c.box}`;
 const requestText = (method, url, time, nonce, body) => ['bz-req', method, url, time, nonce, body].join('\n');
 
 // ---------- anexos ----------
@@ -161,4 +163,4 @@ async function* openFile(key, src, size, start, end) {
   if (i !== Math.floor(end / CHUNK) + 1) throw new Error('O arquivo veio incompleto');
 }
 
-module.exports = { b64, raw, hash, isKey, newIdentity, sign, verify, card, validCard, seal, open, wrap, unwrap, proof, fingerprint, requestText, sealedSize, sealFile, fileRange, openFile };
+module.exports = { b64, raw, hash, isKey, newIdentity, sign, verify, card, validCard, seal, open, wrap, unwrap, proof, fingerprint, vouchText, requestText, sealedSize, sealFile, fileRange, openFile };

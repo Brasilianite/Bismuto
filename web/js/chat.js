@@ -513,9 +513,11 @@ const BzChat = (() => {
     $('#chWarn').innerHTML = c.locked && !list.length ? `<div>${IC.lock}<span>Você ainda não tem a chave desta conversa. Alguém dela precisa abrir as conversas e te deixar entrar.</span></div>`
       : list.map((w) => `<div class="${w.changed ? 'bad' : ''}">${w.changed ? IC.warn : IC.hand}<span>${w.changed
         ? `A chave de segurança de <b>${esc(nameOf(w.dev))}</b> mudou. Costuma ser aparelho novo, mas pode ser alguém se passando por essa pessoa. Confirme com ela antes.${c.locked ? ' A conversa só abre depois disso.' : ''}`
-        : `<b>${esc(nameOf(w.dev))}</b> quer entrar nesta conversa ${w.fresh ? 'e só vai ver as mensagens daqui pra frente' : 'e vai poder ler as mensagens antigas'}.`}</span><button type="button" class="small ${w.changed ? 'danger' : ''}" data-admit="${esc(w.dev)}">${w.changed ? 'Confirmei, liberar' : 'Deixar entrar'}</button></div>`).join('');
+        : `<b>${esc(nameOf(w.dev))}</b> quer entrar nesta conversa ${w.fresh ? 'e só vai ver as mensagens daqui pra frente' : 'e vai poder ler as mensagens antigas'}.`}</span><button type="button" class="small ${w.changed ? 'danger' : ''}" data-admit="${esc(w.dev)}">${w.changed ? 'Confirmei, liberar' : 'Deixar entrar'}</button>${S.me.admin ? `<button type="button" class="small ghost" data-vouch="${esc(w.dev)}" title="Liberar em todas as conversas, pra todo mundo">Liberar em tudo</button>` : ''}</div>`).join('');
   }
   $('#chWarn').addEventListener('click', async (e) => {
+    const all = e.target.closest('[data-vouch]');
+    if (all) return void BzPeople.unlock(people[all.dataset.vouch]);
     const b = e.target.closest('[data-admit]');
     if (!b) return;
     b.disabled = true;
@@ -526,7 +528,7 @@ const BzChat = (() => {
     try { list = await op('safety', id); } catch (e) { return oops(e); }
     $('#chDlgBody').innerHTML = `<h2>Códigos de segurança</h2>
       <div class="muted">As mensagens, os arquivos e as chamadas são cifrados no seu aparelho e só abrem no de quem está na conversa. Pra ter certeza de que ninguém está no meio, compare os códigos com a pessoa, de viva voz: têm que ser iguais nas duas telas.</div>
-      <div class="ch-codes">${list.map((p) => `<div>${personAv(p.dev)}<span><b>${esc(nameOf(p.dev))}${p.dev === data.me ? ' (você)' : ''}</b><code>${esc(p.code)}</code>${p.changed ? '<small class="err">Mudou desde a última vez</small>' : ''}</span></div>`).join('')}</div>
+      <div class="ch-codes">${list.map((p) => `<div>${personAv(p.dev)}<span><b>${esc(nameOf(p.dev))}${p.dev === data.me ? ' (você)' : ''}</b><code>${esc(p.code)}</code>${p.changed ? '<small class="err">Mudou desde a última vez</small>' : p.via ? `<small class="muted">Chave nova, confirmada por ${esc(nameOf(p.via))}</small>` : ''}</span></div>`).join('')}</div>
       <div class="foot"><button value="no">Fechar</button></div>`;
     $('#chDlg').onclick = (e) => { if (e.target === $('#chDlg')) $('#chDlg').close(); };
     $('#chDlg').showModal();
@@ -874,6 +876,7 @@ const BzChat = (() => {
     if (!data) { if (ev.t === 'open') live = true; return; }
     if (ev.t === 'open') { live = true; return void resync().catch(() => {}); } // pega o que chegou enquanto estava sem conexão
     if (ev.t === 'over') return apply(ev.over);
+    if (ev.t === 'vouched') return ev.by === data.me ? undefined : BzApp.toast({ title: 'Chave nova confirmada', body: `${nameOf(ev.by)} confirmou a chave nova de ${nameOf(ev.dev)}. As conversas com essa pessoa voltaram.` });
     if (ev.t === 'people') {
       data.people = ev.people;
       people = Object.fromEntries(ev.people.map((p) => [p.id, p]));

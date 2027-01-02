@@ -62,6 +62,8 @@ const bz = (() => {
     stickers: (c, id, x) => c.stickers(id, x),
     admit: (c, id, dev) => c.admit(id, dev),
     accept: (c, dev) => c.accept(dev),
+    vouch: (c, dev, code) => c.vouch(dev, code),
+    codeOf: (c, dev) => c.codeOf(dev),
     safety: (c, id) => c.safety(id),
     search: (c, q) => c.search(q),
     typing: (c, conv) => c.api('POST', `convs/${conv}/typing`),

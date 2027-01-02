@@ -102,7 +102,7 @@ const BzSettings = (() => {
       + item('senha', `Mando um link pra ${esc(S.me.email)}`, btn('pass', 'Trocar')))
       + solo('aparelhos', '', '', `<div id="sess">${seen ? sessRows(seen) : wait(60)}</div>`)
       + card('O seu Bismuto', item('convidar', 'Traga quem você gosta', '<button type="button" class="small ghost" data-invite>Convidar</button>')
-      + (bz.native ? item('app', `Versão <code>${esc(bz.native.version)}</code>. Atualiza pelo GitHub, só quando você quiser`, btn('appup', 'Procurar atualização') + (bz.native.change ? btn('appchg', 'Trocar de Bismuto') : '')) : item('app', 'Pro Windows e pro Android. Acha o Bismuto sozinho quando o endereço muda', '<a class="btn small ghost" href="https://github.com/Brasilianite/Bismuto/releases/latest" target="_blank" rel="noreferrer">Baixar</a>'))
+      + (bz.native ? item('app', `Versão <code>${esc(bz.native.version)}</code>. Atualiza pelo GitHub, só quando você quiser`, btn('appup', 'Procurar atualização') + (bz.native.change ? btn('appchg', 'Trocar de Bismuto') : '')) : item('app', 'Baixe a versão mais recente. No iPhone, abra pelo Safari e use Adicionar à Tela de Início', appLinks('btn small ghost')))
       + item('dados', 'Perfil, publicações, quem você segue. As conversas são cifradas e não entram', btn('export', 'Baixar')))
       + card('Ir embora', item('sair', 'Só deste aparelho. As conversas ficam guardadas aqui', btn('out', 'Sair'))
       + item('excluir', 'Apaga tudo e não tem volta', btn('erase', 'Excluir', 'danger'))),
@@ -481,6 +481,7 @@ const BzSettings = (() => {
         const set = async (ch) => { try { d = { ...d, ...(await api('PUT', 'admin/users/' + p.handle, ch)) }; draw(); saveChip('Salvo'); } catch (x) { oops(x); } };
         return menu(b, [
           { icon: I.shield, label: p.admin ? 'Tirar da administração' : 'Tornar administrador', run: async () => { const r = await BzPeople.rank(p); if (r) { d = { ...d, ...r }; draw(); } } },
+          { icon: I.lock, label: 'Destrancar conversas', run: () => BzPeople.unlock(p) },
           { icon: I.ban, label: p.banned ? 'Tirar suspensão' : 'Suspender conta', bad: !p.banned, run: async () => { if (p.banned || (await ask({ title: `Suspender ${first(p)}?`, text: 'A pessoa sai na hora e o que ela publicou some até você tirar a suspensão.', action: 'Suspender' }))) set({ banned: !p.banned }); } },
         ]);
       }

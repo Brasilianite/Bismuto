@@ -43,6 +43,7 @@ class ChatClient {
     Object.assign(this, { store, me, socket, emit: emit || (() => {}) });
     this.keys = keys && keys.identity ? keys : { identity: C.newIdentity(), ring: {}, pins: {} };
     if (!keys || !keys.identity) store.save(this.keys);
+    this.lent = new Set(); // conversa|chave de quem eu já liberei a pedido de quem administra
     this.extra = new Set(); // gente com quem a tela quer começar a conversar e que ainda não veio na lista
     this.sid = hex(16); // esta aba, pra chamada saber com qual aparelho falar
     this.offset = 0; // relógio do servidor - o meu
@@ -183,14 +184,66 @@ class ChatClient {
     const pin = this.keys.pins[dev];
     return !!pin && (pin.sign === spk || pin.old.includes(spk));
   }
-  acceptKey(dev) {
+  acceptKey(dev, via = '') {
     const card = this.over.ids[dev];
     const pin = this.keys.pins[dev];
     if (!card || !C.validCard(card)) throw err('Essa pessoa ainda não abriu as conversas');
     if (pin && pin.sign === card.sign && pin.box === card.box) return;
-    this.keys.pins[dev] = { sign: card.sign, box: card.box, old: pin ? [...pin.old, pin.sign] : [] };
+    this.keys.pins[dev] = { sign: card.sign, box: card.box, old: pin ? [...pin.old, pin.sign] : [], ...(via ? { via } : {}) };
     this.save();
     this.cache.clear();
+  }
+  /** Quem administra confirmou a chave atual desta pessoa? Devolve quem foi. O servidor só repassa: a assinatura tem que ser da chave que este aparelho já conhece de quem administra. */
+  vouchedBy(dev) {
+    const v = (this.over.vouch || {})[dev];
+    const card = this.over.ids[dev];
+    if (!v || !card || v.by === dev || v.sign !== card.sign || v.box !== card.box) return '';
+    const known = v.by === this.over.me ? this.id.sign.x : this.trust(v.by) === 'ok' && this.keys.pins[v.by].sign;
+    return known && known === v.spk && C.verify(known, C.vouchText(dev, card), v.sig) ? v.by : '';
+  }
+  /** Libera sozinho quem trocou de chave e foi confirmado por quem administra. Chave que já tinha sido trocada não volta. */
+  takeVouches() {
+    for (const dev of Object.keys(this.over.vouch || {})) {
+      if (dev === this.over.me || this.trust(dev) !== 'changed' || this.keys.pins[dev].old.includes(this.over.ids[dev].sign)) continue;
+      const by = this.vouchedBy(dev);
+      if (!by) continue;
+      this.acceptKey(dev, by);
+      this.emit({ t: 'vouched', dev, by });
+    }
+  }
+  /** Dá pra quem foi confirmado as chaves das conversas em que ele já estava e que este aparelho consegue abrir. */
+  async letIn() {
+    for (const { id } of this.over.convs) {
+      const c = this.over.convs.find((x) => x.id === id); // pode ter mudado enquanto eu liberava a anterior
+      const last = c && c.keys.at(-1);
+      if (!last || !this.keyOf(id, last.e)) continue;
+      for (const dev of c.members) {
+        if (dev === this.over.me || last.holders.includes(dev) || (c.fresh || []).includes(dev) || !this.over.ids[dev] || this.trust(dev) !== 'ok') continue;
+        const slot = id + '|' + this.over.ids[dev].box;
+        if (this.lent.has(slot) || !this.vouchedBy(dev)) continue;
+        this.lent.add(slot);
+        await this.api('POST', `convs/${id}/wraps`, { dev, wraps: this.wrapsFor(c, dev) }).catch(() => this.lent.delete(slot));
+      }
+    }
+  }
+  /** Quem administra confirma a chave nova de alguém: vale pra todo mundo, em todas as conversas. `code` é o que ele conferiu com a pessoa. */
+  async vouch(dev, code) {
+    if ((await this.codeOf(dev)) !== code) throw err('A chave dessa pessoa acabou de mudar de novo. Confira o código outra vez');
+    const card = this.over.ids[dev];
+    this.acceptKey(dev);
+    await this.api('POST', 'vouch', { dev, sign: card.sign, box: card.box, sig: C.sign(this.id, C.vouchText(dev, card)) });
+    await this.overview();
+    await this.letIn();
+    return this.overview();
+  }
+  /** Código de segurança da chave que a pessoa usa agora. */
+  async codeOf(dev) {
+    if (!this.over) throw err('Abra as suas conversas primeiro, e tente de novo');
+    await this.know(dev);
+    await this.overview();
+    const card = this.over.ids[dev];
+    if (!card || !C.validCard(card)) throw err('Essa pessoa ainda não abriu as conversas');
+    return C.fingerprint(card);
   }
   keyOf(conv, e) {
     const k = this.keys.ring[`${conv}:${e}`];
@@ -347,6 +400,7 @@ class ChatClient {
   async take(over) {
     this.over = over;
     for (const d of Object.keys(over.ids)) if (d !== over.me) this.trust(d);
+    this.takeVouches();
     for (const c of over.convs) this.learn(c);
     if (this.dirty) { this.dirty = false; this.save(); }
     this.reseal();
@@ -355,6 +409,8 @@ class ChatClient {
       if (c.last) this.arrived(c.last);
     }
     this.ack();
+    // cada aparelho espera um tempo diferente: o primeiro libera, e os outros já encontram feito
+    if (Object.keys(over.vouch || {}).length) { clearTimeout(this.lending); this.lending = setTimeout(() => { if (!this.stopped) this.letIn().catch(() => {}); }, 300 + Math.random() * 2500); }
     return this.view();
   }
   /** A chave mudou: o administrador cifra o nome e a descrição de novo, senão quem entrou depois não abre. */
@@ -471,7 +527,7 @@ class ChatClient {
   /** Códigos de segurança pra comparar de viva voz. */
   safety(conv) {
     const c = this.conv(conv);
-    return c.members.filter((d) => this.over.ids[d]).map((dev) => ({ dev, changed: dev !== this.over.me && this.trust(dev) === 'changed', code: C.fingerprint(dev === this.over.me ? C.card(this.id) : this.over.ids[dev]) }));
+    return c.members.filter((d) => this.over.ids[d]).map((dev) => ({ dev, changed: dev !== this.over.me && this.trust(dev) === 'changed', via: this.keys.pins[dev]?.via || '', code: C.fingerprint(dev === this.over.me ? C.card(this.id) : this.over.ids[dev]) }));
   }
 
   // ---------- mensagens ----------
@@ -683,6 +739,7 @@ class ChatClient {
   stop() {
     this.stopped = true;
     clearTimeout(this.vaultTimer);
+    clearTimeout(this.lending);
     this.forget();
   }
   /** Liga os eventos das conversas na conexão que a página já tem. Chamar de novo a cada vez que ela volta. */

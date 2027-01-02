@@ -45,7 +45,8 @@ test('o endereço fixo leva pro servidor, e continua quando o túnel muda', asyn
   assert.equal(cfg.at, `https://${HOST}`);
   const front = await (await go('/convite/abc', { headers: { accept: 'text/html' } })).text();
   assert.ok(front.includes(`content="https://${HOST}/images/cartao.jpg"`), 'o cartão do link leva a foto com o endereço inteiro');
-  assert.equal((await go('/images/cartao.jpg')).headers.get('content-type'), 'image/jpeg');
+  assert.equal(await (await go('/images/cartao.jpg')).text(), 'arquivo /images/cartao.jpg'); // esta sai do próprio site
+  assert.equal((await fetch(base + '/images/cartao.jpg')).headers.get('content-type'), 'image/jpeg');
   const invite = app.firstInvite();
   const r = await go('/api/signup', { method: 'POST', headers: { origin: `https://${HOST}`, 'content-type': 'application/json' }, body: JSON.stringify({ idToken: token('ana'), handle: 'ana', name: 'Ana', invite }) });
   assert.equal(r.status, 200, await r.clone().text());

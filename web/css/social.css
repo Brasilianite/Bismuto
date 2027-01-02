@@ -49,6 +49,10 @@
 .g-msg { font-size: 14.5px; color: var(--bad); }
 .g-msg:empty { display: none; }
 .g-msg.ok { color: var(--ok); }
+.g-apps { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--line); }
+.g-apps span { flex: 1; min-width: 110px; color: var(--muted); font-size: 15px; }
+.sw-tx .g-apps { justify-content: center; margin-top: 14px; padding: 0; border: 0; }
+@media (max-width: 480px) { .g-box .g-apps span { flex-basis: 100%; } .g-box .g-apps a { flex: 1; } }
 .g-links { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 18px; }
 .g-inv { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 16px; background: var(--brand-soft); }
 .g-inv svg { width: 24px; height: 24px; flex-shrink: 0; color: var(--brand-text); }

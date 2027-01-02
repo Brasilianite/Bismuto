@@ -39,6 +39,16 @@ const BzPeople = (() => {
     try { const d = await api('PUT', 'admin/users/' + p.handle, { admin: !p.admin }); saveChip(p.admin ? `${first(p)} não administra mais` : `${first(p)} agora é admin`); return d; } catch (e) { oops(e); return null; }
   }
 
+  /** Quem trocou de chave volta a todas as conversas de uma vez, sem cada pessoa ter que confirmar. Só pra quem administra. */
+  async function unlock(p) {
+    const call = async (...a) => { const r = await bz.chat(...a); if (!r.ok) throw new Error(r.error); return r.data; };
+    let code;
+    try { code = await call('codeOf', p.id); } catch (e) { return oops(e); }
+    const ok = await swal({ icon: 'warning', title: `Destrancar ${first(p)} em tudo?`, confirm: 'Confirmei, destrancar', html: `${esc(first(p))} volta a todas as conversas em que já estava, com as mensagens antigas, e ninguém mais precisa confirmar.<p>Antes, ligue ou fale de perto e pergunte se trocou de aparelho. O código de segurança dela, que aparece em Códigos de segurança na conversa, tem que ser este:</p><p><code>${esc(code)}</code></p><p>Se não for a pessoa, quem estiver com a conta vai ler as conversas dela.</p>` });
+    if (!ok.ok) return;
+    try { await call('vouch', p.id, code); saveChip(`Pronto, as conversas de ${first(p)} destrancaram`); } catch (e) { oops(e); }
+  }
+
   // ---------- perfil ----------
   async function page(el, handle, tab = '') {
     el.innerHTML = '<div class="skel" style="height:210px"></div><div class="skel" style="height:160px;margin-top:14px"></div>';
@@ -98,6 +108,7 @@ const BzPeople = (() => {
         p.me && { icon: I.save, label: 'Salvos', run: () => go('/salvos') },
         p.me && { icon: I.gear, label: 'Ajustes', run: () => go('/ajustes') },
         S.me.admin && !p.me && { icon: I.shield, label: p.admin ? 'Tirar da administração' : 'Tornar administrador', run: async () => { if (await rank(p)) BzApp.refresh(); } },
+        S.me.admin && !p.me && { icon: I.lock, label: 'Destrancar conversas', run: () => unlock(p) },
         !p.me && { icon: I.flag, label: 'Denunciar', run: () => BzPosts.report({ user: p.handle }) },
         !p.me && !p.blocked && { icon: I.ban, label: 'Bloquear', bad: true, run: () => block(p) },
       ]);
@@ -190,5 +201,5 @@ const BzPeople = (() => {
     for (const n of $$(`.avwrap[data-p="${ev.p.id}"]`)) n.innerHTML = BzProfile.avatar(ev.p, n.dataset.cls) + BzProfile.dot(ev.p);
     if (ev.p.id === S.me.id && (ev.p.name !== S.me.name || ev.p.photo !== S.me.photo || ev.p.on !== S.me.presence || ev.p.admin !== S.me.admin)) BzApp.check();
   });
-  return { rows, followBtn, page, talk, block, rank, edit, mood, presence, handleCheck };
+  return { rows, followBtn, page, talk, block, rank, unlock, edit, mood, presence, handleCheck };
 })();

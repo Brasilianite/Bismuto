@@ -233,6 +233,7 @@ html[data-bubble] .cm.mine .ca .pp { color: var(--bubble); }
 .ch-warn span { flex: 1; min-width: 0; }
 .ch-warn > div > svg { width: 22px; height: 22px; flex-shrink: 0; }
 .ch-warn button { flex-shrink: 0; }
+@media (max-width: 760px) { .ch-warn > div:has([data-vouch]) { flex-wrap: wrap; } .ch-warn > div:has([data-vouch]) span { flex-basis: calc(100% - 40px); } .ch-warn > div:has([data-vouch]) button { flex: 1; padding: 8px 10px; white-space: nowrap; } }
 .tx.lk { color: var(--muted); }
 #chDlg { width: min(480px, 94vw); }
 .ch-ab { display: flex; align-items: center; gap: 14px; }

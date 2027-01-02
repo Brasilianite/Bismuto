@@ -87,6 +87,8 @@ const BzCrypto = (() => {
     const h = N.sha512(utf.encode(`bz-id|${c.sign}|${c.box}`));
     return Array.from({ length: 6 }, (_, i) => String(h.subarray(i * 5, i * 5 + 5).reduce((t, x) => t * 256 + x, 0) % 100000).padStart(5, '0')).join(' ');
   }
+  /** O que quem administra assina pra confirmar a chave nova de alguém. */
+  const vouchText = (dev, c) => `bz-vouch|${dev}|${c.sign}|${c.box}`;
   const requestText = (method, url, time, nonce, body) => ['bz-req', method, url, time, nonce, body].join('\n');
 
   // ---------- cofre: as chaves da pessoa, cifradas com a senha das conversas ----------
@@ -129,5 +131,5 @@ const BzCrypto = (() => {
     }
   }
 
-  return { b64, raw, random, hex, hash, isKey, newIdentity, sign, verify, card, validCard, seal, open, wrap, unwrap, proof, fingerprint, requestText, ITER, vaultKey, closeVault, openVault, sealedSize, sealBlob };
+  return { b64, raw, random, hex, hash, isKey, newIdentity, sign, verify, card, validCard, seal, open, wrap, unwrap, proof, fingerprint, vouchText, requestText, ITER, vaultKey, closeVault, openVault, sealedSize, sealBlob };
 })();

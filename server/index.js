@@ -18,6 +18,7 @@ const { createMeeting } = require('./ponto');
 const { createCopies } = require('./copies');
 const { createAuto } = require('./auto');
 const { createUpdater } = require('./updater');
+const { createDownloads } = require('./baixar');
 const { createLimiter } = require('./limit');
 const links = require('./link-preview');
 const gifs = require('./gifs');
@@ -44,6 +45,7 @@ function createServer(cfg = loadConfig(), { onRestart = () => process.exit(RESTA
   const ice = createIce({ fixed: cfg.turn, db });
   const meeting = createMeeting({ db, firebase: cfg.firebase, authEmulator: cfg.emulator });
   const updater = createUpdater({ root: ROOT, app: !!process.env.BISMUTO_HOME });
+  const downloads = createDownloads();
   const live = createLive({
     onChange(user, on) {
       if (!on) db.run('UPDATE users SET seen = ? WHERE id = ?', Date.now(), user);
@@ -55,7 +57,7 @@ function createServer(cfg = loadConfig(), { onRestart = () => process.exit(RESTA
   const chat = createChat({
     dir: path.join(cfg.dataDir, 'chat'), json,
     user: (id) => { const u = social.userRow(id); return u && !u.banned ? u : null; },
-    people: social.people, circle: social.circle, blocked: social.blocked, mayWrite: social.mayWrite,
+    people: social.people, circle: social.circle, blocked: social.blocked, mayWrite: social.mayWrite, boss: (id) => !!social.userRow(id)?.admin,
   });
   social.onPerson = (id) => chat.peopleChanged(id);
   live.onMessage = (conn, m) => {
@@ -380,6 +382,8 @@ function createServer(cfg = loadConfig(), { onRestart = () => process.exit(RESTA
         if (!s || s.u.banned) throw fail(401, 'Entre pra continuar', 'login');
         return await media.send(req, res, url.pathname.slice(7));
       }
+      const app = url.pathname.startsWith('/baixar/') && url.pathname.slice(8);
+      if (app && downloads.has(app)) { res.writeHead(302, { Location: await downloads.link(app), 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' }); return res.end(); }
       const rel = decodeURIComponent(url.pathname).replace(/^\/+/, '');
       if (rel === 'index.html') return home(req, res);
       if (rel && !rel.includes('\0') && file(req, res, rel)) return;

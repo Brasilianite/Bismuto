@@ -83,7 +83,7 @@ export default {
   async fetch(req, env) {
     const url = new URL(req.url);
     if (url.hostname !== CARD.host && url.hostname.endsWith('.' + CARD.host)) return Response.redirect(`https://${CARD.host}${url.pathname}${url.search}`, 302); // endereço de uma publicação só: o login ficaria perdido lá
-    if (['/criar-conta', '/conta.js'].includes(url.pathname)) return own(env, url, url.pathname); // só existem aqui, o servidor não tem
+    if (['/criar-conta', '/conta.js', '/images/cartao.jpg'].includes(url.pathname)) return own(env, url, url.pathname); // só existem aqui, e a foto do cartão aparece até com o servidor desligado
     // o endereço pode ter acabado de mudar: quem só está lendo tenta de novo no novo, sem ver erro
     for (let k = 0; k < (['GET', 'HEAD'].includes(req.method) ? 2 : 1); k++) {
       const base = await find();

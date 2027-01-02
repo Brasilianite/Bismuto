@@ -56,7 +56,7 @@ const BzAuth = (() => {
     frame(`${guest()}<h2>Entrar</h2>${google}<div class="or"><span>ou</span></div>
       <form data-f="login" novalidate><label>E-mail<input type="email" name="mail" autocomplete="username" value="${esc(mail || saved?.mail || '')}" required /></label>${pass('Senha', 'current-password')}
         <label class="inline sw-row"><span>Lembrar minhas credenciais<small>${bz.native ? `Ficam cifradas neste ${bz.native.mobile ? 'celular' : 'computador'}` : 'O navegador guarda a senha'}</small></span><input type="checkbox" class="sw" name="keep" ${saved ? 'checked' : ''} /></label><div class="g-msg" role="alert"></div><button>Entrar</button></form>
-      <div class="g-links"><button type="button" class="link" data-to="forgot">Esqueci a senha</button><button type="button" class="link" data-to="create">Criar conta com e-mail</button></div>`);
+      <div class="g-links"><button type="button" class="link" data-to="forgot">Esqueci a senha</button><button type="button" class="link" data-to="create">Criar conta com e-mail</button></div>${bz.native || cfg.site ? '' : `<div class="g-apps"><span>Baixar o app</span>${appLinks('btn small ghost')}</div>`}`);
     if (!mail) recall($('form', el));
   }
   /** Preenche com o que a pessoa pediu pra lembrar. */

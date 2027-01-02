@@ -199,7 +199,7 @@ const BzApp = (() => {
     if (t.closest('[data-pres]')) return void BzPeople.presence(t.closest('[data-pres]'));
     if (t.closest('[data-back]')) return void (history.length > 1 && history.state && was ? history.back() : go('/'));
     const mm = t.closest('[data-memenu]');
-    if (mm) return menu(mm, [{ icon: BzProfile.avatar(S.me, 'xs'), label: S.me.name, hint: 'Ver meu perfil', run: () => go('/@' + S.me.handle) }, { icon: `<span class="status ${S.me.presence}"></span>`, label: 'Status e recado', run: () => setTimeout(() => BzPeople.presence(mm), 60) }, { icon: I.save, label: 'Salvos', run: () => go('/salvos') }, { icon: I.invite, label: 'Convidar', run: BzPages.invite }, { icon: I.gear, label: 'Ajustes', run: () => go('/ajustes') }, S.me.admin && { icon: I.shield, label: 'Administração', run: () => go('/admin') }]);
+    if (mm) return menu(mm, [{ icon: BzProfile.avatar(S.me, 'xs'), label: S.me.name, hint: 'Ver meu perfil', run: () => go('/@' + S.me.handle) }, { icon: `<span class="status ${S.me.presence}"></span>`, label: 'Status e recado', run: () => setTimeout(() => BzPeople.presence(mm), 60) }, { icon: I.save, label: 'Salvos', run: () => go('/salvos') }, { icon: I.invite, label: 'Convidar', run: BzPages.invite }, { icon: I.gear, label: 'Ajustes', run: () => go('/ajustes') }, !bz.native && { icon: I.down, label: 'Baixar o app', run: () => BzPages.apps() }, S.me.admin && { icon: I.shield, label: 'Administração', run: () => go('/admin') }]);
     const a = t.closest('a[href^="/"]');
     if (!a || a.target || a.hasAttribute('download') || e.ctrlKey || e.metaKey || e.shiftKey || e.button || a.getAttribute('href').startsWith('//')) return;
     e.preventDefault();
