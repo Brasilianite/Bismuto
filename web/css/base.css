@@ -201,6 +201,8 @@ label { color: var(--text-2); }
 
 /* janelinhas */
 dialog { width: min(560px, 94vw); max-height: min(92dvh, 900px); padding: 0; border: 1px solid var(--line); border-radius: 24px; background: var(--panel); color: var(--text); box-shadow: 0 40px 90px -30px rgba(10, 18, 13, .6); }
+/* o navegador só prende na tela enquanto está aberta: sem isto, ela pula de lugar na hora de sumir */
+dialog { position: fixed; inset: 0; }
 dialog, [popover] { transition: opacity .18s ease, transform .22s cubic-bezier(.2, .8, .2, 1), display .2s allow-discrete, overlay .2s allow-discrete; }
 dialog:not([open]), [popover]:not(:popover-open) { opacity: 0; transform: translateY(12px); pointer-events: none; }
 @starting-style { dialog[open], [popover]:popover-open { opacity: 0; transform: translateY(14px); } }
