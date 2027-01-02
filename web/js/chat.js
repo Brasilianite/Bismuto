@@ -15,6 +15,7 @@ const BzChat = (() => {
     pause: '<svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="4"/></svg>',
     bell: '<svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10 21h4"/></svg>',
     bellOff: '<svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10 21h4M3 3l18 18"/></svg>',
+    info: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.500M12 7.500h.01"/></svg>',
     check: '<svg class="tk" viewBox="0 0 18 12"><path d="M2 6.6l3.6 3.6L13 2"/></svg>',
     checks: '<svg class="tk" viewBox="0 0 18 12"><path d="M1.2 6.6l3.6 3.6L12.2 2"/><path class="t2" d="M8.4 9.4l.9.8L16.8 2"/></svg>',
     photo: '<svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
@@ -108,7 +109,7 @@ const BzChat = (() => {
     try { apply(await op('startOver')); off(''); show(); } catch (x) { oops(x); }
   });
   setInterval(() => { if (!live && BzLive.up) connect(); }, 5000);
-  setInterval(() => { if (live && currentTab === 'chat') refresh().catch(() => {}); }, 60000);
+  setInterval(() => { if (live && currentTab === 'chat') refresh().catch(() => {}); }, 30000);
 
   function apply(d) {
     queueMicrotask(() => bz.emit('chat-state', `${!!data}${!!(data && data.vault)}`)); // os Ajustes mostram a senha das conversas
@@ -124,8 +125,10 @@ const BzChat = (() => {
     drawPending();
     if (opened && $('#chQ').value) runSearch(); // o que foi digitado enquanto não dava pra buscar
     if (window.BzCall) for (const c of d.convs) BzCall.onState(c.id, c.call);
-    // ganhei a chave de uma conversa que estava trancada
-    if (cur && !conv().locked && msgs.some((m) => m.locked)) resync(true).catch(() => {});
+    ticks();
+    // ganhei a chave de uma conversa que estava trancada, ou a conversa aberta tem mensagem que ainda não chegou aqui
+    const last = cur && conv().last;
+    if (cur && !loading && ((!conv().locked && msgs.some((m) => m.locked)) || (last && last.id > (msgs.at(-1)?.id || 0)))) resync(true).catch(() => {});
   }
   const refresh = async () => apply(await op('overview'));
   async function resync(only) {
@@ -134,11 +137,33 @@ const BzChat = (() => {
     const id = cur;
     const p = await op('page', id);
     if (id !== cur || JSON.stringify(p.items) === JSON.stringify(msgs.slice(-p.items.length))) return;
-    const stick = atEnd();
-    msgs = p.items;
-    older = p.older;
-    paint();
-    if (stick) toEnd();
+    const end = p.items.at(-1)?.id || 0;
+    const ids = new Set(p.items.map((m) => m.id));
+    const from = p.items[0]?.id || 0;
+    // continua de onde estava: as novas entram com a mesma animação de quando chegam na hora
+    if (msgs.length && p.items.length && from <= msgs.at(-1).id && !msgs.some((m) => m.locked || (m.id >= from && m.id <= end && !ids.has(m.id)))) {
+      for (const m of p.items) { const was = msgs.find((x) => x.id === m.id); if (!was || JSON.stringify(was) !== JSON.stringify(m)) upsert(m); }
+    } else {
+      const stick = atEnd();
+      const empty = !msgs.length;
+      msgs = [...p.items, ...msgs.filter((m) => m.id > end)]; // chegou alguma enquanto buscava: ela fica
+      older = p.older;
+      paint();
+      if (stick) toEnd();
+      if (empty) for (const m of msgs) anim(nodeOf(m.id), 'enter');
+    }
+    ticks();
+    markRead();
+  }
+  /** Os risquinhos das minhas mensagens: enviada, recebida, visualizada. */
+  function ticks() {
+    drawFacts();
+    for (const m of msgs) {
+      const node = m.from === data.me && !m.deleted && nodeOf(m.id);
+      const el = node && $('[data-s=meta]', node);
+      const html = el && slot.meta(m);
+      if (el && el.innerHTML !== html) el.innerHTML = html;
+    }
   }
 
   // ---------- quem e o quê ----------
@@ -579,6 +604,33 @@ const BzChat = (() => {
     if (e.target.matches('.lp-pic img')) { const a = e.target.closest('a'); (a || e.target).remove(); }
     if (e.target.matches('[data-lv]')) { e.target.remove(); saveChip('Esse vídeo não abre aqui. Clique no link pra ver no site', 'err', 4000); }
   }, true);
+  /** Até onde cada pessoa da conversa chegou numa mensagem minha. */
+  function whoSaw(m) {
+    const c = conv(m.conv);
+    const rest = c.members.filter((x) => x !== data.me);
+    const upTo = (o, x) => (o[x] || 0) >= m.id;
+    const seen = rest.filter((x) => upTo(c.reads, x));
+    const got = rest.filter((x) => !seen.includes(x) && upTo(c.got, x)); // chegou, mas ainda não viu
+    return { rest, seen, got, miss: rest.filter((x) => !seen.includes(x) && !got.includes(x)) };
+  }
+  // ---------- dados da mensagem ----------
+  let facts = null; // a mensagem aberta nos dados: a lista muda ao vivo
+  function drawFacts() {
+    const at = $('#msgWho');
+    const m = facts && msgs.find((x) => x.id === facts);
+    if (!at || !m || !conv(m.conv)) return;
+    const { rest, seen, got, miss } = whoSaw(m);
+    const part = (cls, icon, name, l, none) => `<section><h3><span class="tick ${cls}">${icon}</span>${name}<small>${l.length} de ${rest.length}</small></h3>${l.map((x) => `<div class="mw-p">${personAv(x, 's')}<span>${esc(nameOf(x))}</span></div>`).join('') || `<p class="muted">${none}</p>`}</section>`;
+    BzMotion.html(at, part('all', IC.checks, 'Visualizada', seen, 'Ninguém viu ainda')
+      + part('got', IC.checks, 'Recebida, ainda não vista', got, 'Ninguém nessa situação')
+      + part('sent', IC.check, 'Falta receber', miss, 'Já chegou pra todo mundo'));
+  }
+  function showFacts(m) {
+    facts = m.id;
+    openDlg(`<h2>Dados da mensagem</h2><p class="muted mw-q">${esc(preview(m).slice(0, 140))}<small>Enviada em ${new Date(m.at).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</small></p><div id="msgWho"></div><div class="foot"><button value="no">Fechar</button></div>`).showModal();
+    drawFacts();
+  }
+  $('#chDlg').addEventListener('close', () => { facts = null; });
   const slot = {
     text: (m) => (isNote(m) ? `<i class="ic">${IC.phone}</i>${esc(noteText(m))}` : isGif(m) && !m.warn && !m.deleted ? gifHtml(m.gif) : m.deleted ? '<div class="tx">Mensagem apagada</div>' : m.locked ? `<div class="tx lk"><i class="ic">${IC.lock}</i>Você ainda não tem a chave desta mensagem</div>` : (m.warn ? `<div class="tx err"><i class="ic">${IC.warn}</i>Não deu pra confirmar quem mandou esta mensagem</div>` : '') + (m.text ? `<div class="tx ${jumbo(m.text) ? 'jumbo' : ''}">${format(m.text, conv(m.conv))}</div>` : '')),
     meta: (m) => {
@@ -586,11 +638,7 @@ const BzChat = (() => {
       let tick = '';
       if (m.from === data.me && !m.deleted) {
         const c = conv(m.conv);
-        const rest = c.members.filter((x) => x !== data.me);
-        const upTo = (o, x) => (o[x] || 0) >= m.id;
-        const seen = rest.filter((x) => upTo(c.reads, x));
-        const got = rest.filter((x) => !seen.includes(x) && upTo(c.got, x)); // chegou, mas ainda não viu
-        const miss = rest.filter((x) => !seen.includes(x) && !got.includes(x));
+        const { rest, seen, got, miss } = whoSaw(m);
         const names = (l) => l.map(nameOf).join(', ');
         const [cls, icon] = seen.length ? [seen.length === rest.length ? 'all' : 'some', IC.checks] : got.length ? [miss.length ? 'got part' : 'got', IC.checks] : ['sent', IC.check];
         const tip = c.type === 'dm' ? { sent: 'Enviada, ainda não chegou no aparelho da pessoa', got: 'Recebida, ainda não visualizada', all: 'Visualizada' }[cls]
@@ -835,7 +883,7 @@ const BzChat = (() => {
       const upTo = ev.t === 'read' ? c.reads : c.got;
       upTo[ev.dev] = Math.max(upTo[ev.dev] || 0, ev.id);
       if (ev.t === 'read' && ev.dev === data.me && c.unread) return void refresh().catch(() => {});
-      if (c.id === cur) for (const m of msgs) if (m.from === data.me && !m.deleted) $('[data-s=meta]', nodeOf(m.id)).innerHTML = slot.meta(m);
+      if (c.id === cur) ticks();
       return;
     }
     const m = ev.m;
@@ -913,6 +961,7 @@ const BzChat = (() => {
   async function act(what, m) {
     if (what === 'copy') { await navigator.clipboard.writeText(m.text); return saveChip('Copiado'); }
     if (what === 'reply') return reply(m);
+    if (what === 'facts') return showFacts(m);
     if (what === 'edit') return startEdit(m);
     if (what === 'save') { for (const f of m.files) await download(f.id, f.name); return; }
     if (what === 'del' && await ask({ title: 'Apagar mensagem?', text: 'Ela some pra todo mundo da conversa e não dá pra desfazer.', items: [preview(m).slice(0, 120)], action: 'Apagar' })) {
@@ -1021,11 +1070,11 @@ const BzChat = (() => {
     const mine = (e) => (m.reactions[e] || []).includes(data.me);
     const item = (t, icon, label, cls = '') => `<button type="button" role="menuitem" class="mi ${cls}" data-t="${t}">${icon}${label}</button>`;
     pop.innerHTML = `<div class="qr">${quick().map((e) => `<button type="button" data-q="${esc(e)}" class="${mine(e) ? 'on' : ''}" title="Reagir com ${esc(e)}">${esc(e)}</button>`).join('')}<button type="button" data-q="" title="Escolher outro emoji" aria-label="Escolher outro emoji"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div>
-      ${item('reply', IC.reply, 'Responder')}${m.text ? item('copy', IC.copy, 'Copiar texto') : ''}${m.files.length ? item('save', IC.down, m.files.length > 1 ? 'Baixar arquivos' : 'Baixar arquivo') : ''}${m.from === data.me ? (m.gif || isSticker(m) ? '' : item('edit', IC.edit, 'Editar')) + item('del', IC.trash, 'Apagar pra todos', 'bad') : ''}`;
+      ${item('reply', IC.reply, 'Responder')}${m.text ? item('copy', IC.copy, 'Copiar texto') : ''}${m.files.length ? item('save', IC.down, m.files.length > 1 ? 'Baixar arquivos' : 'Baixar arquivo') : ''}${m.from === data.me && conv(m.conv).type !== 'dm' ? item('facts', IC.info, 'Dados da mensagem') : ''}${m.from === data.me ? (m.gif || isSticker(m) ? '' : item('edit', IC.edit, 'Editar')) + item('del', IC.trash, 'Apagar pra todos', 'bad') : ''}`;
     pop.showPopover();
     const zoom = pop.currentCSSZoom || 1;
-    const p = pop.getBoundingClientRect();
-    const left = Math.max(8, Math.min(right ? x - p.width : x, innerWidth - p.width - 8)) / zoom;
+    const p = { width: pop.offsetWidth * zoom, height: pop.offsetHeight * zoom }; // o tamanho final: na entrada ele ainda está crescendo
+    const left = Math.max(8, Math.min(right ? x - p.width : x, document.documentElement.clientWidth - p.width - 8)) / zoom;
     const top = Math.max(8, Math.min(y, innerHeight - p.height - 8)) / zoom;
     for (const el of [pop, anchor]) { el.style.left = left + 'px'; el.style.top = top + 'px'; }
   }

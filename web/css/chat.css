@@ -378,18 +378,31 @@ html:has(> .bzcast), html:has(> .bzcall) { scrollbar-gutter: auto; }
 .cm-menu svg { width: 16px; height: 16px; }
 .cm:hover .cm-menu, .cm-menu:focus-visible { opacity: 1; }
 .cm-menu:hover { filter: none; background: var(--hover); color: var(--brand); }
-.ch-react { position: fixed; inset: auto; margin: 0; padding: 6px; min-width: 210px; background: var(--panel); color: var(--text); border: 1px solid var(--line-2); border-radius: 14px; box-shadow: 0 14px 40px rgba(0, 0, 0, .35); }
+.ch-react { position: fixed; inset: auto; margin: 0; padding: 6px; width: 254px; background: var(--panel); color: var(--text); border: 1px solid var(--line-2); border-radius: 14px; box-shadow: 0 14px 40px rgba(0, 0, 0, .35); }
 .ch-react:popover-open { animation: pop .14s ease-out; }
 .ch-react button { background: transparent; color: var(--text); }
 .ch-react button:hover { background: var(--hover); filter: none; }
-.qr { display: flex; gap: 1px; padding-bottom: 6px; margin-bottom: 5px; border-bottom: 1px solid var(--line); }
-.qr button { width: 36px; height: 36px; padding: 0; font-size: 20px; transition: transform .12s; }
+.qr { display: flex; justify-content: space-between; padding-bottom: 6px; margin-bottom: 5px; border-bottom: 1px solid var(--line); }
+.qr button { width: 30px; height: 32px; padding: 0; font-size: 19px; transition: transform .12s; }
 .qr button:hover { transform: scale(1.22); }
 .qr button.on { background: var(--brand-soft); }
 .qr button svg { width: 18px; height: 18px; color: var(--muted); }
 .mi { width: 100%; justify-content: flex-start; gap: 11px; padding: 8px 10px; font-weight: 400; font-size: 14.5px; }
 .mi svg { width: 17px; height: 17px; color: var(--muted); }
 .mi.bad, .mi.bad svg { color: var(--bad); }
+@media (pointer: coarse) { .ch-react { width: 304px; } .qr button { width: 36px; height: 38px; } } /* no dedo, os alvos ficam maiores */
+
+/* dados da mensagem: quem viu, quem recebeu e quem falta */
+#msgWho { display: flex; flex-direction: column; gap: 14px; max-height: 50vh; overflow-y: auto; }
+#msgWho h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-size: 15px; }
+#msgWho h3 small { margin-left: auto; color: var(--muted); font-weight: 400; }
+#msgWho .tick { display: inline-flex; color: var(--muted); }
+#msgWho .tick.all { color: color-mix(in oklab, #2b86e9 75%, var(--text)); }
+#msgWho p { margin: 0; font-size: 14px; }
+.mw-p { display: flex; align-items: center; gap: 10px; padding: 4px 0; }
+.mw-p span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mw-q { margin: 0; overflow-wrap: anywhere; }
+.mw-q small { display: block; margin-top: 2px; }
 
 /* movimento do chat */
 .cm.enter { animation: msgin .28s cubic-bezier(.2, .9, .3, 1.15); transform-origin: left bottom; }

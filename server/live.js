@@ -31,6 +31,7 @@ function createLive({ onChange = () => {} } = {}) {
         conn.alive = true;
         let m;
         try { m = JSON.parse(data); } catch { return; }
+        if (m && m.t === 'ping') return conn.send({ t: 'pong' }); // a página confere se a conexão ainda está viva
         if (m && typeof m === 'object') onMessage(conn, m);
       });
       ws.on('error', () => {});

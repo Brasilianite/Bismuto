@@ -100,6 +100,9 @@ test('a rede inteira', async (t) => {
     const p = await bia.api('POST', 'posts', { text: 'ao vivo @ana' });
     await new Promise((r) => setTimeout(r, 100));
     assert.ok(got.some((e) => e.t === 'post' && e.id === p.id) && got.some((e) => e.t === 'notif' && e.kind === 'mention'));
+    ws.send('{"t":"ping"}');
+    await new Promise((r) => setTimeout(r, 60));
+    assert.ok(got.some((e) => e.t === 'pong'), 'a página confere se a conexão está viva');
     ws.close();
     const bad = new WebSocket(base.replace('http', 'ws') + '/ws', { headers: { Cookie: ana.cookie, Origin: 'https://ruim.example' } });
     await new Promise((r) => bad.once('error', r));
