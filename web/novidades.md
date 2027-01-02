@@ -1,5 +1,13 @@
 # Novidades do Bismuto
 
+## 1.0.22, 02/01/2027
+
+Quem troca de chave volta às conversas com uma confirmação só, e dá pra baixar os apps direto pela web.
+
+- **Destrancar conversas:** quando alguém troca de chave, quem administra o Bismuto confirma uma vez e a pessoa volta a todas as conversas em que já estava. Está no menu do perfil, em Administração e no aviso da conversa
+- **Baixar o app:** pelo navegador, tem botões de Windows e Android na tela de entrar, no menu da sua foto e em Ajustes, Conta. Levam sempre pra versão mais recente
+- **Rodapé:** os links da Brasilianite abrem direto, sem perguntar se você tem certeza
+
 ## 1.0.21, 02/01/2027
 
 Animação nova de carregar, link do Bismuto com imagem própria e o topo da conversa inteiro clicável.
