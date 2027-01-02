@@ -51,10 +51,13 @@ function createSocial({ site = () => '', db, media, live, preview = async () => 
   function people(me, ids) {
     return ids.map(userRow).filter(Boolean).map((u) => {
       const p = mini(u, me);
-      return { ...p, online: p.on !== 'offline', mood: p.on === 'offline' && u.id !== me ? '' : moodOf(u), blocked: blocked(me, u.id), banned: !!u.banned };
+      return { ...p, following: follows(me, u.id), online: p.on !== 'offline', mood: p.on === 'offline' && u.id !== me ? '' : moodOf(u), blocked: blocked(me, u.id), banned: !!u.banned };
     });
   }
   const count = (sql, ...a) => db.get(sql, ...a).n;
+  /** As escolhas da conta. `posts`, `social`, `chats` e `calls`: de quem a pessoa quer aviso. Só `posts` é conferido aqui; os outros, na tela. */
+  const PREFS = { dm: ['all', 'follow'], posts: ['all', 'follow', 'none'], social: ['all', 'follow', 'none'], chats: ['all', 'follow', 'none'], calls: ['all', 'follow', 'none'] };
+  const prefsOf = (u, change = {}) => { const was = parse(u.prefs, {}); return Object.fromEntries(Object.entries(PREFS).map(([k, ok]) => [k, [change?.[k], was[k]].find((v) => ok.includes(v)) || 'all'])); };
   function profile(u, me) {
     const mine = u.id === me;
     const wall = !mine && blocked(u.id, me); // quem me bloqueou: só o básico, sem dizer o motivo
@@ -74,7 +77,7 @@ function createSocial({ site = () => '', db, media, live, preview = async () => 
   }
   const badgeList = (u) => { const have = parse(u.badges, {}); return BADGES.filter((b) => have[b.id]).map((b) => ({ id: b.id, at: have[b.id] })); };
   function self(u) {
-    return { ...profile(u, u.id), email: u.email, prefs: { dm: 'all', ...parse(u.prefs, {}) }, unseen: unseen(u.id), presence: u.presence, gifs: hasGifs, site: site() };
+    return { ...profile(u, u.id), email: u.email, prefs: prefsOf(u), unseen: unseen(u.id), presence: u.presence, gifs: hasGifs, site: site() };
   }
   function person(handle, me) {
     const u = byHandle(handle);
@@ -240,6 +243,12 @@ function createSocial({ site = () => '', db, media, live, preview = async () => 
     if (parent) tell(parent.by, parent.parent ? 'reply' : 'comment');
     if (quote) tell(quote.by, 'quote');
     for (const u of mentionsOf(t, me, p)) tell(u, 'mention');
+    if (!parent) db.tx(() => {
+      for (const u of db.all('SELECT id, prefs FROM users WHERE banned = 0')) {
+        const { posts } = prefsOf(u);
+        if (posts !== 'none' && (posts === 'all' || follows(u.id, me)) && canSee(u.id, p)) tell(u.id, 'post');
+      }
+    });
     if (parent) bump(root.id);
     else live.each((dev) => { if (dev !== me && canSee(dev, p)) live.send(dev, { t: 'post', id, by: mini(userRow(me), dev), following: follows(dev, me) }); });
     if (quote) bump(quote.id);
@@ -264,6 +273,7 @@ function createSocial({ site = () => '', db, media, live, preview = async () => 
       }
     });
     const fresh = postRow(p.id);
+    if (audience === 'friends' && p.audience !== 'friends') for (const n of db.all("SELECT id, user FROM notifs WHERE post = ? AND kind = 'post'", p.id)) if (!canSee(n.user, fresh)) db.run('DELETE FROM notifs WHERE id = ?', n.id);
     for (const u of mentionsOf(t, me, fresh)) if (!before.includes(u)) notify(u, 'mention', me, { post: p.id });
     bump(p.id);
     return view(fresh, me);
@@ -450,24 +460,25 @@ function createSocial({ site = () => '', db, media, live, preview = async () => 
     if (!user || user === actor || (actor && apart(user, actor))) return;
     db.run('INSERT INTO notifs (user, kind, actor, post, story, extra, at) VALUES (?, ?, ?, ?, ?, ?, ?)', user, kind, actor, post, story, extra, now());
     const p = post && postRow(post);
-    live.send(user, { t: 'notif', kind, by: mini(userRow(actor), user), post, extra, text: p ? p.text.slice(0, 120) : '', cmt: !!p?.parent, unseen: unseen(user) });
+    live.send(user, { t: 'notif', kind, by: { ...mini(userRow(actor), user), following: follows(user, actor) }, post, extra, text: p ? p.text.slice(0, 120) : '', cmt: !!p?.parent, unseen: unseen(user) });
   }
-  /** Juntos por assunto: "Ana e mais 3 reagiram" é um aviso só. */
+  /** Juntos por assunto: "Ana e mais 3 reagiram" é um aviso só, e "Bia fez 4 publicações" também. */
   function notifs(me) {
-    const rows = db.all('SELECT * FROM notifs WHERE user = ? ORDER BY id DESC LIMIT 200', me);
+    const rows = db.all('SELECT * FROM notifs WHERE user = ? ORDER BY id DESC LIMIT 400', me);
     const groups = new Map();
     for (const n of rows) {
       const u = userRow(n.actor);
       if (!u || u.banned) continue;
       const together = ['react', 'repost', 'follow', 'story-react'].includes(n.kind);
-      const key = together ? `${n.kind}|${n.post || ''}|${n.story || ''}|${n.seen}` : 'n' + n.id;
+      const key = n.kind === 'post' ? `post|${n.actor}|${n.seen}` : together ? `${n.kind}|${n.post || ''}|${n.story || ''}|${n.seen}` : 'n' + n.id;
       let g = groups.get(key);
       if (!g) {
         const p = n.post && postRow(n.post);
-        g = { id: n.id, kind: n.kind, at: n.at, seen: !!n.seen, post: n.post, story: n.story, extra: n.extra, people: [], text: p ? p.text.slice(0, 160) : '', cmt: !!p?.parent, thumb: (p && parse(p.media, []).find((m) => m.type.startsWith('image/'))?.id) || '', back: false };
+        g = { id: n.id, kind: n.kind, at: n.at, seen: !!n.seen, post: n.post, story: n.story, extra: n.extra, people: [], n: 0, text: p ? p.text.slice(0, 160) : '', cmt: !!p?.parent, thumb: (p && parse(p.media, []).find((m) => m.type.startsWith('image/'))?.id) || '', back: false };
         if (n.kind === 'follow') g.back = follows(me, n.actor);
         groups.set(key, g);
       }
+      g.n++;
       if (!g.people.some((x) => x.id === u.id)) g.people.push(mini(u, me));
     }
     return { items: [...groups.values()].slice(0, 80), unseen: unseen(me) };
@@ -558,7 +569,7 @@ function createSocial({ site = () => '', db, media, live, preview = async () => 
     }
     if (b.presence !== undefined) { if (!PRESENCE.includes(b.presence)) throw fail(400, 'Status inválido'); set.presence = b.presence; }
     if (b.mood !== undefined) { set.mood = line(b.mood, 80); set.mood_until = b.moodHours > 0 ? now() + Math.min(168, Number(b.moodHours)) * HOUR : 0; }
-    if (b.prefs !== undefined) set.prefs = JSON.stringify({ dm: b.prefs?.dm === 'follow' ? 'follow' : 'all' });
+    if (b.prefs !== undefined) set.prefs = JSON.stringify(prefsOf(userRow(me), b.prefs));
     const old = [];
     db.tx(() => {
       for (const k of ['photo', 'cover']) if (b[k] !== undefined) { set[k] = b[k] ? media.use(me, [b[k]], 'image')[0].id : ''; if (u[k]) old.push(u[k]); }

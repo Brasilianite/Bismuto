@@ -37,11 +37,11 @@ const BzPages = (() => {
 
   // ---------- avisos ----------
   const SAY = {
-    react: (n) => (n.cmt ? 'reagiu ao seu comentário' : 'reagiu à sua publicação'), comment: () => 'comentou na sua publicação', reply: () => 'respondeu seu comentário', mention: () => 'marcou você', quote: () => 'citou sua publicação',
+    react: (n) => (n.cmt ? 'reagiu ao seu comentário' : 'reagiu à sua publicação'), comment: () => 'comentou na sua publicação', reply: () => 'respondeu seu comentário', post: (n) => (n.n > 1 ? `fez ${n.n} publicações` : 'publicou'), mention: () => 'marcou você', quote: () => 'citou sua publicação',
     repost: () => 'republicou você', follow: () => 'começou a seguir você', joined: () => 'entrou pelo seu convite', 'story-react': () => 'reagiu ao seu momento',
   };
   const MANY = { repost: 'republicaram você', follow: 'começaram a seguir você', 'story-react': 'reagiram ao seu momento' };
-  const ICON = { comment: I.comment, reply: I.comment, mention: I.user, quote: I.quote, repost: I.repost, follow: I.invite, joined: I.crystal };
+  const ICON = { post: I.edit, comment: I.comment, reply: I.comment, mention: I.user, quote: I.quote, repost: I.repost, follow: I.invite, joined: I.crystal };
   const phrase = (n) => (n.people && n.people.length > 1 && (n.kind === 'react' ? (n.cmt ? 'reagiram ao seu comentário' : 'reagiram à sua publicação') : MANY[n.kind])) || (SAY[n.kind] || (() => ''))(n);
   async function notifs(el) {
     el.innerHTML = head('Avisos') + '<div class="skel" style="height:300px"></div>';
@@ -58,7 +58,7 @@ const BzPages = (() => {
     const fresh = r.items.filter((n) => !n.seen);
     const old = r.items.filter((n) => n.seen);
     const ask2 = 'Notification' in window && Notification.permission === 'default' ? `<div class="card tipc"><span>${I.bell}</span><div class="b"><b>Quer saber na hora?</b><small class="muted">O navegador avisa quando você está em outra aba.</small></div><button type="button" class="small" data-allow>Ligar</button></div>` : '';
-    el.innerHTML = head('Avisos') + ask2 + (r.items.length ? `${fresh.length ? `<div class="card nlist"><h2>Novos</h2>${fresh.map(row).join('')}</div>` : ''}${old.length ? `<div class="card nlist">${fresh.length ? '<h2>Antes</h2>' : ''}${old.map(row).join('')}</div>` : ''}` : `<div class="card empty"><span class="big">${I.bell}</span><b>Nada novo</b><p>Reações, comentários e gente nova te seguindo aparecem aqui.</p></div>`);
+    el.innerHTML = head('Avisos') + ask2 + (r.items.length ? `${fresh.length ? `<div class="card nlist"><h2>Novos</h2>${fresh.map(row).join('')}</div>` : ''}${old.length ? `<div class="card nlist">${fresh.length ? '<h2>Antes</h2>' : ''}${old.map(row).join('')}</div>` : ''}` : `<div class="card empty"><span class="big">${I.bell}</span><b>Nada novo</b><p>Publicações, reações, comentários e gente nova te seguindo aparecem aqui.</p></div>`);
     BzMotion.arrive($$('.card', el));
     const al = $('[data-allow]', el);
     if (al) al.onclick = async () => { const p = await Notification.requestPermission(); al.closest('.card').remove(); if (p === 'granted') saveChip('Avisos ligados'); };

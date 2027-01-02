@@ -13,7 +13,7 @@ window.BzSounds = (() => {
     share: { label: 'Tela compartilhada', tone: 'brilho' },
     msg: { label: 'Mensagem recebida', tone: 'gota', incoming: true },
     sent: { label: 'Mensagem enviada', tone: 'sopro' },
-    notif: { label: 'Aviso novo', hint: 'reação, comentário, gente nova te seguindo', tone: 'brilho', incoming: true },
+    notif: { label: 'Aviso novo', hint: 'publicação, reação, comentário, gente nova te seguindo', tone: 'brilho', incoming: true },
     post: { label: 'Publicação no ar', tone: 'sobe' },
     like: { label: 'Reagir', hint: 'quando você reage a algo', tone: 'cristal' },
     badge: { label: 'Conquista nova', tone: 'conquista', incoming: true },

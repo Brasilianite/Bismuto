@@ -935,7 +935,7 @@ const BzChat = (() => {
     upsert(m);
     markRead();
     renderList(); badge(); renderDown();
-    if (m.from !== data.me && c.unread && (forMe || !isMuted(c)) && !(currentTab === 'chat' && cur === c.id && document.hasFocus())) {
+    if (m.from !== data.me && c.unread && (forMe || !isMuted(c)) && wants('chats', people[m.from]) && !(currentTab === 'chat' && cur === c.id && document.hasFocus())) {
       if (!m.call) BzSounds.play('msg');
       bz.chatNotify({ title: `${nameOf(m.from)}${c.type === 'dm' ? '' : ' em ' + c.name}`, body: preview(m), conv: c.id, silent: BzSounds.enabled('msg') });
     }
@@ -1984,6 +1984,7 @@ const BzChat = (() => {
     conv, nameOf, titleOf, personAv, can, fileUrl,
     get me() { return data && data.me; },
     get sid() { return data && data.sid; },
+    person: (id) => people[id],
     isMuted: (id) => !!conv(id) && isMuted(conv(id)),
     /** Registro na conversa, sem mexer no que a pessoa está escrevendo. */
     say: (id, text) => { queue = queue.then(() => deliver(id, { text, files: [], reply: null, call: true })); },

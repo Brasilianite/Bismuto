@@ -18,6 +18,8 @@ function savedConfig() {
 }
 let S = { me: null, cfg: savedConfig(), look: 'bismuto', season: '' };
 let currentTab = '';
+/** A pessoa quer aviso disto (`posts`, `social`, `chats` ou `calls`), vindo de `p`? */
+const wants = (what, p) => { const v = S.me?.prefs?.[what] || 'all'; return v === 'all' || (v === 'follow' && !!p?.following); };
 
 // ---------- ícones ----------
 const svg = (d, box = '0 0 24 24') => `<svg viewBox="${box}" aria-hidden="true">${d}</svg>`;

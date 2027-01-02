@@ -865,7 +865,7 @@ window.BzCall = (() => {
     if (!live && Date.now() - Date.parse(state.at) > 45000) return;
     seen.add(state.id);
     const c = Chat.conv(conv);
-    if (!c || Chat.isMuted(conv)) return;
+    if (!c || Chat.isMuted(conv) || !wants('calls', Chat.person(state.by))) return;
     const name = Chat.nameOf(state.by);
     bz.chatNotify({ title: `${name}${c.type === 'dm' ? ' está te chamando' : ` começou uma chamada em ${c.name}`}`, body: 'Toque pra abrir a conversa', conv, ringing: true, silent: BzSounds.enabled('ring') });
     stopRing();

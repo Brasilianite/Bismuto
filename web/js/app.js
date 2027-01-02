@@ -236,6 +236,7 @@ const BzApp = (() => {
     if (location.pathname === '/avisos' && document.hasFocus()) return void refresh();
     const what = `${ev.by.name} ${BzPages.phrase(ev)}`;
     const path = ev.post ? '/p/' + ev.post : ev.kind === 'story-react' ? '/avisos' : '/@' + ev.by.handle;
+    if (ev.kind !== 'post' && !wants('social', ev.by)) return; // fica só na lista de avisos
     BzSounds.play('notif');
     if (S.cfg.notify !== false && S.me.presence !== 'dnd' && document.visibilityState === 'visible' && document.hasFocus()) toast({ path, html: `${BzProfile.avatar(ev.by, 's')}<span class="b"><b>${esc(what)}</b>${ev.text ? `<small>${esc(ev.text)}</small>` : ''}</span>` });
     else bz.notify({ title: what, body: ev.text || '', icon: ev.by.photo || undefined, tag: 'n' + (ev.post || ev.by.id), path, silent: BzSounds.enabled('notif') });

@@ -301,7 +301,7 @@ function createServer(cfg = loadConfig(), { onRestart = () => process.exit(RESTA
       if (is('GET', 'users', '*')) return ok(social.profile(u, me));
       if (is('GET', 'users', '*', 'posts')) return ok(social.wall(u, me, url.searchParams.get('tab'), before));
       if (is('GET', 'users', '*', 'followers') || is('GET', 'users', '*', 'following')) return ok(social.followList(u, me, c));
-      if (is('POST', 'users', '*', 'follow')) { allow('follow', me, 120, 600); social.follow(me, u, body.on); return ok(social.profile(u, me)); }
+      if (is('POST', 'users', '*', 'follow')) { allow('follow', me, 120, 600); social.follow(me, u, body.on); chat.peopleChanged(u.id); return ok(social.profile(u, me)); }
       if (is('POST', 'users', '*', 'block')) { social.block(me, u, body.on); chat.blockChanged(me, u.id); chat.peopleChanged(u.id); return ok(social.profile(u, me)); }
       if (is('GET', 'users', '*', 'stories')) return ok({ by: social.mini(u, me), items: social.storyList(u, me) });
     }

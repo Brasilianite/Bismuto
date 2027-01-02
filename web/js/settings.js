@@ -22,7 +22,11 @@ const BzSettings = (() => {
       videos: ['Vídeos tocam sozinhos', 'autoplay reproduzir automático'],
     }],
     ['avisos', 'Avisos e sons', {
-      avisar: ['Me avisar', 'notificação notificações reações mensagens'],
+      avisar: ['Me avisar', 'notificação notificações ligar desligar tudo'],
+      publicacoes: ['Publicações novas', 'notificação posts publicou todos seguindo ninguém'],
+      papo: ['Conversas', 'notificação mensagens grupo todos seguindo ninguém'],
+      ligacoes: ['Ligações', 'notificação chamada toque todos seguindo ninguém'],
+      reacoes: ['Reações e comentários', 'notificação marcações seguidores todos seguindo ninguém'],
       navegador: ['Avisos do navegador', 'notificação permissão bloqueado', () => ['default', 'denied'].includes(web())],
       sons: ['Sons', 'volume toque ligação barulho silenciar'],
     }],
@@ -76,6 +80,8 @@ const BzSettings = (() => {
   const item = (id, hint, ctl = '', more = '') => `<div class="md-s" id="md-${id}"><div class="md-i"><span class="b"><b>${nameOf[tab][id][0]}</b>${hint ? `<small>${hint}</small>` : ''}</span>${ctl}</div>${more}</div>`;
   /** Uma chave: ela vem antes do nome, e a linha toda liga e desliga. */
   const sw = (id, key, hint, on, more = '') => `<div class="md-s" id="md-${id}"><label class="md-i md-sw"><input type="checkbox" class="sw" data-c="${key}" ${on ? 'checked' : ''} /><span class="b"><b>${nameOf[tab][id][0]}</b><small>${hint}</small></span></label>${more}</div>`;
+  /** De quem vem o aviso. A escolha é da conta, então vale em todos os aparelhos. */
+  const from = (id, key, hint) => item(id, hint, `<select data-pref="${key}" aria-label="${nameOf[tab][id][0]}">${[['all', 'De todo mundo'], ['follow', 'Só de quem eu sigo'], ['none', 'De ninguém']].map(([v, n]) => `<option value="${v}" ${(S.me.prefs[key] || 'all') === v ? 'selected' : ''}>${n}</option>`).join('')}</select>`);
   /** Amostra de um tema: as cores vêm dele mesmo, pelo data-theme. */
   const sample = (id) => `<i data-theme="${id}"><b></b><b></b><b></b></i>`;
   const BUBBLES = [['#f99bd1', 'Rosa'], ['#89e7e6', 'Turquesa'], ['#a9d943', 'Lima'], ['#f2c14e', 'Dourado'], ['#f28a5b', 'Coral'], ['#d8504f', 'Vermelho'], ['#8e6bd8', 'Roxo'], ['#3072c1', 'Azul'], ['#1f7a43', 'Verde'], ['#3a4156', 'Grafite']];
@@ -116,8 +122,12 @@ const BzSettings = (() => {
     },
     avisos: () => {
       const p = web();
-      return card('Avisos', sw('avisar', 'notify', 'Reações, comentários, gente nova e mensagens, com o Bismuto aberto', S.cfg.notify !== false)
-        + (p === 'default' ? item('navegador', 'Pra saber mesmo em outra aba', btn('allow', 'Ligar', '')) : p === 'denied' ? item('navegador', 'Estão bloqueados. Libere no cadeado do lado do endereço') : ''));
+      return card('Avisos', sw('avisar', 'notify', 'Desligado, este aparelho só mostra o cartão das ligações, sem som', S.cfg.notify !== false)
+        + (p === 'default' ? item('navegador', 'Pra saber mesmo em outra aba', btn('allow', 'Ligar', '')) : p === 'denied' ? item('navegador', 'Estão bloqueados. Libere no cadeado do lado do endereço') : ''))
+        + card('De quem você quer aviso', from('publicacoes', 'posts', 'Quando alguém publica')
+        + from('papo', 'chats', 'Mensagens. Pra calar uma conversa só, use o sino dela')
+        + from('ligacoes', 'calls', 'O toque e o cartão de quem está chamando')
+        + from('reacoes', 'social', 'E também quem te marca ou começa a te seguir. Tudo continua na tela Avisos'), { hint: 'Vale em todos os seus aparelhos, com o Bismuto aberto.' });
     },
     conversas: () => {
       const c = S.cfg;
@@ -370,6 +380,7 @@ const BzSettings = (() => {
       if (a === 'look') applyLook();
       if (b === 'mouse') $('#mouCor').classList.toggle('hidden', !e.target.checked || !matchMedia('(pointer: fine)').matches);
     }
+    if (e.target.dataset.pref) { try { BzApp.setMe(await api('PUT', 'me', { prefs: { [e.target.dataset.pref]: e.target.value } })); saveChip('Salvo'); } catch (x) { oops(x); show(tab); } }
     if (e.target.name === 'dm') { try { BzApp.setMe(await api('PUT', 'me', { prefs: { dm: e.target.value } })); saveChip('Salvo'); } catch (x) { oops(x); } }
   });
   page.addEventListener('click', async (e) => {

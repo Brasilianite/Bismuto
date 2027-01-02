@@ -120,6 +120,27 @@ test('a rede inteira', async (t) => {
     const bad = new WebSocket(base.replace('http', 'ws') + '/ws', { headers: { Cookie: ana.cookie, Origin: 'https://ruim.example' } });
     await new Promise((r) => bad.once('error', r));
   });
+  await t.test('publicação nova avisa quem quer', async () => {
+    const posts = async (c) => (await c.api('GET', 'notifs')).items.filter((x) => x.kind === 'post').map((x) => x.post);
+    assert.equal((await caio.api('GET', 'me')).prefs.posts, 'all', 'o padrão é todo mundo');
+    const a = await bia.api('POST', 'posts', { text: 'todo mundo fica sabendo' });
+    assert.equal((await posts(caio))[0], a.id, 'caio não segue bia e recebe');
+    assert.ok(!(await posts(bia)).includes(a.id), 'quem publicou não recebe');
+    const { prefs } = await caio.api('PUT', 'me', { prefs: { posts: 'follow' } });
+    assert.deepEqual([prefs.posts, prefs.dm, prefs.calls], ['follow', 'all', 'all'], 'mudar um não mexe nos outros');
+    const b = await bia.api('POST', 'posts', { text: 'essa caio não recebe' });
+    assert.ok(!(await posts(caio)).includes(b.id));
+    const c = await ana.api('POST', 'posts', { text: 'essa caio recebe, porque segue ana' });
+    assert.ok((await posts(caio)).includes(c.id));
+    await caio.api('PUT', 'me', { prefs: { posts: 'none' } });
+    const d = await ana.api('POST', 'posts', { text: 'nem essa' });
+    assert.ok(!(await posts(caio)).includes(d.id));
+    await caio.api('PUT', 'me', { prefs: { posts: 'xis' } });
+    assert.equal((await caio.api('GET', 'me')).prefs.posts, 'none', 'valor estranho não muda nada');
+    await caio.api('PUT', 'me', { prefs: { posts: 'all' } });
+    const e = await bia.api('POST', 'posts', { text: 'só pra amigos', audience: 'friends' });
+    assert.ok(!(await posts(caio)).includes(e.id), 'quem não pode ver não recebe');
+  });
   await t.test('arquivos', async () => {
     assert.equal((await ana.call('GET', '/media/' + pub.media[0].id)).status, 200);
     assert.equal((await client().call('GET', '/media/' + pub.media[0].id)).status, 401);
