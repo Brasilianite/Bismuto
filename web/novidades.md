@@ -1,5 +1,11 @@
 # Novidades do Bismuto
 
+## 1.0.25, 02/01/2027
+
+A conta de backup ganhou um selo do lado do de Admin.
+
+- **Selo Backuper:** aparece do lado do nome da conta que guarda a cópia de segurança, no perfil e em Administração. Só ela e quem administra veem
+
 ## 1.0.24, 02/01/2027
 
 Fechar um momento não faz mais ele pular pra esquerda da tela.
