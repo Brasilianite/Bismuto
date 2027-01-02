@@ -1,5 +1,15 @@
 # Novidades do Bismuto
 
+## 1.0.26, 02/01/2027
+
+Agora dá pra fixar e arquivar conversas, e o Bismuto não trava mais quando chegam várias mensagens de uma vez.
+
+- **Fixar conversas:** até 3 ficam no topo da lista. Segure a conversa ou, no computador, clique com o botão direito
+- **Arquivar conversas:** saem da lista, ficam em "Arquivadas" e não avisam de mensagem nova. Ligação ainda toca
+- **Sem travar:** quando chegavam quatro avisos ou mais em poucos segundos, a tela congelava e podia até fechar. Não acontece mais
+- **Botão de atualizar:** gira até terminar de carregar e para suave. Em "Seguindo", atualizar não troca mais pra "Para você"
+- **Reação de risada:** agora parece mesmo alguém chorando de rir
+
 ## 1.0.25, 02/01/2027
 
 A conta de backup ganhou um selo do lado do de Admin.
