@@ -1,5 +1,15 @@
 # Novidades do Bismuto
 
+## 1.0.16, 02/01/2027
+
+A chamada aguenta quando a internet de quem hospeda pisca, e as mensagens do grupo não param mais de chegar.
+
+- A **chamada não desmonta mais** quando a conexão com o Bismuto cai por um tempo ou ele reinicia: a voz continua e a lista se acerta sozinha
+- **Tela e câmera** se ajustam a quantas pessoas estão na chamada, pra não entupir a internet de quem mostra
+- As **mensagens voltam a aparecer sozinhas** na conversa aberta quando a conexão trava, com a animação de chegada
+- **Dados da mensagem**, no menu das suas mensagens em grupo: quem visualizou, quem recebeu e quem falta
+- O **menu da mensagem** ficou mais estreito e não passa da borda da janela
+
 ## 1.0.15, 02/01/2027
 
 A telinha da chamada agora vai pra onde você quiser, e a logo pula enquanto o Bismuto carrega.
