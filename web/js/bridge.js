@@ -68,6 +68,7 @@ const bz = (() => {
     safety: (c, id) => c.safety(id),
     search: (c, q) => c.search(q),
     typing: (c, conv) => c.api('POST', `convs/${conv}/typing`),
+    place: (c, conv, how) => c.api('POST', `convs/${conv}/place`, how),
     bell: (c, conv, on) => c.api('POST', `convs/${conv}/bell`, { on }),
     read: (c, conv, id) => c.api('POST', `convs/${conv}/read`, { id }),
     callJoin: (c, conv) => c.callJoin(conv),

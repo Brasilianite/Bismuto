@@ -33,6 +33,7 @@ const MAX_STICKER = 600 * 1024;
 const CALL_GRACE_MS = 45000; // o aparelho tenta religar em intervalos de até uns 20 s (web/js/live.js)
 const PERMS = ['post', 'edit', 'add', 'call', 'sticker', 'fx', 'pin']; // o que dá pra deixar só com os administradores
 const MAX_PINS = 3; // fixadas por conversa: a mais velha dá lugar
+const MAX_TOPS = 3; // conversas que cada pessoa fixa no topo da lista
 const MAX_CALL = 8; // cada um manda vídeo direto pra todos os outros
 
 const fail = (status, msg, code) => Object.assign(new Error(msg), { status, code });
@@ -254,7 +255,7 @@ function createChat({ dir, user, people, circle, blocked, mayWrite, boss = () =>
   function handOver(c) {
     if (!c.members.includes(c.by)) c.by = list(c.admins).find((d) => c.members.includes(d)) || c.members[0] || null;
     if (c.admins) c.admins = c.admins.filter((d) => d !== c.by && c.members.includes(d));
-    for (const d of Object.keys(c.bells || {})) if (!c.members.includes(d)) delete c.bells[d];
+    for (const mine of [c.bells, c.tops, c.shelves]) for (const d of Object.keys(mine || {})) if (!c.members.includes(d)) delete mine[d];
   }
   const isMember = (c, id) => c.members.includes(id);
   const since = (c, dev) => own(c.since || {}, dev) || { id: 0, e: 0 };
@@ -292,7 +293,7 @@ function createChat({ dir, user, people, circle, blocked, mayWrite, boss = () =>
     const from = since(c, me).id;
     const members = c.members;
     return {
-      id: c.id, type: c.type, by: c.by, at: c.at, meta: c.meta, members, reads, got: st.got[c.id] || {}, unread: unreadOf(c, me), bell: own(c.bells || {}, me) ?? null, pins: pinsOf(c, me), last: lastId(c.id) > from ? all.at(-1) : null, call: callView(c.id),
+      id: c.id, type: c.type, by: c.by, at: c.at, meta: c.meta, members, reads, got: st.got[c.id] || {}, unread: unreadOf(c, me), bell: own(c.bells || {}, me) ?? null, top: own(c.tops || {}, me) || 0, shelf: !!own(c.shelves || {}, me), pins: pinsOf(c, me), last: lastId(c.id) > from ? all.at(-1) : null, call: callView(c.id),
       hideOld: !!c.hideOld, quiet: !!c.quiet, ttl: c.ttl || 0, admins: c.admins || [], perms: c.perms || {}, stickers: c.stickers || null, fresh: c.hideOld ? members.filter((d) => isFresh(c, d)) : [],
       // de cada chave só vai o embrulho da própria pessoa, e quem mais tem um válido
       keys: c.keys.map((k) => ({ e: k.e, by: k.by, proof: k.proof, mine: validWrap(k, me) ? k.wraps[me] : null, holders: Object.keys(k.wraps).filter((d) => validWrap(k, d)) })),
@@ -357,7 +358,7 @@ function createChat({ dir, user, people, circle, blocked, mayWrite, boss = () =>
     return n;
   }
   function spread(c, from, kind) {
-    for (const dev of c.members) if (dev !== from && bell(c, dev)) news(dev, { kind, from, conv: c.id, group: c.type !== 'dm', n: kind === 'msg' ? unreadOf(c, dev) : 0 });
+    for (const dev of c.members) if (dev !== from && bell(c, dev) && (kind === 'call' || !own(c.shelves || {}, dev))) news(dev, { kind, from, conv: c.id, group: c.type !== 'dm', n: kind === 'msg' ? unreadOf(c, dev) : 0 });
   }
 
   // ---------- chamadas ----------
@@ -717,6 +718,22 @@ function createChat({ dir, user, people, circle, blocked, mayWrite, boss = () =>
       // POST /convs/:id/bell { on }  : avisar ou não desta conversa. Vale em todos os aparelhos da pessoa
       if (is('POST', 'convs', 'bell')) {
         (c.bells ||= {})[me] = !!body.on;
+        saveLater();
+        toDev(me, { t: 'conv' });
+        return json(res, 200, { ok: true });
+      }
+      // POST /convs/:id/place { top } ou { shelf }  : fixar no topo da lista ou arquivar, só pra própria pessoa
+      if (is('POST', 'convs', 'place')) {
+        const put = (key, v) => { if (v) (c[key] ||= {})[me] = v; else if (c[key]) delete c[key][me]; };
+        if (typeof body.top === 'boolean') {
+          const full = Object.values(st.convs).filter((x) => x !== c && isMember(x, me) && own(x.tops || {}, me)).length >= MAX_TOPS;
+          if (body.top && full) throw fail(400, `Dá pra fixar até ${MAX_TOPS} conversas. Desafixe uma pra pôr outra`);
+          put('tops', body.top && (own(c.tops || {}, me) || Date.now()));
+          if (body.top) put('shelves', false);
+        } else if (typeof body.shelf === 'boolean') {
+          put('shelves', body.shelf);
+          if (body.shelf) put('tops', false);
+        } else throw fail(400, 'Pedido inválido');
         saveLater();
         toDev(me, { t: 'conv' });
         return json(res, 200, { ok: true });

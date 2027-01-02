@@ -15,6 +15,7 @@ const BzChat = (() => {
     file: '<svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>',
     play: '<svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z" fill="currentColor"/></svg>',
     pause: '<svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="4"/></svg>',
+    box: '<svg viewBox="0 0 24 24"><rect x="3.500" y="4" width="17" height="4.500" rx="1.500"/><path d="M5 8.500V18a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8.500M10 12.500h4"/></svg>',
     bell: '<svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10 21h4"/></svg>',
     bellOff: '<svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10 21h4M3 3l18 18"/></svg>',
     info: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.500M12 7.500h.01"/></svg>',
@@ -62,6 +63,7 @@ const BzChat = (() => {
   const drafts = {};
   const typing = {}; // conversa -> { dev: até quando }
   const draft = (id = cur) => (drafts[id] ||= { text: '', files: [], reply: null, edit: null });
+  let shelf = false; // a lista está mostrando as arquivadas
   let muted = [];
   try { muted = JSON.parse(localStorage.getItem('bz.chatMute')) || []; } catch {}
   let loud = []; // grupos que já começam sem aviso e que a pessoa ligou
@@ -239,9 +241,13 @@ const BzChat = (() => {
     const words = BzEmojis.fold($('#chQ').value).split(/\s+/).filter(Boolean);
     const match = (s) => words.every((w) => BzEmojis.fold(s).includes(w));
     // conversa direta ainda vazia continua na parte de pessoas
-    const convs = data.convs.filter((c) => (c.type !== 'dm' || c.last || c.id === cur) && match(titleOf(c)))
-      .sort((a, b) => String(b.last?.at || b.at).localeCompare(String(a.last?.at || a.at)));
-    const talking = new Set(data.convs.filter((c) => c.type === 'dm' && (c.last || c.id === cur)).map(other));
+    const all = data.convs.filter((c) => c.type !== 'dm' || c.last || c.id === cur || c.top || c.shelf);
+    const away = all.filter((c) => c.shelf);
+    if (!away.length) shelf = false;
+    // as fixadas ficam no topo, na ordem em que foram fixadas; o resto, pela mensagem mais recente. A busca acha também as arquivadas
+    const convs = all.filter((c) => (words.length ? match(titleOf(c)) : c.shelf === shelf))
+      .sort((a, b) => !a.top - !b.top || a.top - b.top || String(b.last?.at || b.at).localeCompare(String(a.last?.at || a.at)));
+    const talking = new Set(data.convs.filter((c) => c.type === 'dm' && (c.last || c.id === cur || c.top || c.shelf)).map(other));
     const rest = data.people.filter((p) => p.id !== data.me && !p.banned && !p.blocked && !talking.has(p.id) && match(p.name)).sort((a, b) => (b.online || 0) - (a.online || 0) || a.name.localeCompare(b.name));
     const row = (c) => {
       const m = c.last;
@@ -249,7 +255,7 @@ const BzChat = (() => {
       const time = m ? (dayName(m.at) === 'Hoje' ? hour(m.at) : dayName(m.at) === 'Ontem' ? 'Ontem' : new Date(m.at).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })) : '';
       return `<button type="button" class="ch-row ${c.id === cur ? 'active' : ''} ${c.unread ? 'unread' : ''}" data-k="c${esc(c.id)}" data-conv="${esc(c.id)}" title="${esc(titleOf(c))}">${convAv(c)}
         <span class="b"><b>${esc(titleOf(c))}</b><span>${m ? esc(by) + previewHtml(m) : 'Nenhuma mensagem ainda'}</span></span>
-        <span class="e"><small>${time}</small><span class="st">${isMuted(c) ? `<i title="Silenciada">${IC.bellOff}</i>` : ''}${c.unread ? `<em class="${isMuted(c) && !c.mentions ? 'quiet' : ''}">${c.mentions ? '@' : ''}${c.unread}</em>` : ''}</span></span></button>`;
+        <span class="e"><small>${time}</small><span class="st">${c.top ? `<i title="Fixada">${IC.pin}</i>` : ''}${c.shelf && words.length ? `<i title="Arquivada">${IC.box}</i>` : ''}${isMuted(c) ? `<i title="Silenciada">${IC.bellOff}</i>` : ''}${c.unread ? `<em class="${isQuiet(c) && !c.mentions ? 'quiet' : ''}">${c.mentions ? '@' : ''}${c.unread}</em>` : ''}</span></span></button>`;
     };
     const person = (p) => {
       const s = BzProfile.status(p);
@@ -258,8 +264,12 @@ const BzChat = (() => {
     const hit = (m) => `<button type="button" class="ch-row" data-hit="${m.id}" data-in="${esc(m.conv)}">${personAv(m.from)}<span class="b"><b>${esc(nameOf(m.from))}</b><span>${esc(snippet(m, words))}</span></span><span class="e"><small>${new Date(m.at).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}</small></span></button>`;
     // quem recebeu mensagem sobe até o topo. Enquanto a pessoa busca, troca direto
     const put = words.length || S.cfg.chat.animations === false ? BzMotion.html : BzMotion.list;
-    put($('#chList'), (convs.map(row).join('') || (words.length ? '' : `<div class="ch-start"><span class="big">${IC.chat}</span><b>Suas conversas aparecem aqui</b><p>Chame alguém pelo perfil ou monte um grupo. Tudo é cifrado de ponta a ponta.</p><button type="button" data-newg>${IC.hand}Criar grupo</button></div>`))
-      + (rest.length ? `<h4>Pessoas</h4>${rest.map(person).join('')}` : '')
+    const news = away.filter((c) => c.unread).length;
+    const shelfRow = words.length || !away.length ? '' : shelf
+      ? `<button type="button" class="ch-row ch-shelf" data-k="shelf" data-shelf title="Voltar pras conversas"><span class="ic">${IC.back}</span><span class="b"><b>Arquivadas</b></span></button>`
+      : `<button type="button" class="ch-row ch-shelf" data-k="shelf" data-shelf title="Ver as arquivadas"><span class="ic">${IC.box}</span><span class="b"><b>Arquivadas</b></span><span class="e"><span class="st">${news ? `<em class="${away.some((c) => c.mentions) ? '' : 'quiet'}" title="${plural(news, 'conversa', 'conversas')} com mensagem nova">${news}</em>` : `<small>${away.length}</small>`}</span></span></button>`;
+    put($('#chList'), shelfRow + (convs.map(row).join('') || (words.length || away.length ? '' : `<div class="ch-start"><span class="big">${IC.chat}</span><b>Suas conversas aparecem aqui</b><p>Chame alguém pelo perfil ou monte um grupo. Tudo é cifrado de ponta a ponta.</p><button type="button" data-newg>${IC.hand}Criar grupo</button></div>`))
+      + (rest.length && !shelf ? `<h4>Pessoas</h4>${rest.map(person).join('')}` : '')
       + (found && words.length ? `<h4>Mensagens</h4>${found.map(hit).join('') || '<div class="muted">Nenhuma mensagem com isso</div>'}` : ''));
   }
   function snippet(m, words) {
@@ -286,6 +296,8 @@ const BzChat = (() => {
   }
   $('#chQ').addEventListener('input', runSearch);
   $('#chList').addEventListener('click', async (e) => {
+    if (Date.now() - heldAt < 500) return; // soltou depois de segurar
+    if (e.target.closest('[data-shelf]')) { shelf = !shelf; renderList(); $('#chList').scrollTop = 0; return; }
     if (e.target.closest('[data-newg]')) return groupDialog(null);
     const b = e.target.closest('.ch-row');
     if (!b) return;
@@ -293,6 +305,51 @@ const BzChat = (() => {
     if (b.dataset.hit) return open(b.dataset.in, Number(b.dataset.hit));
     startDm(b.dataset.dm);
   });
+  // segurar a conversa, ou clicar com o botão direito: fixar, arquivar e silenciar
+  let heldAt = 0;
+  {
+    const el = $('#chList');
+    let hold = null;
+    const drop = () => { if (!hold) return; clearTimeout(hold.t); hold.b.classList.remove('held'); hold = null; };
+    const rowAt = (e) => e.target.closest('.ch-row[data-conv]');
+    const show = (id) => { const c = conv(id); const b = $(`.ch-row[data-conv="${id}"]`, el); if (c && b) menu(b, placeItems(c)); };
+    el.addEventListener('pointerdown', (e) => {
+      drop();
+      const b = rowAt(e);
+      if (!b || e.pointerType === 'mouse') return;
+      const h = (hold = { b, id: b.dataset.conv, x: e.clientX, y: e.clientY, on: false });
+      h.t = setTimeout(() => { h.on = true; b.classList.add('held'); navigator.vibrate?.(12); }, 420);
+    });
+    el.addEventListener('pointermove', (e) => { if (hold && !hold.on && Math.hypot(e.clientX - hold.x, e.clientY - hold.y) > 10) drop(); });
+    el.addEventListener('pointercancel', drop);
+    el.addEventListener('scroll', drop, { passive: true });
+    el.addEventListener('pointerup', () => { const h = hold; drop(); if (h && h.on) { heldAt = Date.now(); setTimeout(() => show(h.id)); } });
+    el.addEventListener('contextmenu', (e) => {
+      const b = rowAt(e);
+      if (!b) return;
+      e.preventDefault();
+      if (e.pointerType === 'mouse' || (!e.pointerType && !hold)) show(b.dataset.conv);
+    });
+  }
+  const placeItems = (c) => [
+    { icon: IC.pin, label: c.top ? 'Desafixar do topo' : 'Fixar no topo', run: () => place(c.id, { top: !c.top }) },
+    { icon: IC.box, label: c.shelf ? 'Tirar das arquivadas' : 'Arquivar', hint: c.shelf ? '' : 'Sai da lista e não avisa de mensagem nova', run: () => place(c.id, { shelf: !c.shelf }) },
+    { icon: isMuted(c) ? IC.bell : IC.bellOff, label: isMuted(c) ? 'Voltar a avisar' : 'Silenciar os avisos', run: () => toggleMute(c.id) },
+  ];
+  /** Fixa no topo ou arquiva. Fica na conta, então vale em todos os aparelhos. */
+  async function place(id, how) {
+    const c = conv(id);
+    if (!c) return;
+    const was = { top: c.top, shelf: c.shelf };
+    if (how.top && data.convs.filter((x) => x.top && x.id !== id).length >= 3) return saveChip('Dá pra fixar até 3 conversas. Desafixe uma pra pôr outra', 'err', 4000);
+    Object.assign(c, how.top !== undefined ? { top: how.top ? Date.now() : 0, shelf: how.top ? false : c.shelf } : { shelf: how.shelf, top: how.shelf ? 0 : c.top });
+    const draw = () => { renderList(); badge(); if (info) renderInfo(); };
+    draw();
+    try {
+      await op('place', id, how);
+      saveChip(how.top !== undefined ? (how.top ? 'Fixada no topo' : 'Desafixada') : how.shelf ? 'Arquivada' : 'De volta nas conversas');
+    } catch (e) { Object.assign(conv(id) || {}, was); draw(); oops(e); }
+  }
   /** Conversa nova com alguém. Se a chave da pessoa mudou, confirma antes: sem conversa ainda, o aviso não teria onde aparecer. */
   async function newDm(dev) {
     if (!dmWith(dev) && people[dev] && people[dev].key === 'changed') {
@@ -313,6 +370,8 @@ const BzChat = (() => {
 
   // o sino fica no servidor, pra valer também com o Bismuto fechado. Antes ele ficava em cada aparelho: `muted` e `loud` são o que sobrou disso
   const isMuted = (c) => (typeof c.bell === 'boolean' ? !c.bell : muted.includes(c.id) || (!!c.quiet && !loud.includes(c.id)));
+  /** Mensagem nova aqui não chama a atenção. Chamada em conversa arquivada toca, e menção avisa. */
+  const isQuiet = (c) => isMuted(c) || c.shelf;
   function moveBells() {
     if (!muted.length && !loud.length) return;
     for (const c of data.convs) if (typeof c.bell !== 'boolean' && (muted.includes(c.id) || loud.includes(c.id))) bz.chat('bell', c.id, !isMuted(c));
@@ -321,7 +380,7 @@ const BzChat = (() => {
     for (const k of ['bz.chatLoud', 'bz.chatMute']) localStorage.removeItem(k);
   }
   function badge() {
-    const n = data ? data.convs.reduce((t, c) => t + (isMuted(c) ? c.mentions : c.unread), 0) : 0;
+    const n = data ? data.convs.reduce((t, c) => t + (isQuiet(c) ? c.mentions : c.unread), 0) : 0;
     setBadge('chat', n);
   }
 
@@ -480,7 +539,8 @@ const BzChat = (() => {
       <label class="inline sw-row"><input type="checkbox" class="sw" data-g="quiet" ${c.quiet ? 'checked' : ''} /> <span>Começar com os avisos desligados<small>quem quiser liga os seus, e menção avisa sempre</small></span></label>
       <label>Mensagens temporárias <select data-g="ttl">${(TTL.some(([v]) => v === c.ttl) ? TTL : [...TTL, [c.ttl, ttlName(c.ttl)]]).map(([v, n]) => `<option value="${v}" ${v === c.ttl ? 'selected' : ''}>${v ? 'Somem depois de ' + n : 'Não somem'}</option>`).join('')}</select><small class="muted">Vale pras enviadas daqui pra frente. Elas e os anexos se apagam pra todo mundo e no servidor.</small></label>`;
   }
-  const muteRow = (c) => infoRow('mute', isMuted(c) ? IC.bellOff : IC.bell, isMuted(c) ? 'Voltar a avisar' : 'Silenciar os avisos');
+  const placeRows = (c) => infoRow('top', IC.pin, c.top ? 'Desafixar do topo' : 'Fixar no topo') + infoRow('shelf', IC.box, c.shelf ? 'Tirar das arquivadas' : 'Arquivar');
+  const muteRow = (c) => placeRows(c) + infoRow('mute', isMuted(c) ? IC.bellOff : IC.bell, isMuted(c) ? 'Voltar a avisar' : 'Silenciar os avisos');
   function personInfo(dev, c) {
     const p = people[dev];
     const mine = dev === data.me;
@@ -565,6 +625,7 @@ const BzChat = (() => {
     if (dev) {
       const dm = dmWith(dev);
       if (what === 'mute') return dm && toggleMute(dm.id);
+      if (what === 'top' || what === 'shelf') return dm && place(dm.id, { [what]: !dm[what] });
       if (what === 'safe') return dm && safetyDialog(dm.id);
       try { id = dm ? dm.id : await newDm(dev); if (!id) return; if (!dm) await refresh(); } catch (x) { return oops(x); }
       if (info) info = {};
@@ -572,6 +633,7 @@ const BzChat = (() => {
       if (what === 'dm') return ta.focus();
     }
     if (what === 'mute') return toggleMute(id);
+    if (what === 'top' || what === 'shelf') return place(id, { [what]: !c[what] });
     if (what === 'safe') return safetyDialog(id);
     if (what === 'voice' || what === 'video') BzCall.join(id, { cam: what === 'video' });
   });
@@ -1069,7 +1131,7 @@ const BzChat = (() => {
     upsert(m);
     markRead();
     renderList(); badge(); renderDown();
-    if (m.from !== data.me && c.unread && (forMe || !isMuted(c)) && wants('chats', people[m.from]) && !(currentTab === 'chat' && cur === c.id && document.hasFocus())) {
+    if (m.from !== data.me && c.unread && (forMe || !isQuiet(c)) && wants('chats', people[m.from]) && !(currentTab === 'chat' && cur === c.id && document.hasFocus())) {
       if (!m.call) BzSounds.play('msg');
       bz.chatNotify({ title: `${nameOf(m.from)}${c.type === 'dm' ? '' : ' em ' + c.name}`, body: preview(m), conv: c.id, silent: BzSounds.enabled('msg') });
     }

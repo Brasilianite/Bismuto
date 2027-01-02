@@ -32,6 +32,13 @@
 .ch-row { width: 100%; display: flex; align-items: center; justify-content: flex-start; gap: 11px; padding: 9px 8px; background: transparent; color: var(--text); text-align: left; font-weight: 400; border-radius: 12px; }
 .ch-row:hover { background: var(--hover); filter: none; }
 .ch-row.active { background: var(--brand-soft); }
+.ch-row { transition: transform .16s, background .16s; }
+.ch-row.held { transform: scale(.97); background: var(--hover); }
+.ch-row.ch-shelf { padding-block: 6px; color: var(--text-2); }
+.ch-shelf .ic { display: grid; place-items: center; width: 46px; height: 30px; flex-shrink: 0; }
+.ch-shelf .ic svg { width: 21px; height: 21px; }
+.ch-row.ch-shelf .b b { font-weight: 400; }
+.icons .ch-shelf .ic { width: 38px; }
 .ch-row .b, .ch-head .b { flex: 1; min-width: 0; }
 .ch-row .b b, .ch-row .b span, .ch-head .b b, .ch-head .b span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ch-row .b b { font-size: 14px; font-weight: 700; }
@@ -695,12 +702,12 @@ fieldset.bare { display: contents; }
 .ct-s svg { width: 20px; height: 20px; flex-shrink: 0; color: var(--lima); }
 .cl-tray p { margin: 0; padding: 6px; font-size: 13.5px; color: var(--muted); text-align: center; }
 .cl-grid { position: relative; }
-.cl-fly { position: absolute; left: var(--x); bottom: 14%; z-index: 5; pointer-events: none; font-size: 40px; line-height: 1; animation: fly 2.7s ease-out both; }
+.cl-fly { position: absolute; left: var(--x); bottom: 14%; z-index: 5; pointer-events: none; font-size: 40px; line-height: 1; animation: clfly 2.7s ease-out both; }
 .cl-fly.t img { display: block; width: 88px; height: 88px; object-fit: contain; }
 .cl-fly.s { left: 50%; bottom: auto; top: 12px; display: flex; align-items: center; gap: 7px; max-width: calc(100% - 16px); padding: 7px 13px; border-radius: 99px; background: var(--lima); color: #10131b; font-size: 13.5px; line-height: 1.3; animation: said 2.7s ease-out both; }
 .cl-fly.s svg { width: 18px; height: 18px; flex-shrink: 0; }
 .cl-fly.s span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@keyframes fly { 0% { opacity: 0; transform: translate(-50%, 24px) scale(.5); } 14% { opacity: 1; transform: translate(-50%, 0) scale(1.15) rotate(var(--r)); } 70% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -110px) rotate(calc(var(--r) * -1)); } }
+@keyframes clfly { 0% { opacity: 0; transform: translate(-50%, 24px) scale(.5); } 14% { opacity: 1; transform: translate(-50%, 0) scale(1.15) rotate(var(--r)); } 70% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -110px) rotate(calc(var(--r) * -1)); } }
 @keyframes said { 0% { opacity: 0; transform: translate(-50%, -10px); } 10%, 82% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; transform: translate(-50%, -6px); } }
 .call.small #clBar { gap: 5px; }
 .call.small .cl-tray { bottom: 58px; max-height: calc(100% - 66px); }

@@ -90,6 +90,28 @@ test('fixar: só quem pode, até três, e apagar a mensagem desafixa', async (t)
   assert.equal(f.fwd, true);
 });
 
+test('fixar e arquivar conversas: só pra quem fez, e até três no topo', async (t) => {
+  const { ana, bia } = await crowd(t);
+  const [a, b] = await Promise.all([open(ana), open(bia)]);
+  for (const x of [a, b]) await x.start();
+  await a.overview();
+  const ids = [];
+  for (const name of ['um', 'dois', 'três', 'quatro']) ids.push(await a.create({ type: 'group', members: [bia.me.id], meta: { name } }));
+  const at = async (x, id) => { const c = (await x.overview()).convs.find((g) => g.id === id); return [!!c.top, c.shelf]; };
+  const place = (c, id, how) => c.api('POST', `convs/${id}/place`, how);
+  for (const id of ids.slice(0, 3)) await place(a, id, { top: true });
+  await place(a, ids[0], { top: true }); // de novo não conta duas vezes
+  await assert.rejects(place(a, ids[3], { top: true }), /até 3/);
+  assert.deepEqual([await at(a, ids[0]), await at(b, ids[0])], [[true, false], [false, false]]);
+  await place(a, ids[0], { shelf: true }); // arquivar tira do topo e abre uma vaga
+  assert.deepEqual(await at(a, ids[0]), [false, true]);
+  await place(a, ids[3], { top: true });
+  await place(a, ids[3], { top: false });
+  await place(a, ids[0], { top: true }); // fixar tira das arquivadas
+  assert.deepEqual([await at(a, ids[0]), await at(a, ids[3])], [[true, false], [false, false]]);
+  await assert.rejects(place(a, ids[0], {}));
+});
+
 test('avisos com o Bismuto fechado', async (t) => {
   const got = [];
   let answer = 201;
@@ -125,6 +147,20 @@ test('avisos com o Bismuto fechado', async (t) => {
   await new Promise((ok) => setTimeout(ok, 150));
   assert.equal(got.length, 1);
   await bia.api('PUT', 'me', { prefs: { posts: 'all' } });
+  // conversa arquivada não avisa de mensagem nova
+  await ana.api('POST', 'users/bia/follow', { on: true });
+  const [a, b] = await Promise.all([open(ana), open(bia)]);
+  for (const x of [a, b]) await x.start();
+  await a.know(bia.me.id);
+  const dm = await a.create({ type: 'dm', members: [bia.me.id] });
+  await a.overview();
+  await a.send(dm, { text: 'oi' });
+  await until(() => got.length === 2);
+  assert.equal(unseal(got[1].body).tag, dm);
+  await b.api('POST', `convs/${dm}/place`, { shelf: true });
+  await a.send(dm, { text: 'de novo' });
+  await new Promise((ok) => setTimeout(ok, 150));
+  assert.equal(got.length, 2);
   answer = 410; // desligaram no aparelho: esquece dele
   await ana.api('POST', 'posts', { text: 'mais uma' });
   await until(() => !app.db.get('SELECT 1 FROM pushes'));

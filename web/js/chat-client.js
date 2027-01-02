@@ -536,7 +536,7 @@ class ChatClient {
         }
       }
       return {
-        id: c.id, type: c.type, ...meta, name, stickers, by: c.by, admins: c.admins || [], perms: c.perms || {}, hideOld: c.hideOld, quiet: c.quiet, bell: c.bell, ttl: c.ttl, at: c.at, members: c.members, reads: c.reads, got: c.got || {}, unread: c.unread, mentions, call: c.call,
+        id: c.id, type: c.type, ...meta, name, stickers, by: c.by, admins: c.admins || [], perms: c.perms || {}, hideOld: c.hideOld, quiet: c.quiet, bell: c.bell, top: c.top || 0, shelf: !!c.shelf, ttl: c.ttl, at: c.at, members: c.members, reads: c.reads, got: c.got || {}, unread: c.unread, mentions, call: c.call,
         last: c.last && this.message(c.last, false),
         pins: (c.pins || []).map((m) => this.message(m, false)),
         locked: !!last && !mine,
