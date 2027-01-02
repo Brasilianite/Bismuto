@@ -1,5 +1,12 @@
 # Novidades do Bismuto
 
+## 1.0.18, 02/01/2027
+
+Perfis que ficavam carregando pra sempre voltaram a abrir, e o grupo conta quem chegou e quem saiu.
+
+- **Perfis que não abriam:** o de quem é seguido por alguém que você segue ficava carregando pra sempre. Agora abre na hora
+- **Avisos no grupo:** a conversa mostra quem entrou, quem saiu, quem foi tirado e quem virou ou deixou de ser admin. Eles não tocam som nem contam como mensagem nova
+
 ## 1.0.17, 02/01/2027
 
 As conversas ficaram mais fáceis de usar com o dedo, e o Para você mostra primeiro o que é mais novo.
