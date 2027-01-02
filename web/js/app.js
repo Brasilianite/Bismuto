@@ -103,7 +103,14 @@ const BzApp = (() => {
   const shape = (el) => el.innerHTML.replace(/<time[^>]*>[^<]*/g, '');
   /** Busca a tela de novo sem apagar a que está aberta: a nova é montada escondida e entra pronta. `quiet`: ninguém pediu. */
   async function refresh({ quiet = false } = {}) {
-    if (currentTab === 'feed') return quiet ? undefined : spin($('#page-feed'), BzFeed.reload);
+    if (currentTab === 'feed') {
+      const feed = $('#page-feed');
+      if (quiet || feed.going) return;
+      feed.going = true;
+      const land = spin(feed);
+      try { await BzFeed.reload(); } finally { feed.going = false; land(feed); }
+      return;
+    }
     const old = view;
     if (old.classList.contains('hidden')) return;
     if (old.going) { old.more = !quiet || old.more; return; } // chegou outra coisa no meio: busca de novo ao acabar
@@ -112,23 +119,38 @@ const BzApp = (() => {
     const el = blank(currentTab);
     Object.assign(el, { key: old.key, draw: old.draw, at: Date.now() });
     let ok = false;
-    await spin(old, async () => { try { ok = await old.draw(el, old); } catch (e) { console.error('[tela]', e); } });
+    const land = quiet ? () => {} : spin(old);
+    try { ok = await old.draw(el, old); } catch (e) { console.error('[tela]', e); }
     old.going = false;
     if (old.more) { old.more = false; setTimeout(() => refresh()); }
     const at = kept.indexOf(old);
     if (ok === false && !quiet && old === view) saveChip('Não consegui atualizar agora', 'err');
-    if (ok === false || at < 0 || (quiet && ((old === view && inUse(old)) || shape(el) === shape(old)))) return el.remove();
+    if (ok === false || at < 0 || (quiet && ((old === view && inUse(old)) || shape(el) === shape(old)))) { land(old); return el.remove(); }
     // as fotos e os vídeos que continuam iguais são os mesmos de antes: não piscam
     const had = $$('img, video', old).map((n) => [n.outerHTML, n]);
     for (const n of $$('img, video', el)) { const i = had.findIndex(([h]) => h === n.outerHTML); if (i >= 0) n.replaceWith(had.splice(i, 1)[0][1]); }
     kept[at] = el;
     if (old === view) { old.removeAttribute('id'); el.id = 'page-view'; view = el; el.className = old.className; }
     old.remove();
+    land(el);
   }
-  async function spin(el, fn) {
-    const b = $$('[data-refresh]', el);
-    for (const x of b) { x.classList.add('going'); x.disabled = true; }
-    try { await Promise.all([fn(), new Promise((r) => setTimeout(r, b.length ? 450 : 0))]); } finally { for (const x of b) { x.classList.remove('going'); x.disabled = false; } }
+  /** O botão de atualizar gira, sem clique, enquanto busca. Devolve quem para ele: a volta termina freando, sem pular, mesmo se a tela (e o botão) já for outra. */
+  function spin(el) {
+    const LAP = 700;
+    const lock = (root, yes) => { for (const b of $$('[data-refresh]', root)) { b.classList.toggle('going', yes); b.setAttribute('aria-busy', yes); } };
+    const arrows = (root) => $$('[data-refresh] svg', root);
+    lock(el, true);
+    const going = BzMotion.on() ? arrows(el).map((a) => a.animate({ rotate: ['0deg', '360deg'] }, { duration: LAP, iterations: Infinity })) : [];
+    return (now) => {
+      if (!going.length) return lock(now, false);
+      lock(now, true);
+      const from = ((going[0].currentTime || 0) % LAP) / LAP * 360;
+      for (const a of going) a.cancel();
+      const to = from > 200 ? 720 : 360;
+      // a curva começa na velocidade do giro
+      const ends = arrows(now).map((a) => a.animate({ rotate: [`${from}deg`, `${to}deg`] }, { duration: ((to - from) / 360) * LAP * 2, easing: 'cubic-bezier(.3, .6, .4, 1)' }).finished.catch(() => {}));
+      Promise.all(ends).then(() => lock(now, false));
+    };
   }
   /** O endereço da tela aberta mudou sem trocar de tela. */
   function moved() { if (!view.classList.contains('hidden')) view.key = here(); nav(); }
@@ -195,7 +217,7 @@ const BzApp = (() => {
   document.addEventListener('click', (e) => {
     const t = e.target;
     if (t.closest('[data-pub]')) return void BzPosts.write();
-    if (t.closest('[data-refresh]')) return void refresh();
+    if (t.closest('[data-refresh]')) return t.closest('.going') ? undefined : void refresh();
     if (t.closest('[data-pres]')) return void BzPeople.presence(t.closest('[data-pres]'));
     if (t.closest('[data-back]')) return void (history.length > 1 && history.state && was ? history.back() : go('/'));
     const mm = t.closest('[data-memenu]');
@@ -219,7 +241,8 @@ const BzApp = (() => {
     b.innerHTML = html || `<span class="b"><b>${esc(t)}</b>${body ? `<small>${esc(body)}</small>` : ''}</span>`;
     const box = $('#toasts');
     box.append(b);
-    while (box.childElementCount > 3) BzMotion.remove(box.firstElementChild);
+    // de uma lista pronta, e não "enquanto tiver mais de 3": quem sai deixa o espaço dele fechando, e a conta nunca baixaria
+    for (const old of $$('.toast:not(.bye)', box).slice(0, -3)) BzMotion.remove(old);
     BzMotion.enter(b);
     const end = () => { b.classList.add('bye'); setTimeout(() => b.remove(), 240); };
     const tm = setTimeout(end, 5000);

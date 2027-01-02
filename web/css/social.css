@@ -743,10 +743,9 @@ body[data-page="config"] .right { display: none; }
 #cfgFoot2 { display: none; }
 #vols { margin-top: 10px; }
 :is(#vols, #md-fxvol) .snd-vol span { flex: 0 1 200px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* atualizar: gira enquanto busca */
 .p-head .again { margin: 0 0 0 auto; }
 .seg .again { flex: 0 0 40px; min-height: 0; border-radius: 50%; }
-.again.going svg { animation: spin .8s linear infinite; }
+.again.going { pointer-events: none; }
 @media (max-width: 900px) {
   #page-config { display: flex; }
   .cfg-side { position: static; max-height: none; align-self: stretch; margin-bottom: 16px; }

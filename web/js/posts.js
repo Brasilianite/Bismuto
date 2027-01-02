@@ -620,7 +620,7 @@ const BzFeed = (() => {
       <div class="seg wide" role="tablist"><button type="button" role="tab" data-tab="foryou">Para você</button><button type="button" role="tab" data-tab="following">Seguindo</button>${BzPages.again}</div>
       <button type="button" class="fresh small hidden" id="fresh"></button><div class="list" id="feedList"></div><div class="feed-end" id="feedEnd"></div>`;
     BzPosts.composer($('#feedNew'), { slot: 'main', onDone: (p) => { saveChip('Publicado'); add(p); } });
-    $('.seg', el).onclick = (e) => { const b = e.target.closest('[data-tab]'); if (b) tab(b.dataset.tab); };
+    $('.seg', el).onclick = (e) => { const b = e.target.closest('.seg [data-tab]'); if (b) tab(b.dataset.tab); };
     $('#fresh').onclick = () => { window.scrollTo({ top: 0, behavior: 'smooth' }); load(true); };
     more.observe($('#feedEnd'));
   }
