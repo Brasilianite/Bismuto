@@ -241,6 +241,7 @@ html[data-dark] .savechip:not(.err) { border-color: var(--line-2); background: v
 .spin { width: 20px; height: 20px; border-radius: 50%; border: 2.5px solid color-mix(in srgb, currentColor 25%, transparent); border-top-color: currentColor; animation: spin .8s linear infinite; }
 @keyframes spin { to { rotate: 360deg; } }
 .skel { border-radius: 16px; background: var(--panel-3); animation: skel 1.3s ease-in-out infinite, later .3s step-end; } /* o que chega rápido nem mostra o cinza */
+.spin.later { animation: spin .8s linear infinite, later .3s step-end; }
 @keyframes later { from { visibility: hidden; } }
 @keyframes skel { 50% { opacity: .45; } }
 /* entradas de uso geral: `translate` e `scale` somam com o transform que a peça já tiver */

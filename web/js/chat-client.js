@@ -481,7 +481,7 @@ class ChatClient {
   async send(conv, { text, files, reply, mentions, call, gif, cid, when }, onProgress) {
     const parts = [];
     for (const f of files || []) {
-      if (!f.up) f.up = await this.upload(f, (p) => onProgress && onProgress(f.name, p));
+      if (!f.up) f.up = await this.upload(f, (p) => onProgress && !f.sticker && onProgress(f.name, p));
       parts.push({ ...f.up, name: String(f.name).slice(-160), size: f.size, type: f.type, w: f.w || 0, h: f.h || 0, dur: f.dur || 0, voice: !!f.voice, ...(f.sticker ? { sticker: true } : {}) });
     }
     cid ||= hex(16);

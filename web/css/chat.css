@@ -69,7 +69,7 @@
 .cm { display: flex; align-items: flex-start; gap: 10px; margin-top: 12px; border-radius: 12px; }
 .cm.cont { margin-top: 3px; }
 .cm.mine { flex-direction: row-reverse; }
-.avgap { width: 34px; flex-shrink: 0; }
+.avgap { width: 44px; flex-shrink: 0; }
 .cm .bw { min-width: 0; max-width: min(72%, 620px); display: flex; flex-direction: column; align-items: flex-start; }
 .cm.mine .bw { align-items: flex-end; }
 .bb { max-width: 100%; padding: 8px 12px 6px; border-radius: 14px; background: var(--panel-2); display: flex; flex-direction: column; gap: 5px; font-size: 14.5px; }
@@ -404,6 +404,21 @@ html:has(> .bzcast), html:has(> .bzcall) { scrollbar-gutter: auto; }
 .mw-q { margin: 0; overflow-wrap: anywhere; }
 .mw-q small { display: block; margin-top: 2px; }
 
+/* no dedo não tem setinha: segurar abre as opções e arrastar responde */
+@media (hover: none), (pointer: coarse), (max-width: 760px) { .cm-menu { display: none; } }
+@media (hover: none), (pointer: coarse) {
+  .cm { touch-action: pan-y; }
+  .cm, .cm .tx, .cm .tx * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+}
+.cm { position: relative; transition: transform .2s cubic-bezier(.2, .8, .2, 1); }
+.cm.pulling { transition: none; }
+.cm .bb { transition: transform .18s; }
+.cm.held .bb { transform: scale(.97); }
+.cm-pull { position: absolute; top: 50%; left: -46px; display: grid; place-items: center; width: 34px; height: 34px; margin-top: -17px; border-radius: 50%; background: var(--panel-2); color: var(--muted); transition: background .15s, color .15s, transform .15s; }
+.cm.mine .cm-pull { left: auto; right: -46px; }
+.cm-pull svg { width: 18px; height: 18px; }
+.cm-pull.on { background: var(--brand); color: var(--bg); transform: scale(1.12); }
+
 /* movimento do chat */
 .cm.enter { animation: msgin .28s cubic-bezier(.2, .9, .3, 1.15); transform-origin: left bottom; }
 .cm.mine.enter { animation-name: msgout; transform-origin: right bottom; }
@@ -482,13 +497,14 @@ body[data-page="chat"] .main { padding: 20px 0; }
 .ch-head .b b { font-size: 17px; font-weight: 700; }
 .ch-head .b span { font-size: 13.5px; }
 .ch-back { display: none; }
-#page-chat .ch-who { background: none; }
+#page-chat .ch-who { flex-shrink: 0; padding: 0; background: none; border-radius: 50%; }
 #page-chat .ch-who:hover { filter: none; }
 .ch-iacts button { border-radius: 16px; }
 .ch-iacts button svg { color: var(--brand-text); }
 .ring-in .small { flex-shrink: 0; white-space: nowrap; }
 .ch-none { gap: 6px; font-size: 16px; text-align: center; }
 .ch-none .big, .ch-off .big { display: grid; place-items: center; width: 76px; height: 76px; border-radius: 50%; background: var(--brand-soft); color: var(--brand-text); }
+#page-chat .ch-none button { min-height: 40px; margin-top: 8px; }
 .ch-none .big svg, .ch-off .big svg { width: 36px; height: 36px; }
 .ch-off { background: var(--panel); }
 .ch-off .empty { max-width: 440px; }
@@ -565,8 +581,9 @@ body[data-page="chat"] .main { padding: 20px 0; }
   #chForm .ch-ib { width: 34px; }
   /* escrevendo: some o que não cabe, sobra espaço pro texto */
   #chForm:has(textarea:not(:placeholder-shown)) :is(#chGif, #chMic) { display: none; }
-  .ch-info, .info-in .ch-info { position: fixed; inset: var(--bar) 0 0; width: 100%; z-index: 30; border: 0; }
-  .cm-menu { opacity: .8; }
+  .ch-info, .info-in .ch-info { position: fixed; inset: var(--bar) 0 0; width: 100%; z-index: 30; border: 0; animation: infofull .24s cubic-bezier(.2, .8, .2, 1); }
+  @keyframes infofull { from { transform: translateX(100%); } } /* cobre a tela toda: transparente, piscaria com a conversa por baixo */
+  .ch-info header { padding-top: calc(10px + env(safe-area-inset-top)); }
   .call.docked { flex-basis: 55%; }
   .call.small { right: 10px; bottom: 82px; width: 210px; height: 230px; }
   #clBar { gap: 8px; }
@@ -587,6 +604,11 @@ body[data-page="chat"] .main { padding: 20px 0; }
 .stks img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .stks .add { display: grid; place-items: center; border: 2px dashed var(--line-2); color: var(--text-2); }
 .stks .add svg { width: 24px; height: 24px; }
+.stk-w { position: relative; display: grid; }
+.stks .stk-x { position: absolute; top: -4px; right: -4px; display: grid; place-items: center; width: 24px; height: 24px; aspect-ratio: auto; padding: 0; border: 1px solid var(--line-2); border-radius: 50%; background: var(--panel); color: var(--text-2); }
+.stks .stk-x::after { content: ''; position: absolute; inset: -6px; } /* alvo maior que o desenho, pro dedo */
+.stks .stk-x:is(:hover, :focus-visible) { background: var(--bad); color: #fff; }
+.stk-x svg { width: 13px; height: 13px; }
 .stk-big { display: grid; place-items: center; height: 200px; }
 .stk-big img { max-width: 100%; max-height: 200px; min-height: 0; object-fit: contain; }
 .foot .ghost.bad { color: var(--bad); margin-right: auto; }

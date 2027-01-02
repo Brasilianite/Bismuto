@@ -73,6 +73,9 @@ test('grupos', async (t) => {
     await b.send(id, { text: 'agora sim' });
     await b.group(id, { add: [davi.me.id] });
     assert.equal((await conv(d)).stickers.length, 1); // quem entra vê os stickers
+    await a.stickers(id, { add: [sticker('da Ana')] });
+    await b.stickers(id, { remove: [(await conv(b)).stickers.find((x) => x.name === 'da Ana').id] }); // administradora tira o dos outros
+    assert.equal((await conv(d)).stickers.length, 1);
     await a.group(id, { admins: [bia.me.id, caio.me.id] });
     await no(b.group(id, { remove: [ana.me.id] }));
     await no(b.group(id, { remove: [caio.me.id] }));
