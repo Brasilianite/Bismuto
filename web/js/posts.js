@@ -556,6 +556,11 @@ const BzPosts = (() => {
   // ---------- tempo real ----------
   bz.on('live', (ev) => {
     if (ev.t === 'gone-post') return gone(ev.id);
+    if (ev.t === 'poll') { // alguém votou
+      const p = all.get(ev.id);
+      if (p && p.poll) { p.poll = ev.poll; redrawPoll(p); }
+      return;
+    }
     if (ev.t !== 'count') return;
     const p = all.get(ev.id);
     if (!p) return;

@@ -64,6 +64,21 @@ test('a rede inteira', async (t) => {
     assert.equal((await bia.api('GET', `posts/${p.id}/view`)).poll.opts[0].n, null, 'resultado só depois de votar');
     assert.equal((await bia.api('POST', `posts/${p.id}/vote`, { opt: 1 })).opts[1].n, 1);
     assert.equal((await bia.api('POST', `posts/${p.id}/vote`, { opt: 0 })).total, 1);
+    // o voto chega na hora pra quem está olhando, sem entregar o resultado a quem não votou
+    const polls = [];
+    const watch = async (c) => {
+      const ws = new WebSocket(base.replace('http', 'ws') + '/ws', { headers: { Cookie: c.cookie, Origin: base } });
+      const got = new Promise((ok) => ws.on('message', (d) => { const m = JSON.parse(d); if (m.t === 'oi') polls.push(1); if (m.t === 'poll') ok(m); }));
+      await new Promise((ok, err) => { ws.on('open', ok); ws.on('error', err); });
+      return { ws, got };
+    };
+    const [a, c] = [await watch(bia), await watch(caio)];
+    while (polls.length < 2) await new Promise((ok) => setTimeout(ok, 10));
+    await ana.api('POST', `posts/${p.id}/vote`, { opt: 1 });
+    const [toBia, toCaio] = await Promise.all([a.got, c.got]);
+    assert.deepEqual([toBia.id, toBia.poll.total, toBia.poll.mine, toBia.poll.opts.map((o) => o.n)], [p.id, 2, 0, [1, 1]]);
+    assert.deepEqual([toCaio.poll.total, toCaio.poll.mine, toCaio.poll.opts.map((o) => o.n)], [2, null, [null, null]]);
+    a.ws.close(); c.ws.close();
   });
   await t.test('momentos', async () => {
     await bia.api('POST', 'stories', { text: 'agora', bg: 'lima', media: await upload(bia) });

@@ -330,6 +330,8 @@ function createSocial({ site = () => '', db, media, live, preview = async () => 
     if (poll.ends <= now()) throw fail(410, 'A enquete já acabou');
     if (!Number.isInteger(opt) || !poll.opts[opt]) throw fail(400, 'Opção inválida');
     db.run('INSERT INTO votes (post, user, opt) VALUES (?, ?, ?) ON CONFLICT (post, user) DO UPDATE SET opt = excluded.opt', p.id, me, opt);
+    // quem está com a enquete na tela vê o voto entrar. Cada um recebe a sua visão: o resultado só vai pra quem já votou
+    live.each((dev) => { if (canSee(dev, p)) live.send(dev, { t: 'poll', id: p.id, poll: pollView(p, dev) }); });
     return pollView(p, me);
   }
 
