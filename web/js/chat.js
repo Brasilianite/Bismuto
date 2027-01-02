@@ -319,7 +319,7 @@ const BzChat = (() => {
     } else sub = `${plural(c.members.length, 'pessoa', 'pessoas')}: ${c.members.map((m) => (m === data.me ? 'você' : nameOf(m).split(' ')[0])).join(', ')}`;
     if (c.ttl) sub = `Mensagens somem em ${ttlName(c.ttl)}. ${sub}`;
     // o botão do grupo vem primeiro: assim os outros ficam no mesmo lugar em qualquer conversa
-    $('#chHead').innerHTML = `<button type="button" class="ch-ib ch-back" data-h="back" title="Voltar pras conversas" aria-label="Voltar pras conversas">${IC.back}</button><button type="button" class="ch-who" data-h="info" title="${c.type === 'dm' ? 'Ver perfil e opções' : 'Ver o grupo e opções'}" aria-label="${c.type === 'dm' ? 'Ver perfil e opções' : 'Ver o grupo e opções'}">${convAv(c)}</button><div class="b"><b>${esc(titleOf(c))}</b><span title="${esc(sub)}">${esc(sub)}</span></div>
+    $('#chHead').innerHTML = `<button type="button" class="ch-ib ch-back" data-h="back" title="Voltar pras conversas" aria-label="Voltar pras conversas">${IC.back}</button><button type="button" class="ch-who" data-h="info" title="${c.type === 'dm' ? 'Ver perfil e opções' : 'Ver o grupo e opções'}">${convAv(c)}<span class="b"><b>${esc(titleOf(c))}</b><span title="${esc(sub)}">${esc(sub)}</span></span></button>
       ${c.type !== 'dm' ? `<button type="button" class="ch-ib" data-h="group" title="Configurações do grupo" aria-label="Configurações do grupo">${IC.gear}</button>` : ''}
       ${c.call ? `<button type="button" class="small${inCall(c) ? ' ghost' : ''}" data-h="call">${inCall(c) ? 'Na chamada' : 'Entrar na chamada'} (${c.call.people.length})</button>` : !can(c, 'call') ? '' : `<button type="button" class="ch-ib" data-h="call" title="Chamada de voz, câmera e tela"><svg viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></svg></button>`}
       <button type="button" class="ch-ib" data-h="safe" title="Códigos de segurança"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></button>
@@ -502,7 +502,7 @@ const BzChat = (() => {
     } catch (x) { oops(x); }
     await refresh().catch(() => {});
   });
-  infoBox.addEventListener('keydown', (e) => { if (e.key === 'Escape') { info = null; renderInfo(); $('.ch-who')?.focus(); } });
+  infoBox.addEventListener('keydown', (e) => { if (e.key === 'Escape') { info = null; renderInfo(); $('#chHead .ch-who')?.focus(); } });
 
   // ---------- quem ainda não consegue ler ----------
   function renderWarn() {

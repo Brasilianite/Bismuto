@@ -25,7 +25,7 @@ const gifs = require('./gifs');
 const VERSION = require('../package.json').version;
 const RESTART = 75; // quem ligou o servidor (iniciar.js) liga de novo quando ele sai com este código
 const WEB = path.join(ROOT, 'web');
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg', '.wasm': 'application/wasm', '.txt': 'text/plain; charset=utf-8', '.md': 'text/markdown; charset=utf-8' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg', '.wasm': 'application/wasm', '.txt': 'text/plain; charset=utf-8', '.md': 'text/markdown; charset=utf-8' };
 const fail = (status, msg, code) => Object.assign(new Error(msg), { status, code });
 
 function json(res, status, data) {
@@ -154,13 +154,26 @@ function createServer(cfg = loadConfig(), { onRestart = () => process.exit(RESTA
     if (!etags.has(key)) etags.set(key, '"' + crypto.createHash('sha1').update(fs.readFileSync(full)).digest('base64url') + '"');
     const tag = etags.get(key);
     const ext = path.extname(full);
-    const headers = { ...PAGE_HEADERS, ETag: tag, 'Cache-Control': /\.(woff2|png|ico|mp3|wasm)$/.test(ext) ? 'public, max-age=86400' : 'no-cache', 'Content-Type': TYPES[ext] || 'application/octet-stream' };
+    const headers = { ...PAGE_HEADERS, ETag: tag, 'Cache-Control': /\.(woff2|png|jpg|ico|mp3|wasm)$/.test(ext) ? 'public, max-age=86400' : 'no-cache', 'Content-Type': TYPES[ext] || 'application/octet-stream' };
     if (secure(req)) headers['Strict-Transport-Security'] = 'max-age=31536000';
     if (req.headers['if-none-match'] && req.headers['if-none-match'].replace(/^W\//, '') === tag) { res.writeHead(304, headers); res.end(); return true; }
     res.writeHead(200, { ...headers, 'Content-Length': st.size });
     if (req.method === 'HEAD') res.end();
     else fs.createReadStream(full).pipe(res);
     return true;
+  }
+
+  /** A página. Quem monta o cartão de um link (WhatsApp, Discord...) só aceita a foto com o endereço inteiro. */
+  function home(req, res) {
+    const base = originOf(req);
+    let html = fs.readFileSync(path.join(WEB, 'index.html'), 'utf8');
+    if (/^https?:\/\/[\w.:[\]-]+$/.test(base)) html = html.replace('property="og:image" content="/', () => `property="og:image" content="${base}/`);
+    const tag = '"' + crypto.createHash('sha1').update(html).digest('base64url') + '"';
+    const headers = { ...PAGE_HEADERS, ETag: tag, 'Cache-Control': 'no-cache', 'Content-Type': TYPES['.html'] };
+    if (secure(req)) headers['Strict-Transport-Security'] = 'max-age=31536000';
+    if (req.headers['if-none-match'] && req.headers['if-none-match'].replace(/^W\//, '') === tag) { res.writeHead(304, headers); return res.end(); }
+    res.writeHead(200, { ...headers, 'Content-Length': Buffer.byteLength(html) });
+    res.end(req.method === 'HEAD' ? undefined : html);
   }
 
   // ---------- API ----------
@@ -368,9 +381,10 @@ function createServer(cfg = loadConfig(), { onRestart = () => process.exit(RESTA
         return await media.send(req, res, url.pathname.slice(7));
       }
       const rel = decodeURIComponent(url.pathname).replace(/^\/+/, '');
+      if (rel === 'index.html') return home(req, res);
       if (rel && !rel.includes('\0') && file(req, res, rel)) return;
       if (/\.\w{2,5}$/.test(rel) && !rel.startsWith('@')) throw fail(404, 'Arquivo não encontrado');
-      file(req, res, 'index.html');
+      home(req, res);
     } catch (e) {
       if (!e.status) console.error('[servidor]', req.method, req.url.split('?')[0], e);
       if (res.headersSent) return res.destroy();

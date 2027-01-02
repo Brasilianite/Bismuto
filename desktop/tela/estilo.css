@@ -43,8 +43,20 @@ body:not(.falha, .abrindo) .logo i { display: none; }
 @keyframes pulo { 0% { transform: translateY(0) scale(1, 1); animation-timing-function: ease-out; } 16% { transform: translateY(0) scale(1.12, .84); animation-timing-function: cubic-bezier(.2, .7, .4, 1); } 46% { transform: translateY(-46px) scale(.97, 1.05); animation-timing-function: cubic-bezier(.6, 0, .8, .4); } 76% { transform: translateY(0) scale(1.1, .88); animation-timing-function: ease-out; } 100% { transform: translateY(0) scale(1, 1); } }
 /* o giro fica separado do pulo: junto, o navegador ia até 180 e voltava */
 @keyframes volta { 0%, 14% { rotate: 0deg; animation-timing-function: cubic-bezier(.35, .1, .65, .9); } 76%, 100% { rotate: 360deg; } }
-.abrindo .logo img, .abrindo .logo img.pulo { animation: pulo 1.05s infinite, volta 1.05s infinite; } /* carregando: pula sem parar */
-@media (prefers-reduced-motion: reduce) { .logo img, .abrindo .logo img, .abrindo .logo img.pulo, .logo i { animation: none; } }
+/* carregando: a logo flutua, um brilho passa pelo cristal e sobem lascas. Igual ao site (web/css/social.css).
+   O logo.png daqui tem margem: com 140 o desenho fica do tamanho do de lá, que usa 116 */
+.abrindo .logo img, .abrindo .logo img.pulo { width: 140px; height: 140px; margin: -4px; object-fit: contain; animation: flutua 2.4s ease-in-out infinite; }
+.abrindo .logo i, .abrindo .logo::before { content: ''; position: absolute; inset: auto; width: 13px; height: 21px; border: 0; border-radius: 0; opacity: 0; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); background: var(--c); animation: lasca 2.4s ease-out infinite backwards; }
+.abrindo .logo i:nth-child(1) { z-index: 1; inset: 0; margin: auto; width: 116px; height: 116px; opacity: 1; clip-path: polygon(53.5% 1%, 66% 18.5%, 66% 37%, 67.5% 36.5%, 65.7% 43%, 74% 41%, 64.5% 55.5%, 57% 55.5%, 50% 61%, 47.5% 69.5%, 37% 66.5%, 33.5% 69%, 30% 58%, 22.5% 37%, 32% 42%, 31.5% 40%, 33.5% 18.5%); background: linear-gradient(115deg, transparent 41%, rgb(255 255 255 / .75) 50%, transparent 59%) 0 0 / 300% 100% no-repeat; animation: flutua 2.4s ease-in-out infinite, brilha 2.4s ease-in-out infinite; }
+.abrindo .logo i:nth-child(2) { --c: var(--brand-text); --x: -26px; left: 22%; top: 52%; }
+.abrindo .logo i:nth-child(3) { --c: var(--lima); --x: 30px; left: 70%; top: 50%; animation-delay: .8s; }
+.abrindo .logo::before { --c: var(--oliva); --x: -14px; left: 30%; top: 34%; animation-delay: 1.6s; }
+.abrindo .logo::after { content: ''; position: absolute; left: 24%; right: 24%; bottom: -14px; height: 8px; border-radius: 50%; background: var(--brand-text); animation: sombra 2.4s ease-in-out infinite; }
+@keyframes flutua { 0%, 100% { transform: translateY(3px) rotate(-2deg); } 50% { transform: translateY(-11px) rotate(2deg); } }
+@keyframes brilha { 0%, 8% { background-position: 100% 0; } 78%, 100% { background-position: 0 0; } }
+@keyframes lasca { 0% { opacity: 0; transform: translate(0, 8px) scale(.2); } 20%, 55% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--x), -74px) scale(1) rotate(150deg); } }
+@keyframes sombra { 0%, 100% { opacity: .3; transform: scaleX(1); } 50% { opacity: .14; transform: scaleX(.72); } }
+@media (prefers-reduced-motion: reduce) { .logo img, .abrindo .logo img, .abrindo .logo img.pulo, .logo i, .abrindo .logo i:nth-child(n), .abrindo .logo::before, .abrindo .logo::after { animation: none; } }
 #ultimo { width: 100%; padding: 4px 18px; border: 1px solid var(--line); border-radius: 20px; background: var(--panel); text-align: left; }
 .srv { display: flex; gap: 14px; padding: 12px 0; }
 .srv > div { min-width: 0; display: flex; flex-direction: column; }

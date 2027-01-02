@@ -21,7 +21,7 @@ try { cfg = loadConfig(); } catch (e) { console.error(e.message); process.exit(1
 if (!cfg.firebase.apiKey || !cfg.firebase.authDomain) { console.error('Preencha o Firebase no bismuto.config.json primeiro, como explica o README.'); process.exit(1); }
 
 const web = ['css/base.css', 'css/social.css', 'vendor/firebase.js', ...['themes', 'motion', 'logo-fun', 'profile', 'emojis', 'ui', 'sounds', 'snow', 'auth'].map((f) => `js/${f}.js`), ...fs.readdirSync(path.join(ROOT, 'web', 'fonts')).map((f) => 'fonts/' + f),
-  ...fs.readdirSync(path.join(ROOT, 'web', 'images')).filter((f) => /^(logo|arte)-|^logo\.png$|\.ico$/.test(f)).map((f) => 'images/' + f)];
+  ...fs.readdirSync(path.join(ROOT, 'web', 'images')).filter((f) => /^(logo|arte)-|^logo\.png$|^cartao\.jpg$|\.ico$/.test(f)).map((f) => 'images/' + f)];
 fs.rmSync(out, { recursive: true, force: true });
 for (const f of web) { fs.mkdirSync(path.dirname(path.join(out, f)), { recursive: true }); fs.copyFileSync(path.join(ROOT, 'web', f), path.join(out, f)); }
 /** A identidade do servidor, só lendo. null se ele ainda não ligou com o ponto de encontro. */
@@ -32,7 +32,9 @@ function identity() {
   try { const me = JSON.parse(db.prepare("SELECT v FROM settings WHERE k = 'ponto'").get()?.v || 'null'); return me?.doc ? me : null; } catch { return null; } finally { db.close(); }
 }
 const me = identity();
-fs.copyFileSync(path.join(ROOT, 'conta', 'criar-conta.html'), path.join(out, me ? 'criar-conta.html' : 'index.html'));
+let signup = fs.readFileSync(path.join(ROOT, 'conta', 'criar-conta.html'), 'utf8');
+if (/^https:/.test(cfg.signupUrl)) signup = signup.replace('property="og:image" content="/', () => `property="og:image" content="${new URL(cfg.signupUrl).origin}/`); // o cartão do link pede o endereço inteiro
+fs.writeFileSync(path.join(out, me ? 'criar-conta.html' : 'index.html'), signup);
 const page = { site: true, ready: true, firebase: cfg.firebase, emulator: cfg.emulator, download: 'https://github.com/Brasilianite/Bismuto/releases/latest' };
 fs.writeFileSync(path.join(out, 'conta.js'), `BzLogo.bind('[data-logo]');\nBzAuth.show(${JSON.stringify(page).replace(/</g, '\\u003c')});\n`);
 const emu = cfg.emulator ? ` http://${cfg.emulator}` : '';
