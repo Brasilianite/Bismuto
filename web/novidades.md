@@ -1,5 +1,14 @@
 # Novidades do Bismuto
 
+## 1.0.19, 02/01/2027
+
+Os links ficaram mais espertos e mais seguros, e abrir um comentário mostra a conversa inteira.
+
+- **Links sem https:** escreveu só o endereço, como `brasilianite.pages.dev`, ele já vira link nas conversas, nas publicações e na bio
+- **Aviso antes de sair:** tocar num link que leva pra fora do Bismuto pergunta se você tem certeza e mostra pra onde ele vai de verdade
+- **Comentários:** abrir um comentário mostra a publicação com todos os outros, já na altura dele e com ele marcado
+- **Site de criar conta:** agora vem nas cores padrão do Bismuto
+
 ## 1.0.18, 02/01/2027
 
 Perfis que ficavam carregando pra sempre voltaram a abrir, e o grupo conta quem chegou e quem saiu.

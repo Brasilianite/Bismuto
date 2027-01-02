@@ -1,13 +1,16 @@
-Perfis que ficavam carregando pra sempre voltaram a abrir, e o grupo conta quem chegou e quem saiu.
+Os links ficaram mais espertos e mais seguros, e abrir um comentário mostra a conversa inteira.
 
 ## O que mudou
 
-- **Perfis que não abriam:** o de quem é seguido por alguém que você segue ficava carregando pra sempre. Agora abre na hora
-- **Avisos no grupo:** a conversa mostra quem entrou, quem saiu, quem foi tirado e quem virou ou deixou de ser admin. Eles não tocam som nem contam como mensagem nova
+- **Links sem https:** escreveu só o endereço, como `brasilianite.pages.dev`, ele já vira link nas conversas, nas publicações e na bio
+- **Aviso antes de sair:** tocar num link que leva pra fora do Bismuto pergunta se você tem certeza e mostra pra onde ele vai de verdade
+- **Comentários:** abrir um comentário mostra a publicação com todos os outros, já na altura dele e com ele marcado
+- **Site de criar conta:** agora vem nas cores padrão do Bismuto
 
 ## Pra quem hospeda
 
-- Atualize o servidor em Administração pra tudo isso valer, e peça pra todo mundo reabrir o Bismuto: o app que ficou aberto na versão antiga não entende os avisos novos
+- Atualize o servidor em Administração pra tudo isso valer
+- Quem usa o endereço fixo do Cloudflare Pages precisa publicar o site de novo, com `npm run conta -- publicar`, pra ele pegar as cores novas
 
 ## Como instalar
 
@@ -15,13 +18,13 @@ Quem já tem o app recebe o aviso e atualiza por ele. Pra instalar do zero:
 
 No Windows:
 
-1. Baixe o **Bismuto-Setup-1.0.18.exe**, aqui embaixo em Assets.
+1. Baixe o **Bismuto-Setup-1.0.19.exe**, aqui embaixo em Assets.
 2. Abra o arquivo. O Windows pode mostrar um aviso azul, porque o instalador ainda não tem assinatura digital: clique em **Mais informações** e em **Executar assim mesmo**.
 3. Quando o app abrir, cole o link de convite que te mandaram. É por ele que você cria a sua conta.
 
 No Android:
 
-1. Baixe o **Bismuto-1.0.18.apk** pelo celular e abra o arquivo.
+1. Baixe o **Bismuto-1.0.19.apk** pelo celular e abra o arquivo.
 2. Se o Android perguntar, deixe o navegador instalar apps.
 3. Cole o endereço do Bismuto ou o link de convite.
 
