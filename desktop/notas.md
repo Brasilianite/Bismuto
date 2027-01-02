@@ -1,10 +1,10 @@
-Publicação nova agora avisa todo mundo, e você escolhe de quem quer receber cada aviso.
+Animação nova de carregar, link do Bismuto com imagem própria e o topo da conversa inteiro clicável.
 
 ## O que mudou
 
-- **Publicações novas:** quando alguém publica, você fica sabendo na hora. Várias da mesma pessoa viram um aviso só na tela Avisos
-- **De quem você quer aviso:** em Ajustes, Avisos e sons, escolha entre todo mundo, só quem você segue ou ninguém. Vale separado pra publicações, conversas, ligações e reações
-- **Em todos os aparelhos:** a escolha fica na sua conta. O botão Me avisar continua desligando só o aparelho em que você está
+- **Carregando:** a logo agora flutua, com um brilho passando pelo cristal e lascas subindo
+- **Link do Bismuto:** quem recebe o link vê a logo inteira em cima do fundo de cristais, em vez do ícone cortado
+- **Topo da conversa:** tocar no nome ou na lista de pessoas também abre as configurações do grupo ou o perfil
 
 ## Pra quem hospeda
 
@@ -16,13 +16,13 @@ Quem já tem o app recebe o aviso e atualiza por ele. Pra instalar do zero:
 
 No Windows:
 
-1. Baixe o **Bismuto-Setup-1.0.20.exe**, aqui embaixo em Assets.
+1. Baixe o **Bismuto-Setup-1.0.21.exe**, aqui embaixo em Assets.
 2. Abra o arquivo. O Windows pode mostrar um aviso azul, porque o instalador ainda não tem assinatura digital: clique em **Mais informações** e em **Executar assim mesmo**.
 3. Quando o app abrir, cole o link de convite que te mandaram. É por ele que você cria a sua conta.
 
 No Android:
 
-1. Baixe o **Bismuto-1.0.20.apk** pelo celular e abra o arquivo.
+1. Baixe o **Bismuto-1.0.21.apk** pelo celular e abra o arquivo.
 2. Se o Android perguntar, deixe o navegador instalar apps.
 3. Cole o endereço do Bismuto ou o link de convite.
 

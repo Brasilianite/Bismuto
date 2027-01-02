@@ -1,5 +1,13 @@
 # Novidades do Bismuto
 
+## 1.0.21, 02/01/2027
+
+Animação nova de carregar, link do Bismuto com imagem própria e o topo da conversa inteiro clicável.
+
+- **Carregando:** a logo agora flutua, com um brilho passando pelo cristal e lascas subindo
+- **Link do Bismuto:** quem recebe o link vê a logo inteira em cima do fundo de cristais, em vez do ícone cortado
+- **Topo da conversa:** tocar no nome ou na lista de pessoas também abre as configurações do grupo ou o perfil
+
 ## 1.0.20, 02/01/2027
 
 Publicação nova agora avisa todo mundo, e você escolhe de quem quer receber cada aviso.
