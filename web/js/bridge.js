@@ -56,6 +56,7 @@ const bz = (() => {
     send: (c, id, body) => c.send(id, body, (name, pct) => emit('chat-ev', { t: 'progress', name, pct })),
     edit: (c, id, conv, body) => c.edit(id, conv, body),
     del: (c, id) => c.del(id),
+    pin: (c, id, on) => c.pin(id, on),
     react: (c, id, conv, e) => c.react(id, conv, e),
     create: (c, x) => c.create(x),
     group: (c, id, x) => c.group(id, x),
@@ -67,6 +68,7 @@ const bz = (() => {
     safety: (c, id) => c.safety(id),
     search: (c, q) => c.search(q),
     typing: (c, conv) => c.api('POST', `convs/${conv}/typing`),
+    bell: (c, conv, on) => c.api('POST', `convs/${conv}/bell`, { on }),
     read: (c, conv, id) => c.api('POST', `convs/${conv}/read`, { id }),
     callJoin: (c, conv) => c.callJoin(conv),
     callLeave: (c, conv) => c.callLeave(conv),
@@ -89,8 +91,46 @@ const bz = (() => {
   });
 
   const native = window.bismuto || null; // só nos apps. No de celular, native.mobile
+  // ---------- avisos com o Bismuto fechado, pelo navegador ----------
+  const phone = /Android|iPhone|iPad/.test(navigator.userAgent) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1); // o iPad diz que é um Mac
+  const apple = phone && !/Android/.test(navigator.userAgent);
+  const push = {
+    on: false,
+    can: !native && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window,
+    /** No iPhone só funciona com o Bismuto instalado na Tela de Início. */
+    install: !native && apple && !window.matchMedia('(display-mode: standalone)').matches && !navigator.standalone,
+    async start() {
+      if (!this.can || !S.me || S.cfg.notify === false || Notification.permission !== 'granted') return false;
+      const reg = await navigator.serviceWorker.ready;
+      const { key } = await api('GET', 'push');
+      const raw = Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+      let sub = await reg.pushManager.getSubscription();
+      const old = sub && sub.options && sub.options.applicationServerKey;
+      if (old && String(new Uint8Array(old)) !== String(raw)) { await sub.unsubscribe(); sub = null; } // era de outro Bismuto
+      sub ||= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: raw });
+      await api('POST', 'push', sub.toJSON());
+      return (this.on = true);
+    },
+    /** Pede a permissão, que só vale vindo de um toque da pessoa, e liga. */
+    async ask() {
+      if ((await Notification.requestPermission()) !== 'granted') return false;
+      if (this.can) await this.start();
+      return true;
+    },
+    async stop() {
+      this.on = false;
+      const sub = this.can && await (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription();
+      if (!sub) return;
+      await api('DELETE', 'push', { endpoint: sub.endpoint }).catch(() => {});
+      await sub.unsubscribe().catch(() => {});
+    },
+  };
+  // no celular, a página escondida pode parar a qualquer hora: o servidor passa a avisar por ela
+  const eyes = () => { if (phone && !native) BzLive.send({ t: 'eyes', on: document.visibilityState === 'visible' }); };
+  document.addEventListener('visibilitychange', eyes);
+  (on.up ||= []).push(eyes);
   return {
-    native,
+    native, push,
     on: (name, fn) => { (on[name] ||= []).push(fn); },
     emit,
     async chat(op, ...args) {
@@ -131,6 +171,7 @@ const bz = (() => {
     async notify({ title, body = '', icon = '/images/icon-192.png', tag = '', path = '/', silent = false, ringing = false }) {
       if (S.cfg.notify === false || (S.me && S.me.presence === 'dnd')) return;
       if (document.visibilityState === 'visible' && document.hasFocus()) return ringing ? undefined : BzApp.toast({ title, body, path }); // a chamada já tem o cartão dela
+      if (phone && push.on && document.visibilityState !== 'visible') return; // quem avisa é o servidor
       if (native && native.notify) return native.notify({ title, body, tag, path, ringing });
       if (!('Notification' in window) || Notification.permission !== 'granted') return;
       const opts = { body, icon, tag, silent, data: { path }, badge: '/images/icon-192.png' };

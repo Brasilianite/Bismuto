@@ -15,7 +15,7 @@ const BzPosts = (() => {
     const ratio = Math.max(0.75, Math.min(1.91, (m0.w || 4) / (m0.h || 3)));
     return `<div class="p-media ${n === 1 ? 'one' : 'n' + Math.min(n, 4)}">${show.map((m, i) => (m.type.startsWith('video/')
       ? `<div class="p-m vid"${n === 1 ? ` style="aspect-ratio:${ratio}"` : ''}><video src="/media/${m.id}#t=0.01" playsinline loop muted preload="metadata" ${n === 1 ? 'data-auto' : ''}></video><button type="button" class="p-play" data-view="${i}" aria-label="Abrir vídeo">${I.play}</button>${n === 1 ? `<button type="button" class="p-snd" data-snd-t aria-label="Ligar o som">${I.mute}</button>` : ''}</div>`
-      : `<button type="button" class="p-m" data-view="${i}"${n === 1 ? ` style="aspect-ratio:${ratio}"` : ''} aria-label="Abrir foto ${i + 1} de ${n}"><img src="/media/${m.id}" alt="Foto de ${esc(p.by.name)}" loading="lazy" />${i === 3 && n > 4 ? `<b>+${n - 4}</b>` : ''}</button>`)).join('')}</div>`;
+      : `<button type="button" class="p-m" data-view="${i}"${n === 1 ? ` style="aspect-ratio:${ratio}"` : ''} aria-label="Abrir foto ${i + 1} de ${n}"><img src="${picOf(m)}" alt="Foto de ${esc(p.by.name)}" loading="lazy" />${i === 3 && n > 4 ? `<b>+${n - 4}</b>` : ''}</button>`)).join('')}</div>`;
   }
   function pollHtml(p) {
     const q = p.poll;
@@ -41,7 +41,7 @@ const BzPosts = (() => {
     if (!q) return '';
     if (q.gone) return '<div class="p-quote gone">Essa publicação não está mais disponível</div>';
     const m = q.media.find((x) => x.type.startsWith('image/'));
-    return `<a class="p-quote" href="/p/${q.id}"><span class="who">${BzProfile.avatar(q.by, 'xs')}<b>${esc(q.by.name)}</b><small>@${q.by.handle}, ${ago(q.at)}</small></span>${q.text ? `<span class="p-text">${esc(q.text.slice(0, 280))}${q.text.length > 280 ? '...' : ''}</span>` : ''}${m ? `<img src="/media/${m.id}" alt="" loading="lazy" />` : q.gif ? `<img src="${esc(q.gif.url)}" alt="" loading="lazy" />` : q.poll ? '<small class="muted">Enquete</small>' : ''}</a>`;
+    return `<a class="p-quote" href="/p/${q.id}"><span class="who">${BzProfile.avatar(q.by, 'xs')}<b>${esc(q.by.name)}</b><small>@${q.by.handle}, ${ago(q.at)}</small></span>${q.text ? `<span class="p-text">${esc(q.text.slice(0, 280))}${q.text.length > 280 ? '...' : ''}</span>` : ''}${m ? `<img src="${picOf(m)}" alt="" loading="lazy" />` : q.gif ? `<img src="${esc(q.gif.url)}" alt="" loading="lazy" />` : q.poll ? '<small class="muted">Enquete</small>' : ''}</a>`;
   }
   function textHtml(p, full) {
     if (!p.text) return '';
@@ -325,6 +325,7 @@ const BzPosts = (() => {
       dlg.close();
       saveChip('Denúncia enviada. Obrigado por avisar', '', 4000);
     });
+    return dlg;
   }
   async function reactors(p) {
     let list;
@@ -518,6 +519,35 @@ const BzPosts = (() => {
     saveChip('Publicado');
     if (!BzFeed.add(p) && location.pathname === '/@' + S.me.handle) go(location.pathname);
   }
+  /** Põe um comentário na tela, dentro de `at`: a lista (.cmts) ou o comentário respondido. Se já está lá, não repete. */
+  function put(at, c, depth = 0) {
+    const had = $(`.cmt[data-post="${c.id}"]`, at);
+    if (had) return had;
+    let list = at;
+    if (!at.matches('.cmts')) {
+      list = $(':scope > .kids', at);
+      if (!list) { list = document.createElement('div'); list.className = 'kids' + (depth > 2 ? ' flat' : ''); at.append(list); }
+    }
+    list.insertAdjacentHTML('beforeend', comment(c, depth));
+    BzMotion.enter(list.lastElementChild);
+    return list.lastElementChild;
+  }
+  /** Alguém comentou na publicação aberta: o que falta entra no lugar dele, sem rolar nem redesenhar o que a pessoa está lendo. */
+  async function catchUp(id) {
+    const t = await api('GET', 'posts/' + id).catch(() => null);
+    const list = $('#page-view .thread .cmts');
+    if (!t || !list || opened() !== id) return;
+    const add = (at, items, depth) => {
+      for (const c of items) {
+        const had = $(`.cmt[data-post="${c.id}"]`, at);
+        if (had) add(had, c.replies || [], depth + 1);
+        else put(at, c, depth);
+      }
+    };
+    add(list, t.comments, 0);
+    const none = $('#page-view .small-e');
+    if (none && t.comments.length) BzMotion.remove(none);
+  }
   function replyTo(root, p) {
     const had = $(':scope > .re-box', root);
     $$('.re-box').forEach((x) => BzMotion.remove(x));
@@ -527,10 +557,7 @@ const BzPosts = (() => {
     $('.cmt-in', root).after(box);
     composer(box, { parent: p.id, placeholder: `Responder ${first(p.by)}`, focus: true, start: p.by.id === S.me.id ? '' : `@${p.by.handle} `, onDone: (c) => {
       BzMotion.remove(box);
-      let k = $(':scope > .kids', root);
-      if (!k) { k = document.createElement('div'); k.className = 'kids'; root.append(k); }
-      k.insertAdjacentHTML('beforeend', comment({ ...c, replies: [] }, 1));
-      BzMotion.enter(k.lastElementChild);
+      put(root, { ...c, replies: [] }, 1);
     } });
     BzMotion.open(box);
   }
@@ -548,10 +575,7 @@ const BzPosts = (() => {
     BzMotion.arrive(box.children);
     composer($('[data-new]', box), { parent: t.post.id, placeholder: 'Escreva um comentário', focus: !t.focus && location.search === '?comentar', onDone: (c) => {
       if ($('.small-e', box)) BzMotion.remove($('.small-e', box));
-      $('.cmts', box).insertAdjacentHTML('beforeend', comment({ ...c, replies: [] }));
-      const n = $('.cmts', box).lastElementChild;
-      BzMotion.enter(n);
-      n.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      put($('.cmts', box), { ...c, replies: [] }).scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     } });
     const at = t.focus && $(`.cmt[data-post="${t.focus}"]`, box);
     if (at) {
@@ -562,7 +586,6 @@ const BzPosts = (() => {
         BzMotion.glow($('.bub', at));
       }
     }
-    el.loaded = Date.now();
   }
 
   // ---------- tempo real ----------
@@ -580,14 +603,8 @@ const BzPosts = (() => {
     p.counts = ev.counts;
     redraw(ev.id);
     if (ev.text !== undefined && ev.text !== p.text) { p.text = ev.text; p.edited = ev.edited; for (const n of nodes(ev.id)) { const t = $('.p-text', n); if (t && t.closest('[data-post]') === n) t.innerHTML = rich(p.text, p.names); } }
-    // comentário novo na publicação aberta: avisa em cima da lista, sem mexer no que a pessoa está lendo
-    const at = $('#page-view');
-    if (more2 && opened() === ev.id && Date.now() - (at.loaded || 0) > 1500 && !$('.new-c', at)) setTimeout(() => {
-      const have = $$('.cmts .cmt:not(.gone)', at).length;
-      if (have >= p.counts.com || $('.new-c', at) || !$('.cmts', at)) return;
-      $('.cmts', at).insertAdjacentHTML('beforebegin', '<button type="button" class="small new-c">Ver comentários novos</button>');
-      $('.new-c', at).onclick = () => BzApp.refresh();
-    }, 700);
+    // comentário novo na publicação aberta. Espera um pouco: o que eu mesmo mandei entra pela resposta do envio
+    if (more2 && opened() === ev.id) setTimeout(() => { if (opened() === ev.id && $$('#page-view .cmts .cmt:not(.gone)').length < all.get(ev.id)?.counts.com) catchUp(ev.id); }, 700);
   });
   setInterval(() => { for (const t of $$('time[data-at]')) { const v = ago(Number(t.dataset.at)); if (t.textContent !== v) t.textContent = v; } }, 30000);
 

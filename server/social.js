@@ -10,7 +10,8 @@ const HOUR = 3600000;
 const DAY = 24 * HOUR;
 const REACTIONS = ['brilho', 'amei', 'haha', 'uau', 'triste', 'bravo'];
 const MAX_TEXT = 2000;
-const STORY_BG = ['lima', 'oliva', 'floresta', 'areia', 'luz'];
+const STORY_BG = /^[a-z]{3,20}-[1-5]$/; // tema de quem publicou e qual das cinco cores dele (web/js/moments.js)
+const STORY_FOR = ['all', 'following', 'friends']; // todos, quem eu sigo, quem eu sigo e me segue
 const RESERVED = new Set('admin api bismuto brasilianite ajuda suporte explorar avisos conversas salvos momentos ajustes sistema moderacao media ws todos all'.split(' '));
 const PRESENCE = ['online', 'away', 'dnd', 'invisible'];
 
@@ -29,7 +30,7 @@ const VIS = `p.deleted = 0 AND u.banned = 0
 const POSTS = 'posts p JOIN users u ON u.id = p.by';
 
 /** live: { online(id), send(id, evento), each(fn) }, preview(url) e gifs opcionais nos testes */
-function createSocial({ site = () => '', db, media, live, preview = async () => null, fetchImage = async () => null, cleanGif = () => null, now = Date.now, hasGifs = false }) {
+function createSocial({ site = () => '', db, media, live, preview = async () => null, fetchImage = async () => null, cleanGif = () => null, now = Date.now, hasGifs = false, news = () => {} }) {
   db.raw.function('fold', { deterministic: true }, fold);
 
   // ---------- pessoas ----------
@@ -58,6 +59,8 @@ function createSocial({ site = () => '', db, media, live, preview = async () => 
   /** As escolhas da conta. `posts`, `social`, `chats` e `calls`: de quem a pessoa quer aviso. Só `posts` é conferido aqui; os outros, na tela. */
   const PREFS = { dm: ['all', 'follow'], posts: ['all', 'follow', 'none'], social: ['all', 'follow', 'none'], chats: ['all', 'follow', 'none'], calls: ['all', 'follow', 'none'] };
   const prefsOf = (u, change = {}) => { const was = parse(u.prefs, {}); return Object.fromEntries(Object.entries(PREFS).map(([k, ok]) => [k, [change?.[k], was[k]].find((v) => ok.includes(v)) || 'all'])); };
+  /** A pessoa quer aviso de `what` vindo de `from`? */
+  const wants = (id, what, from) => { const v = prefsOf(userRow(id))[what]; return v === 'all' || (v === 'follow' && follows(id, from)); };
   function profile(u, me) {
     const mine = u.id === me;
     const wall = !mine && blocked(u.id, me); // quem me bloqueou: só o básico, sem dizer o motivo
@@ -77,7 +80,7 @@ function createSocial({ site = () => '', db, media, live, preview = async () => 
   }
   const badgeList = (u) => { const have = parse(u.badges, {}); return BADGES.filter((b) => have[b.id]).map((b) => ({ id: b.id, at: have[b.id] })); };
   function self(u) {
-    return { ...profile(u, u.id), email: u.email, prefs: prefsOf(u), unseen: unseen(u.id), presence: u.presence, gifs: hasGifs, site: site() };
+    return { ...profile(u, u.id), email: u.email, prefs: prefsOf(u), unseen: unseen(u.id), presence: u.presence, gifs: hasGifs, site: site(), backup: !!u.backup };
   }
   function person(handle, me) {
     const u = byHandle(handle);
@@ -143,13 +146,20 @@ function createSocial({ site = () => '', db, media, live, preview = async () => 
     if (!canSee(me, p)) throw fail(404, 'Essa publicação não existe mais ou não está disponível pra você');
     return p;
   }
-  function counts(id) {
+  // O que `thread` mostra pra ?2: comentário de conta suspensa ou com bloqueio some, com as respostas dele. O número tem que bater com a tela
+  const SHOWN = '(c.deleted = 1 OR (u.banned = 0 AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.a = ?2 AND b.b = c.by) OR (b.a = c.by AND b.b = ?2))))';
+  const COMMENTS = `WITH RECURSIVE ok(id, del) AS (
+    SELECT c.id, c.deleted FROM posts c JOIN users u ON u.id = c.by WHERE c.parent = ?1 AND ${SHOWN}
+    UNION ALL SELECT c.id, c.deleted FROM ok JOIN posts c ON c.parent = ok.id JOIN users u ON u.id = c.by WHERE ${SHOWN}
+  ) SELECT COUNT(*) n FROM ok WHERE del = 0`;
+  /** Os números de uma publicação, do jeito que `me` vê. */
+  function counts(id, me) {
     const by = {};
     let re = 0;
     for (const r of db.all('SELECT kind, COUNT(*) n FROM reactions WHERE post = ? GROUP BY kind', id)) { by[r.kind] = r.n; re += r.n; }
     return {
       re, by,
-      com: count('SELECT COUNT(*) n FROM posts WHERE (root = ?1 OR (parent = ?1 AND root != ?1)) AND deleted = 0', id),
+      com: count(COMMENTS, id, me),
       rep: count('SELECT COUNT(*) n FROM reposts WHERE post = ?', id) + count('SELECT COUNT(*) n FROM posts WHERE quote = ? AND deleted = 0', id),
     };
   }
@@ -169,7 +179,7 @@ function createSocial({ site = () => '', db, media, live, preview = async () => 
     const out = { id: p.id, by: mini(u, me), at: p.at, edited: p.edited, parent: p.parent, root: p.root, deleted: !!p.deleted };
     if (p.deleted) return { ...out, by: null, text: '', media: [] };
     Object.assign(out, {
-      text: p.text, audience: p.audience, media: parse(p.media, []), gif: parse(p.gif), link: parse(p.link), poll: pollView(p, me), counts: counts(p.id),
+      text: p.text, audience: p.audience, media: parse(p.media, []), gif: parse(p.gif), link: parse(p.link), poll: pollView(p, me), counts: counts(p.id, me),
       mine: db.get('SELECT kind FROM reactions WHERE post = ? AND user = ?', p.id, me)?.kind || null,
       saved: !!db.get('SELECT 1 FROM saves WHERE post = ? AND user = ?', p.id, me),
       reposted: !!db.get('SELECT 1 FROM reposts WHERE post = ? AND user = ?', p.id, me),
@@ -306,8 +316,8 @@ function createSocial({ site = () => '', db, media, live, preview = async () => 
   function bump(id) {
     const p = postRow(id);
     if (!p) return;
-    const ev = { t: 'count', id: p.id, counts: counts(p.id), text: p.edited ? p.text : undefined, edited: p.edited };
-    live.each((dev) => { if (canSee(dev, p)) live.send(dev, ev); });
+    const ev = { t: 'count', id: p.id, text: p.edited ? p.text : undefined, edited: p.edited };
+    live.each((dev) => { if (canSee(dev, p)) live.send(dev, { ...ev, counts: counts(p.id, dev) }); });
   }
   function react(me, id, kind) {
     const p = postFor(id, me);
@@ -318,7 +328,7 @@ function createSocial({ site = () => '', db, media, live, preview = async () => 
     if (kind && !had) { notify(p.by, 'react', me, { post: p.id, extra: kind }); award(p.by); }
     if (!kind) db.run("DELETE FROM notifs WHERE user = ? AND kind = 'react' AND actor = ? AND post = ?", p.by, me, p.id);
     bump(p.id);
-    return { mine: kind || null, counts: counts(p.id) };
+    return { mine: kind || null, counts: counts(p.id, me) };
   }
   function repost(me, id, on) {
     const p = postFor(id, me);
@@ -331,7 +341,7 @@ function createSocial({ site = () => '', db, media, live, preview = async () => 
       db.run("DELETE FROM notifs WHERE user = ? AND kind = 'repost' AND actor = ? AND post = ?", p.by, me, p.id);
     }
     bump(p.id);
-    return { reposted: !!on, counts: counts(p.id) };
+    return { reposted: !!on, counts: counts(p.id, me) };
   }
   function vote(me, id, opt) {
     const p = postFor(id, me);
@@ -461,7 +471,10 @@ function createSocial({ site = () => '', db, media, live, preview = async () => 
     db.run('INSERT INTO notifs (user, kind, actor, post, story, extra, at) VALUES (?, ?, ?, ?, ?, ?, ?)', user, kind, actor, post, story, extra, now());
     const p = post && postRow(post);
     live.send(user, { t: 'notif', kind, by: { ...mini(userRow(actor), user), following: follows(user, actor) }, post, extra, text: p ? p.text.slice(0, 120) : '', cmt: !!p?.parent, unseen: unseen(user) });
+    if (SAYS[kind] && (kind === 'post' || wants(user, 'social', actor))) news(user, { title: `${userRow(actor).name} ${SAYS[kind]}`, body: p ? p.text.slice(0, 120) : '', tag: 'n' + (post || actor), path: post ? '/p/' + post : story ? '/avisos' : '/@' + userRow(actor).handle });
   }
+  // o aviso de quem está com o Bismuto fechado (server/push.js). As frases são as de web/js/pages.js
+  const SAYS = { react: 'reagiu à sua publicação', comment: 'comentou na sua publicação', reply: 'respondeu seu comentário', mention: 'marcou você', quote: 'citou sua publicação', repost: 'republicou você', follow: 'começou a seguir você', joined: 'entrou pelo seu convite', post: 'publicou', 'story-react': 'reagiu ao seu momento' };
   /** Juntos por assunto: "Ana e mais 3 reagiram" é um aviso só, e "Bia fez 4 publicações" também. */
   function notifs(me) {
     const rows = db.all('SELECT * FROM notifs WHERE user = ? ORDER BY id DESC LIMIT 400', me);
@@ -474,7 +487,7 @@ function createSocial({ site = () => '', db, media, live, preview = async () => 
       let g = groups.get(key);
       if (!g) {
         const p = n.post && postRow(n.post);
-        g = { id: n.id, kind: n.kind, at: n.at, seen: !!n.seen, post: n.post, story: n.story, extra: n.extra, people: [], n: 0, text: p ? p.text.slice(0, 160) : '', cmt: !!p?.parent, thumb: (p && parse(p.media, []).find((m) => m.type.startsWith('image/'))?.id) || '', back: false };
+        g = { id: n.id, kind: n.kind, at: n.at, seen: !!n.seen, post: n.post, story: n.story, extra: n.extra, people: [], n: 0, text: p ? p.text.slice(0, 160) : '', cmt: !!p?.parent, thumb: (p && parse(p.media, []).find((m) => m.type.startsWith('image/'))) || '', back: false };
         if (n.kind === 'follow') g.back = follows(me, n.actor);
         groups.set(key, g);
       }
@@ -491,7 +504,7 @@ function createSocial({ site = () => '', db, media, live, preview = async () => 
   // ---------- momentos ----------
   const alive = () => now() - DAY;
   const STORY_VIS = `s.at > ?2 AND u.banned = 0 AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.a = ?1 AND b.b = s.by) OR (b.a = s.by AND b.b = ?1))
-    AND (s.by = ?1 OR s.audience = 'all' OR (EXISTS (SELECT 1 FROM follows f WHERE f.a = ?1 AND f.b = s.by) AND EXISTS (SELECT 1 FROM follows f WHERE f.a = s.by AND f.b = ?1)))`;
+    AND (s.by = ?1 OR s.audience = 'all' OR (s.audience = 'following' AND EXISTS (SELECT 1 FROM follows f WHERE f.a = s.by AND f.b = ?1)) OR (s.audience = 'friends' AND EXISTS (SELECT 1 FROM follows f WHERE f.a = ?1 AND f.b = s.by) AND EXISTS (SELECT 1 FROM follows f WHERE f.a = s.by AND f.b = ?1)))`;
   const storiesOf = (by, me) => db.all(`SELECT s.* FROM stories s JOIN users u ON u.id = s.by WHERE ${STORY_VIS} AND s.by = ?3 ORDER BY s.id`, me, alive(), by);
   /** null: nada no ar; 'new': tem momento que eu não vi; 'seen': já vi todos */
   function storyState(by, me) {
@@ -499,18 +512,26 @@ function createSocial({ site = () => '', db, media, live, preview = async () => 
     if (!all.length) return null;
     return by !== me && all.some((s) => !db.get('SELECT 1 FROM story_views WHERE story = ? AND user = ?', s.id, me)) ? 'new' : 'seen';
   }
+  const muted = (a, b) => !!db.get('SELECT 1 FROM story_mutes WHERE a = ? AND b = ?', a, b);
+  function muteStories(me, u, on) {
+    if (u.id === me) throw fail(400, 'Esse é o seu');
+    if (on) db.run('INSERT OR IGNORE INTO story_mutes (a, b) VALUES (?, ?)', me, u.id); else db.run('DELETE FROM story_mutes WHERE a = ? AND b = ?', me, u.id);
+  }
   function storyTray(me) {
     const who = db.all(`SELECT s.by, MAX(s.id) last FROM stories s JOIN users u ON u.id = s.by WHERE ${STORY_VIS} AND (s.by = ?1 OR EXISTS (SELECT 1 FROM follows f WHERE f.a = ?1 AND f.b = s.by)) GROUP BY s.by ORDER BY last DESC`, me, alive());
-    const all = who.map((w) => ({ ...mini(userRow(w.by), me), state: storyState(w.by, me), last: w.last }));
-    return [...all.filter((x) => x.id === me), ...all.filter((x) => x.id !== me && x.state === 'new'), ...all.filter((x) => x.id !== me && x.state !== 'new')];
+    const all = who.map((w) => ({ ...mini(userRow(w.by), me), state: storyState(w.by, me), last: w.last, muted: muted(me, w.by) }));
+    // silenciado fica no fim, apagado, pra dar pra voltar atrás
+    const order = (x) => (x.id === me ? 0 : x.muted ? 3 : x.state === 'new' ? 1 : 2);
+    return all.sort((a, b) => order(a) - order(b) || b.last - a.last);
   }
-  function storyList(u, me) {
-    return storiesOf(u.id, me).map((s) => ({
+  const storyView = (s, me) => ({
       id: s.id, at: s.at, text: s.text, bg: s.bg, media: parse(s.media), audience: s.audience, kind: db.get('SELECT kind FROM story_views WHERE story = ? AND user = ?', s.id, me)?.kind || '',
       seen: !!db.get('SELECT 1 FROM story_views WHERE story = ? AND user = ?', s.id, me),
-      views: u.id === me ? db.all('SELECT v.kind, v.at, u.* FROM story_views v JOIN users u ON u.id = v.user WHERE v.story = ? AND u.banned = 0 ORDER BY v.at DESC', s.id).map((v) => ({ ...mini(v, me), kind: v.kind })) : undefined,
-    }));
-  }
+      // as reações chovem pra todo mundo que abre, sem dizer de quem são
+      rx: Object.fromEntries(db.all("SELECT v.kind, COUNT(*) n FROM story_views v JOIN users u ON u.id = v.user WHERE v.story = ? AND v.kind <> '' AND u.banned = 0 GROUP BY v.kind", s.id).map((x) => [x.kind, x.n])),
+      views: s.by === me ? db.all('SELECT v.kind, v.at, u.* FROM story_views v JOIN users u ON u.id = v.user WHERE v.story = ? AND u.banned = 0 ORDER BY v.at DESC', s.id).map((v) => ({ ...mini(v, me), kind: v.kind })) : undefined,
+  });
+  const storyList = (u, me) => storiesOf(u.id, me).map((s) => storyView(s, me));
   function storyFor(id, me) {
     const s = db.get(`SELECT s.* FROM stories s JOIN users u ON u.id = s.by WHERE ${STORY_VIS} AND s.id = ?3`, me, alive(), Number(id) || 0);
     if (!s) throw fail(404, 'Esse momento já saiu do ar');
@@ -518,14 +539,14 @@ function createSocial({ site = () => '', db, media, live, preview = async () => 
   }
   function addStory(me, body) {
     const t = text(body.text, 300);
-    const bg = STORY_BG.includes(body.bg) ? body.bg : 'floresta';
+    const bg = STORY_BG.test(body.bg) ? body.bg : 'bismuto-1';
     if (!t && !body.media) throw fail(400, 'Escreva alguma coisa ou escolha uma foto');
     if (storiesOf(me, me).length >= 30) throw fail(429, 'Máximo de 30 momentos por dia');
     db.tx(() => {
       const m = body.media ? media.use(me, [body.media])[0] : null;
-      db.run('INSERT INTO stories (by, at, media, text, bg, audience) VALUES (?, ?, ?, ?, ?, ?)', me, now(), m ? JSON.stringify(m) : null, t, bg, body.audience === 'friends' ? 'friends' : 'all');
+      db.run('INSERT INTO stories (by, at, media, text, bg, audience) VALUES (?, ?, ?, ?, ?, ?)', me, now(), m ? JSON.stringify(m) : null, t, bg, STORY_FOR.includes(body.audience) ? body.audience : 'all');
     });
-    live.each((dev) => { if (dev === me || (follows(dev, me) && storyState(me, dev))) live.send(dev, { t: 'story', by: me }); });
+    live.each((dev) => { if (dev === me || (follows(dev, me) && !muted(dev, me) && storyState(me, dev))) live.send(dev, { t: 'story', by: me }); });
     award(me);
   }
   function removeStories(rows) {
@@ -542,12 +563,12 @@ function createSocial({ site = () => '', db, media, live, preview = async () => 
   }
 
   // ---------- conquistas ----------
-  /** Confere o que a pessoa já conquistou e avisa do que é novo. */
-  function award(id) {
+  /** Confere o que a pessoa já conquistou e avisa do que é novo. `also`: as que não dá pra conferir depois. */
+  function award(id, ...also) {
     const u = userRow(id);
     if (!u) return;
     const have = parse(u.badges, {});
-    const fresh = earned(db, u, now()).filter((b) => !have[b]);
+    const fresh = [...earned(db, u, now()), ...also].filter((b) => !have[b]);
     if (!fresh.length) return;
     for (const b of fresh) have[b] = now();
     db.run('UPDATE users SET badges = ? WHERE id = ?', JSON.stringify(have), id);
@@ -628,15 +649,17 @@ function createSocial({ site = () => '', db, media, live, preview = async () => 
     saved: (me, before) => listing({ join: 'JOIN saves s ON s.post = p.id AND s.user = ?2', on: '1 = 1' }, 'p.id DESC', me, me, before),
     reactors: (id, me) => { const p = postFor(id, me); return db.all('SELECT r.kind, u.* FROM reactions r JOIN users u ON u.id = r.user WHERE r.post = ? AND u.banned = 0 ORDER BY r.at DESC LIMIT 300', p.id).filter((u) => !apart(u.id, me)).map((u) => ({ ...mini(u, me), kind: u.kind, following: follows(me, u.id), me: u.id === me })); },
     save(me, id, on) { const p = postFor(id, me); if (on) db.run('INSERT OR IGNORE INTO saves (user, post, at) VALUES (?, ?, ?)', me, p.id, now()); else db.run('DELETE FROM saves WHERE user = ? AND post = ?', me, p.id); },
-    follow, block, blocked, follows, apart, followList, blockList: (me) => db.all('SELECT u.* FROM blocks b JOIN users u ON u.id = b.b WHERE b.a = ? ORDER BY b.at DESC', me).map((u) => mini(u, me)),
+    wants, follow, block, blocked, follows, apart, followList, blockList: (me) => db.all('SELECT u.* FROM blocks b JOIN users u ON u.id = b.b WHERE b.a = ? ORDER BY b.at DESC', me).map((u) => mini(u, me)),
     circle: (me) => db.all('SELECT b id FROM follows WHERE a = ?1 UNION SELECT a id FROM follows WHERE b = ?1', me).map((x) => x.id),
     /** `id` deixa que `me` comece uma conversa? */
     mayWrite(me, id) {
       const u = userRow(id);
       return !!u && !u.banned && !apart(me, id) && (parse(u.prefs, {}).dm !== 'follow' || follows(id, me));
     },
-    notifs, seen, unseen, storyTray, storyList, addStory, storySeen,
-    deleteStory(me, id) { const s = db.get('SELECT * FROM stories WHERE id = ?', Number(id) || 0); if (!s || (s.by !== me && !userRow(me).admin)) throw fail(404, 'Esse momento já saiu do ar'); removeStories([s]); live.send(me, { t: 'story', by: s.by }); },
+    notifs, seen, unseen, storyTray, storyList, addStory, storySeen, muteStories,
+    /** Um momento só, pra resposta que fala dele. Fora do ar, dá 404. */
+    story: (id, me) => { const s = storyFor(id, me); return { ...storyView(s, me), by: mini(userRow(s.by), me) }; },
+    deleteStory(me, id) { const s = db.get('SELECT * FROM stories WHERE id = ?', Number(id) || 0); if (!s || (s.by !== me && !userRow(me).admin)) throw fail(404, 'Esse momento já saiu do ar'); removeStories([s]); live.each((dev) => live.send(dev, { t: 'story', by: s.by, gone: s.id })); },
     updateMe, exportMe, deleteUser,
     set onPerson(fn) { onPerson = fn; },
     // ---------- convites ----------
@@ -651,30 +674,34 @@ function createSocial({ site = () => '', db, media, live, preview = async () => 
     invites: (me) => db.all('SELECT code, created, expires, max, uses FROM invites WHERE by = ? AND expires > ? AND uses < max ORDER BY created DESC', me, now()),
     dropInvite: (me, code) => db.run('DELETE FROM invites WHERE by = ? AND code = ?', me, String(code)),
     // ---------- moderação ----------
-    report(me, { post, user, reason }) {
+    report(me, { post, user, story, reason }) {
       const p = post ? postFor(post, me) : null;
-      const u = p ? userRow(p.by) : byHandle(user);
+      const s = story ? storyFor(story, me) : null;
+      const u = p || s ? userRow((p || s).by) : byHandle(user);
       if (!u || u.id === me) throw fail(400, 'Denúncia inválida');
-      if (db.get('SELECT 1 FROM reports WHERE by = ? AND user = ? AND post IS ?', me, u.id, p?.id ?? null)) return;
-      db.run('INSERT INTO reports (by, user, post, reason, at) VALUES (?, ?, ?, ?, ?)', me, u.id, p?.id ?? null, line(reason, 300) || 'Sem motivo escrito', now());
+      if (db.get('SELECT 1 FROM reports WHERE by = ? AND user = ? AND post IS ? AND story IS ?', me, u.id, p?.id ?? null, s ? String(s.id) : null)) return;
+      db.run('INSERT INTO reports (by, user, post, story, reason, at) VALUES (?, ?, ?, ?, ?, ?)', me, u.id, p?.id ?? null, s ? String(s.id) : null, line(reason, 300) || 'Sem motivo escrito', now());
       for (const a of db.all('SELECT id FROM users WHERE admin = 1')) live.send(a.id, { t: 'report' });
     },
     admin(me) {
+      // o momento denunciado aparece pra quem administra enquanto estiver no ar
+      const told = (id) => { const s = db.get('SELECT * FROM stories WHERE id = ? AND at > ?', Number(id), alive()); return s ? { id: s.id, text: s.text, media: parse(s.media) } : { gone: true }; };
       return {
         open: isOpen(), invites: db.setting('invites', 'all'),
         n: { people: count('SELECT COUNT(*) n FROM users'), posts: count('SELECT COUNT(*) n FROM posts WHERE deleted = 0 AND parent IS NULL'), week: count('SELECT COUNT(*) n FROM users WHERE seen > ?', now() - 7 * DAY) },
-        people: db.all('SELECT * FROM users ORDER BY created DESC LIMIT 500').map((u) => ({ ...mini(u, me), admin: !!u.admin, banned: !!u.banned, created: u.created, seen: u.seen, me: u.id === me })),
-        reports: db.all('SELECT * FROM reports ORDER BY id DESC LIMIT 100').map((r) => { const p = r.post && postRow(r.post); return { id: r.id, reason: r.reason, at: r.at, by: mini(userRow(r.by), me), user: mini(userRow(r.user), me), post: p ? { id: p.id, text: p.text.slice(0, 300) } : null }; }),
+        people: db.all('SELECT * FROM users ORDER BY created DESC LIMIT 500').map((u) => ({ ...mini(u, me), admin: !!u.admin, backup: !!u.backup, banned: !!u.banned, created: u.created, seen: u.seen, me: u.id === me })),
+        reports: db.all('SELECT * FROM reports ORDER BY id DESC LIMIT 100').map((r) => { const p = r.post && postRow(r.post); return { id: r.id, reason: r.reason, at: r.at, by: mini(userRow(r.by), me), user: mini(userRow(r.user), me), post: p ? { id: p.id, text: p.text.slice(0, 300) } : null, story: r.story ? told(r.story) : null }; }),
       };
     },
     closeReport: (id) => db.run('DELETE FROM reports WHERE id = ?', Number(id) || 0),
-    /** Muda admin ou banned de alguém. */
-    rank(me, handle, { admin, banned }) {
+    /** Muda admin, banned ou backup de alguém. */
+    rank(me, handle, { admin, banned, backup }) {
       const u = byHandle(handle);
       if (!u) throw fail(404, 'Não achei essa pessoa');
-      if (u.id === me) throw fail(400, 'Peça pra outra pessoa que administra mudar isso em você');
+      if (u.id === me && (admin !== undefined || banned !== undefined)) throw fail(400, 'Peça pra outra pessoa que administra mudar isso em você');
       if (admin !== undefined) db.run('UPDATE users SET admin = ? WHERE id = ?', admin ? 1 : 0, u.id);
-      if (banned !== undefined) db.run('UPDATE users SET banned = ?, admin = CASE WHEN ? THEN 0 ELSE admin END WHERE id = ?', banned ? 1 : 0, banned ? 1 : 0, u.id);
+      if (banned !== undefined) db.run('UPDATE users SET banned = ?1, admin = CASE WHEN ?1 THEN 0 ELSE admin END, backup = CASE WHEN ?1 THEN 0 ELSE backup END WHERE id = ?2', banned ? 1 : 0, u.id);
+      if (backup !== undefined) db.run('UPDATE users SET backup = ? WHERE id = ? AND banned = 0', backup ? 1 : 0, u.id);
       touchPerson(u.id);
       return u.id;
     },

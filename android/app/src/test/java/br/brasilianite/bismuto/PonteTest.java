@@ -77,6 +77,18 @@ public class PonteTest {
             assertEquals("s3pPLMBiTxaQ9kYGzzhZRbK+xOo=", h.get("sec-websocket-accept"));
             assertTrue(s.getInputStream().read() >= 0x80);
         }
+        // o vigia fala direto com o servidor, sem a ponte
+        java.util.concurrent.BlockingQueue<String> said = new java.util.concurrent.LinkedBlockingQueue<>();
+        WebSocketListener ear = new WebSocketListener() {
+            @Override public void onMessage(WebSocket w, String text) { said.add(text); }
+            @Override public void onFailure(WebSocket w, Throwable t, Response x) { said.add("falhou " + (x == null ? t : x.code())); }
+        };
+        WebSocket w = http.newWebSocket(GuardService.ask(env.getString("url"), set.split(";")[0].substring(3)), ear);
+        assertEquals("{\"t\":\"oi\"}", said.poll(5, java.util.concurrent.TimeUnit.SECONDS));
+        w.cancel();
+        assertTrue(String.valueOf(said.poll(5, java.util.concurrent.TimeUnit.SECONDS)).startsWith("falhou ")); // o corte também avisa
+        http.newWebSocket(GuardService.ask(env.getString("url"), "nada"), ear);
+        assertEquals("falhou 401", said.poll(5, java.util.concurrent.TimeUnit.SECONDS));
     }
     @Test public void arquivosEPedacos() throws Exception {
         assertTrue(raw("GET", "/", host, "", "")[1].contains("<title>"));

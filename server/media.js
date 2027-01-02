@@ -9,6 +9,7 @@ const { pipeline } = require('stream/promises');
 const { appendPart } = require('./parts');
 
 const MB = 1024 * 1024;
+const SMALL = 400 * 1024; // a versão pequena, que o feed mostra
 const LIMIT = { image: 15 * MB, video: 200 * MB };
 const MIN_FREE = 1024 * MB; // nunca deixa a máquina do servidor com menos de 1 GB livre
 const LOOSE_MS = 24 * 3600000; // enviada e nunca usada
@@ -37,6 +38,7 @@ function createMedia({ dir, db }) {
       if (!isId(id)) continue;
       db.run('DELETE FROM media WHERE id = ?', id);
       fs.rmSync(file(id), { force: true });
+      fs.rmSync(file(id) + '.p', { force: true });
     }
   }
   /** O que foi enviado e não virou nada, e arquivo sem dono. */
@@ -44,7 +46,10 @@ function createMedia({ dir, db }) {
     const old = Date.now() - LOOSE_MS;
     remove(db.all('SELECT id FROM media WHERE used = 0 AND at < ?', old).map((m) => m.id));
     for (const [id, f] of coming) if (f.at < old) { coming.delete(id); fs.rmSync(file(id), { force: true }); }
-    for (const name of fs.readdirSync(dir)) if (isId(name) && !coming.has(name) && !db.get('SELECT 1 FROM media WHERE id = ?', name)) fs.rmSync(file(name), { force: true });
+    for (const name of fs.readdirSync(dir)) {
+      const id = name.replace(/\.p$/, '');
+      if (isId(id) && !coming.has(id) && !db.get('SELECT 1 FROM media WHERE id = ?', id)) fs.rmSync(path.join(dir, name), { force: true });
+    }
   }
   sweep();
   setInterval(sweep, 3600000).unref();
@@ -92,20 +97,41 @@ function createMedia({ dir, db }) {
       db.run('INSERT INTO media (id, by, at, type, size, w, h) VALUES (?, ?, ?, ?, ?, ?, ?)', id, by, Date.now(), type, f.size, f.w, f.h);
       return { at: got, id, type, w: f.w, h: f.h };
     },
+    /** A versão pequena de uma foto que acabou de subir. Quem diminui é o aparelho: aqui não tem como abrir imagem. */
+    async receiveSmall(req, by, id) {
+      const m = isId(id) && db.get('SELECT type FROM media WHERE id = ? AND by = ? AND used = 0', id, by);
+      if (!m || !m.type.startsWith('image/')) throw fail(404, 'Este envio não existe mais');
+      const all = [];
+      let n = 0;
+      for await (const c of req) { n += c.length; if (n > SMALL) throw fail(413, 'Foto pequena grande demais'); all.push(c); }
+      const buf = Buffer.concat(all);
+      if (!/^image\/(webp|jpeg|png)$/.test(sniff(buf.subarray(0, 16)) || '')) throw fail(415, 'Este formato não é aceito');
+      await fs.promises.writeFile(file(id) + '.p', buf);
+      db.run('UPDATE media SET small = ? WHERE id = ?', n, id);
+      return { id };
+    },
     /** Prende a uma publicação ou perfil. Cada arquivo só serve pra uma coisa, então apagar é simples. */
     use(by, ids, kind) {
       const seen = new Set();
       return ids.map((id) => {
-        const m = isId(id) && !seen.has(id) && db.get('SELECT id, type, w, h FROM media WHERE id = ? AND by = ? AND used = 0', id, by);
+        const m = isId(id) && !seen.has(id) && db.get('SELECT id, type, w, h, small FROM media WHERE id = ? AND by = ? AND used = 0', id, by);
         if (!m || (kind && !m.type.startsWith(kind + '/'))) throw fail(400, 'O arquivo não está mais no servidor, envie de novo');
         seen.add(id);
         db.run('UPDATE media SET used = 1 WHERE id = ?', id);
-        return { id: m.id, type: m.type, w: m.w, h: m.h };
+        return { id: m.id, type: m.type, w: m.w, h: m.h, ...(m.small ? { p: 1 } : {}) };
       });
     },
-    async send(req, res, id) {
-      const m = isId(id) && db.get('SELECT type, size FROM media WHERE id = ?', id);
+    /** `small`: /media/<id>?p, a versão pequena. */
+    async send(req, res, id, small) {
+      const m = isId(id) && db.get('SELECT type, size, small FROM media WHERE id = ?', id);
       if (!m) throw fail(404, 'Arquivo não encontrado');
+      if (small && m.small) {
+        const buf = await fs.promises.readFile(file(id) + '.p').catch(() => null);
+        if (buf) {
+          res.writeHead(200, { 'Content-Type': sniff(buf.subarray(0, 16)) || 'application/octet-stream', 'Content-Length': buf.length, 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; sandbox", 'Cache-Control': 'private, max-age=31536000, immutable' });
+          return res.end(req.method === 'HEAD' ? undefined : buf);
+        }
+      }
       const r = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
       let start = 0;
       let end = m.size - 1;

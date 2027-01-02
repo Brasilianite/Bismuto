@@ -10,6 +10,8 @@
 
   let site = '';
   ask('site').then((u) => { site = u; });
+  let guard = false;
+  ask('vigia').then((v) => { guard = !!v; });
   let carding = null;
   async function card(tries = 0) {
     clearTimeout(carding);
@@ -31,6 +33,9 @@
     login: () => ask('entrada'),
     remember: (login) => tell('lembrar', login ? { mail: String(login.mail), pass: String(login.pass) } : null),
     notify: (x) => tell('aviso', x),
+    /** O vigia avisa com o app fechado (GuardService). */
+    guard: () => guard,
+    guardSet: async (on) => (guard = !!(await ask('vigia', !!on))),
     calling: (on) => tell('chamada', !!on),
     /** Guarda um arquivo onde a pessoa escolher. false se ela desistiu. */
     async save(blob, name) {

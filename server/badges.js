@@ -16,6 +16,7 @@ const BADGES = [
   { id: 'enquete', ok: (db, u) => n(db, 'SELECT COUNT(*) n FROM posts WHERE by = ? AND poll IS NOT NULL', u.id) >= 1 },
   { id: 'semana', ok: (db, u, now) => n(db, 'SELECT COUNT(DISTINCT CAST(at / 86400000 AS INTEGER)) n FROM posts WHERE by = ? AND deleted = 0 AND at > ?', u.id, now - 7 * DAY) >= 7 },
   { id: 'aniversario', ok: (_db, u, now) => now - u.created >= 365 * DAY },
+  { id: 'eco', ok: () => false }, // quem dá é a chamada: ficou sozinho nela até ser tirado (server/chat.js)
 ];
 const earned = (db, u, now) => BADGES.filter((b) => b.ok(db, u, now)).map((b) => b.id);
 

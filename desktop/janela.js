@@ -28,6 +28,8 @@ if (location.protocol === 'file:') {
     update: () => ipcRenderer.send('atualizar'),
     host: () => ipcRenderer.invoke('casa-ver'),
     hostDo: (what) => ipcRenderer.invoke('casa-fazer', String(what)),
+    copy: () => ipcRenderer.invoke('copia-ver'),
+    copyDo: (what) => ipcRenderer.invoke('copia-fazer', String(what)),
     badge: (n) => ipcRenderer.send('contador', Number(n) || 0),
     show: () => ipcRenderer.send('mostrar'),
     login: () => ipcRenderer.invoke('entrada'),

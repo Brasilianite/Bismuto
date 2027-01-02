@@ -263,6 +263,7 @@ const BzApp = (() => {
     shell();
     setBadge('notifs', me.unseen);
     BzLive.start();
+    bz.push.start().catch((e) => console.warn('[avisos]', e.message));
     route();
     BzChat.connect();
   }
@@ -279,6 +280,7 @@ const BzApp = (() => {
   }
   async function logout() {
     if (!(await swal({ title: 'Sair do Bismuto?', html: 'Neste aparelho você entra de novo quando quiser.', confirm: 'Sair' })).ok) return;
+    await bz.push.stop().catch(() => {});
     await api('POST', 'logout', {}).catch(() => {});
     leave();
   }
@@ -286,13 +288,13 @@ const BzApp = (() => {
     applyLook();
     BzLogo.bind('[data-logo]');
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch((e) => console.warn('[sw]', e.message));
+    const who = api('GET', 'me').catch(() => null); // as duas perguntas juntas: uma espera só
     try { cfg = await api('GET', 'config'); } catch (e) {
       $('#boot').innerHTML = `<div class="empty"><b>${esc(e.message)}</b><button type="button" class="small">Tentar de novo</button></div>`;
       $('#boot button').onclick = () => location.reload();
       return;
     }
-    let me = null;
-    try { me = await api('GET', 'me'); } catch { /* ainda não entrou */ }
+    const me = await who;
     if (me) return enter(me);
     const msg = sessionStorage.getItem('bz.msg') || '';
     sessionStorage.removeItem('bz.msg');

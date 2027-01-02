@@ -9,6 +9,8 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
+const { lasting } = require('./espelho');
+
 const KEEP = 14;
 
 function createCopies({ dataDir, db, onChange = () => {} }) {
@@ -66,15 +68,10 @@ function createCopies({ dataDir, db, onChange = () => {} }) {
     try { await dated(dest, snap, 'bismuto', 'db'); } finally { await fs.promises.rm(snap, { force: true }); }
     await dated(dest, path.join(dataDir, 'chat', 'state.json'), 'chat', 'json');
     const log = path.join(dataDir, 'chat', 'log.jsonl');
-    const temp = new Set();
-    const text = (await fs.promises.readFile(log, 'utf8').catch((e) => { if (e.code === 'ENOENT') return ''; throw e; })).split('\n').filter((l) => {
-      if (!l.includes('"exp":')) return true;
-      try { for (const f of JSON.parse(l).files) temp.add(f); } catch {} // linha cortada
-      return false;
-    }).join('\n');
+    const { text, skip } = await lasting(log);
     await dated(dest, log, 'mensagens', 'jsonl', text);
     await mirror(path.join(dataDir, 'media'), path.join(dest, 'media'));
-    await mirror(path.join(dataDir, 'chat', 'files'), path.join(dest, 'chat-files'), temp);
+    await mirror(path.join(dataDir, 'chat', 'files'), path.join(dest, 'chat-files'), skip);
   }
 
   /** Copia agora. Se já estiver copiando, repete ao acabar. Nunca lança: o erro fica em `state`. */

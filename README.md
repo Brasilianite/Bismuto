@@ -169,13 +169,38 @@ git push origin v1.0.1
 - **O disco:** as publicações, fotos, momentos e perfis ficam na pasta `data` sem cifra. Pra proteger se alguém levar o computador, ligue a criptografia do disco (BitLocker no Windows Pro) onde está a pasta, e também no disco da segunda cópia.
 - **Senha das conversas:** crie a sua em Conversas. Sem ela, quem perde o aparelho perde as mensagens, e ninguém consegue recuperar.
 - O túnel passa pela Cloudflare, que vê o tráfego das publicações, mas não o conteúdo das conversas.
-- Os avisos chegam com o Bismuto aberto em alguma aba ou no app. Fechado, não.
+- **Avisos com o Bismuto fechado:** no navegador e no iPhone eles passam pelo serviço de avisos do próprio navegador (Google, Mozilla, Apple ou Microsoft), cifrados daqui até o aparelho. No app de Android, vêm direto do seu servidor. O aviso diz quem mandou e onde, nunca a mensagem, porque o servidor não consegue ler.
 
 ## Guardar uma cópia
 
 Tudo fica na pasta `data`. O servidor guarda sozinho uma segunda cópia na pasta `backup`, do lado dela, com os últimos 14 dias.
 
 Essa cópia salva você de um engano, mas não de um disco quebrado. Pra guardar em outro disco, coloque `"backupDir": "D:/copias/bismuto"` no `bismuto.config.json`. Pra desligar, use `"backupDir": false`.
+
+### Em outro computador, pela conta de backup
+
+1. Crie uma conta só pra isso, com uma senha forte.
+2. Em Administração, na lista de Pessoas, abra as opções dela e toque em **Tornar conta de backup**.
+3. No computador que vai guardar, instale o app do Windows e entre com essa conta. Deixe o app abrir junto com o computador.
+
+A cada 6 horas, com o app aberto, ele baixa o que é novo pra pasta `Cópia do Bismuto`, dentro de Documentos. Em **Ajustes, Conta** dá pra ver quando foi a última, trocar a pasta e copiar na hora. Administração também mostra a última.
+
+Quem entra nessa conta consegue baixar tudo que o servidor guarda, inclusive os e-mails e as chaves da configuração. As conversas continuam cifradas. As mensagens temporárias não vão na cópia.
+
+### Voltar com uma cópia
+
+Serve pras duas: a da pasta `backup` e a do outro computador.
+
+1. No aparelho novo, baixe o Bismuto e rode `npm ci`. No mesmo aparelho, desligue o servidor.
+2. Leve a pasta da cópia pra ele e rode:
+
+```
+npm run restaurar -- "D:/Cópia do Bismuto"
+```
+
+3. Ligue com `npm start`.
+
+Ele usa a cópia mais nova. Pra voltar a um dia, coloque a data no fim, como `2027-01-02`. O que já estava na pasta de dados não é apagado, só muda de nome. Se não tiver `bismuto.config.json`, ele também vem da cópia.
 
 ## Mexer no código
 
@@ -184,6 +209,8 @@ npm ci
 npm run dev
 npm test
 ```
+
+O `npm run testar` abre uma versão de teste desta pasta em http://localhost:8791, com gente de mentira pra entrar num clique e sem encostar nos dados de verdade. Use pra experimentar uma mudança antes do commit.
 
 O `npm run dev` liga o emulador de login do Firebase, então não precisa de projeto nem de senha de verdade.
 

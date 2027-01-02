@@ -169,7 +169,18 @@ function saveChip(text, kind = '', ms = 2600) {
   chipTimer = setTimeout(() => el.classList.remove('show'), ms);
 }
 document.addEventListener('close', (e) => { if (e.target.contains?.($('#savechip'))) document.body.append($('#savechip')); }, true);
-const oops = (e) => { if (e.code !== 'login') saveChip(e.message, 'err', 5000); };
+const oops = (e) => { flaw(e); if (e.code !== 'login') saveChip(e.message, 'err', 5000); };
+/** Erro do código (e não uma recusa nem falta de internet) vai pra quem administra: só o erro e a linha, nada do que a pessoa escreveu. */
+const told = new Set();
+function flaw(e) {
+  if (!S.me || !e || !['TypeError', 'ReferenceError', 'RangeError', 'SyntaxError', 'InvalidStateError', 'DataError'].includes(e.name) || e.status) return;
+  const text = `${e.name}: ${e.message}`;
+  if (/Failed to fetch|Load failed|NetworkError|network|ResizeObserver|dynamically imported/i.test(text) || told.has(text) || told.size >= 10) return;
+  told.add(text);
+  fetch('/api/erro', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, stack: String(e.stack || '').slice(0, 4000) }) }).catch(() => {});
+}
+window.addEventListener('error', (e) => flaw(e.error));
+window.addEventListener('unhandledrejection', (e) => flaw(e.reason));
 /** Roda `fn` com o botão travado, e mostra o erro se der. Devolve se deu certo. */
 async function busy(btn, fn) {
   if (btn) btn.disabled = true;
@@ -320,11 +331,26 @@ async function prepare(file) {
   let blob = await toBlob(cv, 'image/webp', 0.86);
   if (!/webp|png/.test(blob.type)) blob = await toBlob(cv, 'image/jpeg', 0.88);
   URL.revokeObjectURL(url);
-  return { blob, url: URL.createObjectURL(blob), w: cv.width, h: cv.height, kind: 'image' };
+  // o feed mostra esta, e a grande só baixa quando alguém toca na foto
+  let small = null;
+  if (Math.max(cv.width, cv.height) > SMALL_PX || blob.size > 250000) {
+    const s = Math.min(1, SMALL_PX / Math.max(cv.width, cv.height));
+    const c2 = Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(cv.width * s)), height: Math.max(1, Math.round(cv.height * s)) });
+    const x = c2.getContext('2d');
+    x.imageSmoothingQuality = 'high';
+    x.drawImage(cv, 0, 0, c2.width, c2.height);
+    small = await toBlob(c2, 'image/webp', 0.78);
+    if (small && !/webp/.test(small.type)) small = await toBlob(c2, 'image/jpeg', 0.8);
+    if (!small || small.size > 390000 || small.size > blob.size * 0.8) small = null;
+  }
+  return { blob, small, url: URL.createObjectURL(blob), w: cv.width, h: cv.height, kind: 'image' };
 }
+const SMALL_PX = 960;
+/** O endereço da foto pro feed: a pequena, quando tem. */
+const picOf = (m) => `/media/${esc(m.id)}${m.p ? '?p' : ''}`;
 const PART = 6 * 1048576; // a Cloudflare aceita até 100 MB por pedido: vai em pedaços
 /** Envia e devolve o id. `on(0..1)` acompanha. */
-async function upload({ blob, w = 0, h = 0 }, on = () => {}) {
+async function upload({ blob, small, w = 0, h = 0 }, on = () => {}) {
   const { id } = await api('POST', 'media', { type: blob.type, size: blob.size, w, h });
   let at = 0;
   let fails = 0;
@@ -341,6 +367,8 @@ async function upload({ blob, w = 0, h = 0 }, on = () => {}) {
       await new Promise((r) => setTimeout(r, 700 * 2 ** fails));
     }
   }
+  // sem a pequena, o feed mostra a grande
+  if (small) await fetch(`/api/media/${id}/small`, { method: 'PUT', headers: { 'Content-Type': 'application/octet-stream' }, body: small }).catch(() => {});
   return id;
 }
 /** Abre o seletor de arquivos. */
@@ -465,7 +493,8 @@ function pickGif(anchor, cb) {
     cb({ url: g.url, w: g.w, h: g.h, title: g.title });
     api('POST', 'gifs/shared', { slug: g.slug, q: q.value.trim() }).catch(() => {});
   };
-  gifPick.ontoggle = (e) => { if (e.newState === 'closed') list.innerHTML = ''; };
+  // fechou: larga a busca que ainda estava vindo, porque não tem mais onde pôr os GIFs
+  gifPick.ontoggle = (e) => { if (e.newState !== 'closed') return; clearTimeout(timer); st.run++; st.next = false; list.innerHTML = ''; };
   const on = S.me && S.me.gifs;
   q.disabled = !on;
   if (!on) note(noGifs());

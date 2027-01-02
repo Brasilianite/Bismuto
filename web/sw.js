@@ -1,8 +1,9 @@
 /*
- * Service worker. Faz três coisas:
+ * Service worker. Faz quatro coisas:
  *   1. abre os arquivos das conversas (/_chat/f/<id>), que ficam cifrados no servidor. A chave vem da página, por mensagem;
  *   2. mostra uma página com a logo quando não tem internet, e volta sozinha;
- *   3. leva pro lugar certo quem toca num aviso.
+ *   3. mostra os avisos que chegam com o Bismuto fechado (server/push.js);
+ *   4. leva pro lugar certo quem toca num aviso.
  * Só a logo e a letra dessa página ficam guardadas: a versão do Bismuto é sempre a do servidor.
  */
 const CHUNK = 65536;
@@ -111,6 +112,12 @@ self.addEventListener('fetch', (e) => {
   if (url.pathname.startsWith('/_off/')) return e.respondWith(caches.match(url.pathname).then((r) => r || new Response('', { status: 404 })));
   if (url.pathname.startsWith('/_chat/f/')) return e.respondWith(file(e, url));
   if (e.request.mode === 'navigate') e.respondWith(fetch(e.request).catch(() => new Response(OFF, { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } })));
+});
+// todo aviso que chega tem que aparecer: o navegador desliga quem recebe e não mostra
+self.addEventListener('push', (e) => {
+  let n = {};
+  try { n = e.data.json(); } catch { /* sem conteúdo */ }
+  e.waitUntil(self.registration.showNotification(n.title || 'Bismuto', { body: n.body || 'Tem novidade pra você', tag: n.tag || 'bismuto', renotify: true, requireInteraction: !!n.ringing, icon: '/images/icon-192.png', badge: '/images/icon-192.png', data: { path: n.path || '/' } }));
 });
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();

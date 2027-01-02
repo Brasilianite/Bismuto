@@ -11,6 +11,7 @@
   --font: 'Glacial Indifference', 'Trebuchet MS', sans-serif; --font-display: var(--font); --mono: ui-monospace, Consolas, monospace;
   --brand: var(--lima); --on-brand: var(--floresta); --grad: var(--lima);
   --ring: conic-gradient(from 210deg, var(--floresta-2), var(--lima), var(--luz), color-mix(in srgb, var(--lima) 45%, #FFD93B), var(--oliva), var(--floresta-2));
+  --face: var(--brand-soft); --face-ink: color-mix(in srgb, var(--brand-text) 78%, var(--brand-soft)); /* quem não tem foto */
   --radius: 20px; --radius-sm: 12px; --zoom: 1;
   --ok: #2f8f3e; --bad: #b3352f; --warn: #94670a; --love: #d8504f;
   --hover: color-mix(in srgb, var(--floresta) 6%, transparent);
@@ -178,7 +179,8 @@ label { color: var(--text-2); }
 .eye svg { width: 21px; height: 21px; }
 
 /* gente */
-.av { width: 44px; height: 44px; border-radius: 50%; display: inline-grid; place-items: center; flex-shrink: 0; overflow: hidden; font-weight: 700; font-size: 16px; line-height: 1; user-select: none; }
+.av { width: 44px; height: 44px; border-radius: 50%; display: inline-grid; place-items: center; flex-shrink: 0; overflow: hidden; background: var(--face); color: var(--face-ink); font-weight: 700; font-size: 16px; line-height: 1; user-select: none; }
+.av:not(.grp) > svg { display: block; width: 100%; height: 100%; fill: currentColor; stroke: none; }
 .av img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .av.xs { width: 24px; height: 24px; font-size: 10px; }
 .av.s { width: 34px; height: 34px; font-size: 13px; }

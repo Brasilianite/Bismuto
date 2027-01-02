@@ -31,7 +31,8 @@ const MAX_TTL = 365 * 86400; // mensagem temporária: prazo máximo, em segundos
 const MAX_STICKERS = 60; // por grupo
 const MAX_STICKER = 600 * 1024;
 const CALL_GRACE_MS = 45000; // o aparelho tenta religar em intervalos de até uns 20 s (web/js/live.js)
-const PERMS = ['post', 'edit', 'add', 'call', 'sticker', 'fx']; // o que dá pra deixar só com os administradores
+const PERMS = ['post', 'edit', 'add', 'call', 'sticker', 'fx', 'pin']; // o que dá pra deixar só com os administradores
+const MAX_PINS = 3; // fixadas por conversa: a mais velha dá lugar
 const MAX_CALL = 8; // cada um manda vídeo direto pra todos os outros
 
 const fail = (status, msg, code) => Object.assign(new Error(msg), { status, code });
@@ -52,11 +53,13 @@ function cleanWrap(w, box) {
 }
 
 /**
+ * news(id, { kind: 'msg' | 'call', from, conv, group, n }) -> mensagem ou chamada nova pra alguém que não calou a conversa
+ * lonely(id) -> a pessoa saiu da chamada por ficar `aloneMs` sozinha nela
  * user(id) -> { id, name, presence } de quem existe e não foi banido, ou null
  * people(me, ids) -> o que `me` pode ver de cada pessoa; circle(me) -> ids de quem ela segue e de quem a segue
  * blocked(a, b) -> a bloqueou b; mayWrite(me, id) -> `id` aceita que `me` comece uma conversa; boss(id) -> administra o Bismuto
  */
-function createChat({ dir, user, people, circle, blocked, mayWrite, boss = () => false, json }) {
+function createChat({ dir, user, people, circle, blocked, mayWrite, boss = () => false, json, lonely = () => {}, aloneMs = 5 * 60000, news = () => {} }) {
   const filesDir = path.join(dir, 'files');
   const logFile = path.join(dir, 'log.jsonl');
   const stateFile = path.join(dir, 'state.json');
@@ -108,14 +111,36 @@ function createChat({ dir, user, people, circle, blocked, mayWrite, boss = () =>
     lines++;
   }
   let timer = null;
+  const vaultText = new WeakMap(); // o cofre é grande e quase nunca muda: o texto dele não é refeito a cada gravação
+  const textOf = (v) => vaultText.get(v) || vaultText.set(v, JSON.stringify(v)).get(v);
+  const stateText = () => `${JSON.stringify({ ...st, vaults: undefined }).slice(0, -1)},"vaults":{${Object.entries(st.vaults).map(([k, v]) => `${JSON.stringify(k)}:${textOf(v)}`).join(',')}}}`;
+  let saves = 0; // conta as gravações: a demorada que ficou pra trás não pisa numa mais nova
+  let writing = false;
+  let again = false; // mudou enquanto gravava
   function saveState() {
     clearTimeout(timer);
     timer = null;
-    fs.writeFileSync(stateFile + '.tmp', JSON.stringify(st));
+    again = false;
+    saves++;
+    fs.writeFileSync(stateFile + '.tmp', stateText());
     fs.renameSync(stateFile + '.tmp', stateFile);
   }
-  // leitura muda toda hora: junta as gravações
-  const saveLater = () => { timer ||= setTimeout(saveState, 500); };
+  /** Leitura muda toda hora: junta as gravações e escreve sem parar o servidor. */
+  async function saveSoon() {
+    timer = null;
+    writing = true;
+    const mine = ++saves;
+    try {
+      await fs.promises.writeFile(stateFile + '.soon', stateText());
+      if (mine === saves) fs.renameSync(stateFile + '.soon', stateFile);
+    } catch (e) {
+      console.error('[chat] não consegui gravar o estado:', e.message);
+      again ||= mine === saves;
+    }
+    writing = false;
+    if (again) { again = false; saveLater(); }
+  }
+  const saveLater = () => { if (writing) again = true; else timer ||= setTimeout(saveSoon, 1000); };
   saveState();
   for (const s of Object.values(st.sched)) for (const f of s.files) files.set(f, { by: s.from, at: Date.now(), sched: s.id });
   for (const c of Object.values(st.convs)) for (const f of c.stickers?.files || []) files.set(f.id, { by: f.by, conv: c.id, sticker: true });
@@ -229,6 +254,7 @@ function createChat({ dir, user, people, circle, blocked, mayWrite, boss = () =>
   function handOver(c) {
     if (!c.members.includes(c.by)) c.by = list(c.admins).find((d) => c.members.includes(d)) || c.members[0] || null;
     if (c.admins) c.admins = c.admins.filter((d) => d !== c.by && c.members.includes(d));
+    for (const d of Object.keys(c.bells || {})) if (!c.members.includes(d)) delete c.bells[d];
   }
   const isMember = (c, id) => c.members.includes(id);
   const since = (c, dev) => own(c.since || {}, dev) || { id: 0, e: 0 };
@@ -264,12 +290,9 @@ function createChat({ dir, user, people, circle, blocked, mayWrite, boss = () =>
     const all = listOf(c.id);
     const reads = st.reads[c.id] || {};
     const from = since(c, me).id;
-    const read = Math.max(own(reads, me) || 0, from);
     const members = c.members;
-    let unread = 0;
-    for (let i = all.length - 1; i >= 0 && all[i].id > read; i--) if (all[i].from !== me && !all[i].deleted && !all[i].sys) unread++;
     return {
-      id: c.id, type: c.type, by: c.by, at: c.at, meta: c.meta, members, reads, got: st.got[c.id] || {}, unread, last: lastId(c.id) > from ? all.at(-1) : null, call: callView(c.id),
+      id: c.id, type: c.type, by: c.by, at: c.at, meta: c.meta, members, reads, got: st.got[c.id] || {}, unread: unreadOf(c, me), bell: own(c.bells || {}, me) ?? null, pins: pinsOf(c, me), last: lastId(c.id) > from ? all.at(-1) : null, call: callView(c.id),
       hideOld: !!c.hideOld, quiet: !!c.quiet, ttl: c.ttl || 0, admins: c.admins || [], perms: c.perms || {}, stickers: c.stickers || null, fresh: c.hideOld ? members.filter((d) => isFresh(c, d)) : [],
       // de cada chave só vai o embrulho da própria pessoa, e quem mais tem um válido
       keys: c.keys.map((k) => ({ e: k.e, by: k.by, proof: k.proof, mine: validWrap(k, me) ? k.wraps[me] : null, holders: Object.keys(k.wraps).filter((d) => validWrap(k, d)) })),
@@ -317,6 +340,26 @@ function createChat({ dir, user, people, circle, blocked, mayWrite, boss = () =>
     for (const dev of new Set([...c.members, ...extra])) toDev(dev, ev);
   }
 
+  /** As fixadas que a pessoa pode ver, da mais nova pra mais velha. */
+  const pinsOf = (c, dev) => list(c.pins).filter((id) => byId.has(id) && !byId.get(id).deleted && sees(c, dev, id)).map((id) => byId.get(id));
+  function dropPin(c, id) {
+    if (!list(c.pins).includes(id)) return false;
+    c.pins = c.pins.filter((x) => x !== id);
+    return true;
+  }
+  /** Quem quer aviso desta conversa: o que a pessoa escolheu no sino ou, sem escolha, o jeito do grupo. */
+  const bell = (c, dev) => own(c.bells || {}, dev) ?? !c.quiet;
+  function unreadOf(c, dev) {
+    const all = listOf(c.id);
+    const read = Math.max(own(st.reads[c.id] || {}, dev) || 0, since(c, dev).id);
+    let n = 0;
+    for (let i = all.length - 1; i >= 0 && all[i].id > read; i--) if (all[i].from !== dev && !all[i].deleted && !all[i].sys) n++;
+    return n;
+  }
+  function spread(c, from, kind) {
+    for (const dev of c.members) if (dev !== from && bell(c, dev)) news(dev, { kind, from, conv: c.id, group: c.type !== 'dm', n: kind === 'msg' ? unreadOf(c, dev) : 0 });
+  }
+
   // ---------- chamadas ----------
   // O servidor só diz quem está na chamada e repassa os sinais cifrados. Voz e vídeo vão direto entre os aparelhos.
   const calls = new Map(); // conversa -> { id, by, at, people: Map(dev -> sid) }
@@ -329,12 +372,31 @@ function createChat({ dir, user, people, circle, blocked, mayWrite, boss = () =>
     if (!isId(sid) || ![...clients.values()].some((x) => x.dev === me && x.sid === sid)) throw fail(409, 'Reconectando, tente de novo');
     for (const [conv, k] of calls) if (conv !== c.id && k.people.has(me)) leaveCall(conv, me);
     let k = calls.get(c.id);
+    const fresh = !k;
     if (!k) calls.set(c.id, (k = { id: crypto.randomBytes(8).toString('hex'), by: me, at: new Date().toISOString(), n: 0, people: new Map() })); // n: conta as mudanças, pra lista velha que chega atrasada não valer
     if (!k.people.has(me) && k.people.size >= MAX_CALL) throw fail(409, `A chamada está cheia (máximo ${MAX_CALL} pessoas)`);
     k.people.set(me, sid);
     k.n++;
+    watchAlone(c.id);
     emit(c, { t: 'call', conv: c.id, call: callView(c.id) });
+    if (fresh) spread(c, me, 'call');
     return callView(c.id);
+  }
+  const alone = new Map(); // conversa -> { dev, t }: quem está sozinho na chamada, e o relógio pra tirar
+  function watchAlone(conv) {
+    const k = calls.get(conv);
+    const dev = k && k.people.size === 1 ? [...k.people.keys()][0] : null;
+    const was = alone.get(conv);
+    if (was && was.dev === dev) return;
+    if (was) { clearTimeout(was.t); alone.delete(conv); }
+    if (!dev) return;
+    const t = setTimeout(() => {
+      alone.delete(conv);
+      toDev(dev, { t: 'call-alone', conv }); // vai antes da lista: sem isso o app acha que a conexão caiu e volta
+      leaveCall(conv, dev);
+      lonely(dev);
+    }, aloneMs);
+    alone.set(conv, { dev, t });
   }
   function leaveCall(conv, me, sid) {
     const k = calls.get(conv);
@@ -342,6 +404,7 @@ function createChat({ dir, user, people, circle, blocked, mayWrite, boss = () =>
     k.people.delete(me);
     k.n++;
     if (!k.people.size) calls.delete(conv);
+    watchAlone(conv);
     emit(st.convs[conv], { t: 'call', conv, call: callView(conv) });
   }
 
@@ -376,6 +439,7 @@ function createChat({ dir, user, people, circle, blocked, mayWrite, boss = () =>
     listOf(c.id).push(m);
     for (const id of atts) Object.assign(files.get(id), { conv: c.id, msg: m.id, sched: null });
     emitMsg(c, 'msg', m);
+    if (!m.sys) spread(c, me, 'msg');
     if (m.exp) {
       st.seq = seq;
       saveLater();
@@ -383,7 +447,7 @@ function createChat({ dir, user, people, circle, blocked, mayWrite, boss = () =>
     }
     return m;
   }
-  /** Aviso do grupo, que o próprio servidor escreve. k: in (entrou), out (saiu), kick (tiraram), boss (virou administrador), unboss (deixou de ser). Não conta como mensagem nova. */
+  /** Aviso do grupo, que o próprio servidor escreve. k: in (entrou), out (saiu), kick (tiraram), boss (virou administrador), unboss (deixou de ser), pin (fixou uma mensagem). Não conta como mensagem nova. */
   function note(c, by, k, who) {
     who = who.filter((d) => user(d));
     if (!who.length || !c.members.length) return;
@@ -650,6 +714,13 @@ function createChat({ dir, user, people, circle, blocked, mayWrite, boss = () =>
         emit(c, { t: 'typing', conv: c.id, dev: me });
         return json(res, 200, { ok: true });
       }
+      // POST /convs/:id/bell { on }  : avisar ou não desta conversa. Vale em todos os aparelhos da pessoa
+      if (is('POST', 'convs', 'bell')) {
+        (c.bells ||= {})[me] = !!body.on;
+        saveLater();
+        toDev(me, { t: 'conv' });
+        return json(res, 200, { ok: true });
+      }
       if (is('POST', 'convs', 'read')) {
         const upTo = Math.min(lastId(c.id), Number(body.id) || 0);
         const reads = (st.reads[c.id] ||= {});
@@ -767,6 +838,16 @@ function createChat({ dir, user, people, circle, blocked, mayWrite, boss = () =>
       if (m.deleted) throw fail(410, 'Esta mensagem foi apagada');
       if (m.sys) throw fail(400, 'Os avisos do grupo não mudam');
       if (req.method !== 'DELETE') open(c, me);
+      // POST /messages/:id/pin { on }  : fixa no topo da conversa, pra todo mundo
+      if (is('POST', 'messages', 'pin')) {
+        need(c, me, 'pin', 'fixam mensagens');
+        const had = dropPin(c, m.id);
+        if (body.on) c.pins = [m.id, ...list(c.pins)].filter((x) => byId.has(x)).slice(0, MAX_PINS);
+        saveState();
+        emit(c, { t: 'conv' });
+        if (body.on && !had) note(c, me, 'pin', [me]);
+        return json(res, 200, { ok: true });
+      }
       if (is('POST', 'messages', 'react')) {
         if (body.env) m.rx[me] = envelope(body.env, key, 2000);
         else delete m.rx[me];
@@ -785,6 +866,7 @@ function createChat({ dir, user, people, circle, blocked, mayWrite, boss = () =>
         }
         Object.assign(m, { env: null, files: [], rx: {}, reply: null, deleted: true });
         const out = touch(c, m, me);
+        if (dropPin(c, m.id)) { saveState(); emit(c, { t: 'conv' }); }
         compact(); // tira o conteúdo antigo do arquivo também
         return json(res, 200, out);
       }
@@ -868,7 +950,8 @@ function createChat({ dir, user, people, circle, blocked, mayWrite, boss = () =>
     close() {
       clearTimeout(dueTimer);
       clearTimeout(expTimer);
-      if (timer) saveState();
+      for (const w of alone.values()) clearTimeout(w.t);
+      if (timer || writing) saveState();
     },
   };
 }

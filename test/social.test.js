@@ -100,9 +100,21 @@ test('a rede inteira', async (t) => {
     await ana.api('POST', `stories/${s.id}/seen`, { kind: 'amei' });
     assert.equal((await ana.api('GET', 'stories'))[0].state, 'seen');
     assert.equal((await bia.api('GET', 'users/bia/stories')).items[0].views[0].kind, 'amei');
+    assert.deepEqual((await ana.api('GET', 'users/bia/stories')).items[0].rx, { amei: 1 }); // chove pra todo mundo, sem nome
+    assert.equal((await ana.api('GET', 'users/bia/stories')).items[0].views, undefined);
+    // silenciar: vai pro fim, e dá pra voltar
+    assert.equal((await ana.api('POST', 'users/bia/mute', { on: true })).find((x) => x.handle === 'bia').muted, true);
+    assert.equal((await ana.api('POST', 'users/bia/mute', { on: false })).find((x) => x.handle === 'bia').muted, false);
+    // denunciar: quem administra vê o momento enquanto ele está no ar
+    await caio.api('POST', 'report', { story: s.id, reason: 'Spam ou golpe' });
+    const rep = (await ana.api('GET', 'admin')).reports.find((x) => x.story);
+    assert.deepEqual([rep.user.handle, rep.story.id, rep.story.text], ['bia', s.id, 'agora']);
+    assert.equal((await ana.api('GET', 'stories/' + s.id)).by.handle, 'bia');
     app.db.run('UPDATE stories SET at = at - 90000000');
     app.social.sweep();
     assert.equal((await ana.api('GET', 'stories')).length, 0);
+    await assert.rejects(ana.api('GET', 'stories/' + s.id), (e) => e.status === 404); // a resposta mostra como indisponível
+    assert.deepEqual((await ana.api('GET', 'admin')).reports.find((x) => x.story).story, { gone: true });
   });
   await t.test('tempo real', async () => {
     const ws = new WebSocket(base.replace('http', 'ws') + '/ws', { headers: { Cookie: ana.cookie, Origin: base } });
@@ -181,4 +193,26 @@ test('a rede inteira', async (t) => {
     await no(ana.api('GET', 'users/bia'), 404);
     assert.equal((await ana.call('GET', '/media/' + pub.media[0].id)).status, 404);
   });
+});
+
+test('o número de comentários é o que a pessoa vê na tela', async (t) => {
+  const { app, join } = await boot(t);
+  const ana = await join('ana', app.firstInvite());
+  const link = async () => (await ana.api('POST', 'invites', {})).code;
+  const bia = await join('bia', await link());
+  const caio = await join('caio', await link());
+  const p = await ana.api('POST', 'posts', { text: 'Mateus ou Nathan?' });
+  const one = await bia.api('POST', 'posts', { text: 'Mateus', parent: p.id });
+  const two = await caio.api('POST', 'posts', { text: 'Nathan', parent: one.id });
+  await ana.api('POST', 'posts', { text: 'sei não', parent: two.id });
+  const shown = (list) => list.reduce((n, c) => n + (c.deleted ? 0 : 1) + shown(c.replies || []), 0);
+  const both = async (c) => { const r = await c.api('GET', 'posts/' + p.id); return [r.post.counts.com, shown(r.comments)]; };
+  assert.deepEqual(await both(ana), [3, 3]);
+  await bia.api('DELETE', 'posts/' + one.id); // fica só o lugar, com as respostas
+  assert.deepEqual(await both(ana), [2, 2]);
+  await bia.api('POST', 'users/caio/block', { on: true });
+  assert.deepEqual(await both(bia), [0, 0], 'o bloqueado some, com o que está embaixo dele');
+  assert.deepEqual(await both(ana), [2, 2], 'pros outros, nada muda');
+  await ana.api('PUT', 'admin/users/caio', { banned: true });
+  assert.deepEqual(await both(ana), [0, 0]);
 });

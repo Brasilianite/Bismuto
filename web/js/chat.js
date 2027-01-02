@@ -4,6 +4,8 @@ const BzChat = (() => {
   const RUN_MS = 5 * 60000; // mensagens seguidas da mesma pessoa ficam juntas
   const IC = {
     smile: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0M9 9.5h.01M15 9.5h.01"/></svg>',
+    pin: '<svg viewBox="0 0 24 24"><path d="M9 4h6l-.700 6 3.200 3.500h-11L9.700 10z"/><path d="M12 13.500V20"/></svg>',
+    fwd: '<svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0-6 6v4"/></svg>',
     reply: '<svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 6 6v4"/></svg>',
     copy: '<svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></svg>',
     edit: '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>',
@@ -72,7 +74,7 @@ const BzChat = (() => {
     if (!r.ok) throw Object.assign(new Error(r.error), { code: r.code });
     return r.data;
   }
-  const oops = (e) => saveChip(e.message, 'err', 5000);
+  const oops = (e) => { flaw(e); saveChip(e.message, 'err', 5000); };
 
   function off(html) {
     $('#chOff').classList.toggle('hidden', !html);
@@ -120,6 +122,7 @@ const BzChat = (() => {
     people = Object.fromEntries(d.people.map((p) => [p.id, p]));
     colors = BzProfile.colors(d.people);
     if (cur && !conv()) { cur = null; msgs = []; paint(); }
+    moveBells();
     renderList();
     renderHead();
     renderLater();
@@ -160,6 +163,9 @@ const BzChat = (() => {
     ticks();
     markRead();
   }
+  let ticking = 0;
+  /** Num grupo, cada mensagem traz um aviso de recebida e um de vista por pessoa: desenha uma vez só por quadro. */
+  const ticksSoon = () => { ticking ||= requestAnimationFrame(() => { ticking = 0; if (data) ticks(); }); };
   /** Os risquinhos das minhas mensagens: enviada, recebida, visualizada. */
   function ticks() {
     drawFacts();
@@ -167,9 +173,10 @@ const BzChat = (() => {
       const node = m.from === data.me && !m.deleted && nodeOf(m.id);
       const el = node && $('[data-s=meta]', node);
       const html = el && slot.meta(m);
-      if (el && el.innerHTML !== html) el.innerHTML = html;
+      if (el && marked.get(el) !== html) { marked.set(el, html); el.innerHTML = html; }
     }
   }
+  const marked = new WeakMap(); // o que já está desenhado em cada uma
 
   // ---------- quem e o quê ----------
   const conv = (id = cur) => data && data.convs.find((c) => c.id === id);
@@ -177,7 +184,16 @@ const BzChat = (() => {
   const nameOf = (id) => (people[id] ? people[id].name : 'Conta apagada');
   const titleOf = (c) => (c.type === 'dm' ? nameOf(other(c)) : c.name);
   const personAv = (id, cls = '') => BzProfile.avatar(people[id] || { name: '?' }, cls);
-  const groupAv = (photo) => `<span class="av grp">${photo ? `<img src="${esc(photo)}" alt="" />` : IC.people}</span>`;
+  const pics = new Map(); // a foto do grupo vem como texto enorme: vira um endereço curto, e a lista não redesenha ela a cada mensagem
+  function picUrl(photo) {
+    if (!photo.startsWith('data:')) return photo;
+    if (!pics.has(photo)) {
+      const [head, body] = photo.split(',');
+      try { pics.set(photo, URL.createObjectURL(new Blob([Uint8Array.from(atob(body), (x) => x.charCodeAt(0))], { type: head.slice(5).split(';')[0] }))); } catch { return photo; }
+    }
+    return pics.get(photo);
+  }
+  const groupAv = (photo) => `<span class="av grp">${photo ? `<img src="${esc(picUrl(photo))}" alt="" />` : IC.people}</span>`;
   const convAv = (c) => (c.type === 'dm'
     ? `<span class="avwrap">${personAv(other(c))}${BzProfile.dot(people[other(c)])}</span>`
     : groupAv(c.photo));
@@ -205,10 +221,11 @@ const BzChat = (() => {
       out: `${names} saiu do grupo`,
       kick: `${name(m.from)} tirou ${names} do grupo`,
       boss: `${names} agora ${many ? 'são admins' : 'é admin'} do grupo`,
+      pin: `${name(m.from)} fixou uma mensagem`,
       unboss: `${names} ${many ? 'deixaram' : 'deixou'} de ser admin do grupo`,
     }[m.sys.k] || 'O grupo mudou';
   }
-  const noteIcon = (m) => (!m.sys ? IC.phone : { in: IC.user, boss: IC.star, unboss: IC.star }[m.sys.k] || IC.out);
+  const noteIcon = (m) => (!m.sys ? IC.phone : { in: IC.user, boss: IC.star, unboss: IC.star, pin: IC.pin }[m.sys.k] || IC.out);
   const preview = (m) => (m.deleted ? 'Mensagem apagada' : isNote(m) ? noteText(m) : m.gif ? 'GIF' : m.locked ? 'Mensagem trancada' : m.text || (m.files[0] ? fileLabel(m.files[0]) + (m.files.length > 1 ? ` +${m.files.length - 1}` : '') : ''));
   /** O mesmo, com o ícone do que é. */
   const previewHtml = (m) => {
@@ -294,7 +311,15 @@ const BzChat = (() => {
     } catch (e) { oops(e); }
   }
 
-  const isMuted = (c) => muted.includes(c.id) || (!!c.quiet && !loud.includes(c.id));
+  // o sino fica no servidor, pra valer também com o Bismuto fechado. Antes ele ficava em cada aparelho: `muted` e `loud` são o que sobrou disso
+  const isMuted = (c) => (typeof c.bell === 'boolean' ? !c.bell : muted.includes(c.id) || (!!c.quiet && !loud.includes(c.id)));
+  function moveBells() {
+    if (!muted.length && !loud.length) return;
+    for (const c of data.convs) if (typeof c.bell !== 'boolean' && (muted.includes(c.id) || loud.includes(c.id))) bz.chat('bell', c.id, !isMuted(c));
+    muted = [];
+    loud = [];
+    for (const k of ['bz.chatLoud', 'bz.chatMute']) localStorage.removeItem(k);
+  }
   function badge() {
     const n = data ? data.convs.reduce((t, c) => t + (isMuted(c) ? c.mentions : c.unread), 0) : 0;
     setBadge('chat', n);
@@ -306,6 +331,7 @@ const BzChat = (() => {
     const c = conv();
     $('.ch-main').classList.toggle('none', !c);
     page.classList.toggle('in', !!c);
+    renderPin();
     renderWarn();
     renderInfo();
     $('#chFoot').classList.toggle('shut', !!c && !can(c, 'post'));
@@ -325,6 +351,65 @@ const BzChat = (() => {
       <button type="button" class="ch-ib" data-h="safe" title="Códigos de segurança"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></button>
       <button type="button" class="ch-ib" data-h="mute" title="${isMuted(c) ? 'Voltar a avisar' : 'Silenciar os avisos desta conversa'}">${isMuted(c) ? IC.bellOff : IC.bell}</button>`;
   }
+  // ---------- fixadas ----------
+  let pinAt = 0; // com mais de uma, cada toque leva pra próxima
+  const pinned = (id) => (conv().pins || []).some((m) => m.id === id);
+  function renderPin() {
+    const el = $('#chPin');
+    const c = conv();
+    const all = (c && c.pins) || [];
+    if (!all.length) { pinAt = 0; if (!el.classList.contains('hidden')) BzMotion.hide(el); return; }
+    pinAt %= all.length;
+    const m = all[pinAt];
+    el.classList.remove('hidden');
+    BzMotion.html(el, `<button type="button" class="pin-b" data-pin="${m.id}" title="Ir pra mensagem"><i>${IC.pin}</i><span><b>${all.length > 1 ? `Fixada ${pinAt + 1} de ${all.length}` : 'Mensagem fixada'}</b><small>${previewHtml(m)}</small></span></button>${can(c, 'pin') ? `<button type="button" class="ch-ib" data-unpin="${m.id}" title="Desafixar" aria-label="Desafixar">${IC.x}</button>` : ''}`);
+  }
+  $('#chPin').addEventListener('click', (e) => {
+    const off = e.target.closest('[data-unpin]');
+    if (off) return pin(Number(off.dataset.unpin), false);
+    const b = e.target.closest('[data-pin]');
+    if (!b) return;
+    const id = Number(b.dataset.pin);
+    if (nodeOf(id)) flash(id); else open(cur, id);
+    pinAt++;
+    renderPin();
+  });
+  async function pin(id, on) {
+    try { pinAt = 0; apply(await op('pin', id, on)); saveChip(on ? 'Fixada pra todo mundo' : 'Desafixada'); } catch (e) { oops(e); }
+  }
+  /** Manda uma cópia pra outras conversas. Cada uma tem a própria chave, então os arquivos são abertos aqui e cifrados de novo. */
+  function forward(m) {
+    const to = new Set();
+    const list = data.convs.filter((c) => !c.locked && can(c, 'post') && !(c.type === 'dm' && data.blocked.includes(c.members.find((d) => d !== data.me)))).sort((a, b) => Date.parse(b.last ? b.last.at : b.at) - Date.parse(a.last ? a.last.at : a.at));
+    const dlg = openDlg(`<h2>Encaminhar</h2><p class="muted mw-q">${previewHtml(m)}</p>${list.length > 7 ? '<input type="search" id="fwQ" placeholder="Procurar conversa" aria-label="Procurar conversa" />' : ''}<div class="ch-pick" id="fwL"></div><div class="foot"><button value="no" class="ghost" formnovalidate>Cancelar</button><button type="button" id="fwOk" disabled>Encaminhar</button></div>`);
+    const draw = () => {
+      const q = BzEmojis.fold($('#fwQ') ? $('#fwQ').value : '');
+      const hit = list.filter((c) => BzEmojis.fold(titleOf(c)).includes(q));
+      $('#fwL').innerHTML = hit.map((c) => `<label class="inline"><input type="checkbox" value="${c.id}" ${to.has(c.id) ? 'checked' : ''} />${convAv(c)}<span>${esc(titleOf(c))}</span></label>`).join('') || '<p class="muted">Nenhuma conversa com esse nome</p>';
+    };
+    draw();
+    if ($('#fwQ')) $('#fwQ').oninput = draw;
+    $('#fwL').onchange = (e) => {
+      if (e.target.checked && to.size >= 5) { e.target.checked = false; return saveChip('Até 5 conversas de cada vez', 'err'); }
+      if (e.target.checked) to.add(e.target.value); else to.delete(e.target.value);
+      $('#fwOk').disabled = !to.size;
+      $('#fwOk').textContent = to.size > 1 ? `Encaminhar pra ${to.size}` : 'Encaminhar';
+    };
+    $('#fwOk').onclick = () => runDlg(async () => {
+      const files = await Promise.all(m.files.map(async (f) => {
+        const r = await fetch(fileUrl(f.id) + '?all');
+        if (!r.ok || !r.headers.get('X-Bismuto')) throw new Error('Não consegui abrir o arquivo pra encaminhar. Recarregue a página e tente de novo');
+        return { blob: await r.blob(), name: f.name, type: f.type, size: f.size, w: f.w, h: f.h, dur: f.dur, voice: f.voice, sticker: f.sticker };
+      }));
+      for (const id of [...to]) {
+        const sent = await op('send', id, { text: m.text, gif: m.gif, files: files.map((f) => ({ ...f })), fwd: true });
+        to.delete(id); // se a próxima falhar, tentar de novo não repete esta
+        if (id === cur) { upsert(sent); toEnd(); }
+      }
+      saveChip('Encaminhada');
+    });
+    dlg.showModal();
+  }
   $('#chHead').addEventListener('click', (e) => {
     const b = e.target.closest('[data-h]');
     if (!b) return;
@@ -335,14 +420,11 @@ const BzChat = (() => {
     toggleMute(cur);
   });
   function toggleMute(id) {
-    const on = isMuted(conv(id)); // estava sem aviso: volta a avisar
-    muted = muted.filter((x) => x !== id);
-    loud = loud.filter((x) => x !== id);
-    if (on) loud.push(id);
-    else muted.push(id);
-    localStorage.setItem('bz.chatLoud', JSON.stringify(loud));
-    localStorage.setItem('bz.chatMute', JSON.stringify(muted));
+    const c = conv(id);
+    const on = isMuted(c); // estava sem aviso: volta a avisar
+    c.bell = on;
     renderHead(); renderList(); badge();
+    bz.chat('bell', id, on).then((r) => { if (r.ok) return; const now = conv(id); if (now) now.bell = !on; renderHead(); renderList(); badge(); saveChip(r.error, 'err'); });
   }
 
   // ---------- painel da direita: o grupo ou a pessoa ----------
@@ -378,7 +460,7 @@ const BzChat = (() => {
   const ttlName = (s) => (TTL.find(([v]) => v === s) || [0, plural(Math.max(1, Math.round(s / 3600)), 'hora', 'horas')])[1];
   // o que dá pra deixar só com os administradores. O servidor confere, menos os sons, que vão direto entre os aparelhos
   const PERMS = {
-    post: ['Escrever mensagens', 'desligado, vira um grupo de avisos'], edit: ['Mudar nome, foto e descrição'], add: ['Chamar gente'], sticker: ['Adicionar stickers'], call: ['Começar chamadas'], fx: ['Tocar sons na chamada'],
+    post: ['Escrever mensagens', 'desligado, vira um grupo de avisos'], edit: ['Mudar nome, foto e descrição'], add: ['Chamar gente'], sticker: ['Adicionar stickers'], call: ['Começar chamadas'], fx: ['Tocar sons na chamada'], pin: ['Fixar mensagens'],
   };
   const canAddTo = (c) => can(c, 'sticker') && c.stickers.length < MAX_STICKERS;
   const stickerImg = (x) => `<img src="${esc(fileUrl(x.id))}" alt="${esc(x.name || 'Sticker')}" loading="lazy" />`;
@@ -687,7 +769,9 @@ const BzChat = (() => {
       ${mine || solo ? '' : cont ? '<span class="avgap"></span>' : `<button type="button" class="ch-who" data-who="${esc(m.from)}" title="Ver perfil e opções" aria-label="Perfil de ${esc(nameOf(m.from))}">${personAv(m.from)}</button>`}
       <div class="bw"><div class="bb">
         ${mine || solo || cont ? '' : `<b class="nm" style="color:color-mix(in srgb, ${esc(colors[m.from] || 'var(--text)')} 72%, var(--text))">${esc(nameOf(m.from))}</b>`}
+        ${m.fwd ? `<span class="fwd">${IC.fwd}Encaminhada</span>` : ''}
         ${q ? `<button type="button" class="qt" data-go="${q.id}"><b>${esc(q.from === data.me ? 'Você' : nameOf(q.from))}</b><span>${previewHtml({ ...q, files: q.file ? [q.file] : [] })}</span>${q.gif && isGif(q) ? `<img src="${esc(q.gif.url)}" alt="" />` : ''}</button>` : ''}
+        ${m.story ? `<button type="button" class="qt sto" data-story="${m.story.id}">${storyIn(m.story)}</button>` : ''}
         ${visual.length ? `<div class="cis ${visual.length > 1 ? 'many' : ''}">${visual.map((f) => media(f, visual.length > 1)).join('')}</div>` : ''}${rest.map((f) => media(f)).join('')}
         <div class="tl"><div data-s="text">${slot.text(m)}</div><div data-s="link" data-url="${esc(link)}">${linkInner(link)}</div><div class="mt" data-s="meta">${slot.meta(m)}</div></div>
         ${slot.tools(m)}
@@ -710,7 +794,38 @@ const BzChat = (() => {
             : '<div class="ch-none"><span class="spin later" role="status" aria-label="Carregando a conversa"></span></div>';
     syncPlayer();
     loadLinks();
+    loadStories();
     renderDown();
+  }
+  // ---------- resposta a um momento: a mensagem fica, e o momento some com o tempo ----------
+  const stories = new Map(); // id -> o momento, ou null se saiu do ar
+  const over = (s) => Date.now() - s.at > 86400000;
+  const storyOf = (s) => (over(s) ? null : stories.get(s.id));
+  function storyIn(s) {
+    const x = storyOf(s);
+    if (x === null) return `<b>${IC.clock}Momento indisponível</b><span>Já saiu do ar</span>`;
+    const pic = x && x.media && x.media.type.startsWith('image/');
+    return `<b>${s.by === data.me ? 'Seu momento' : 'Momento de ' + esc(nameOf(s.by))}</b><span>${x ? esc(x.text || (pic ? 'Foto' : 'Vídeo')) : '...'}</span>${pic ? `<img src="${picOf(x.media)}" alt="" />` : ''}`;
+  }
+  const redrawStory = (id) => { for (const el of $$(`[data-story="${id}"]`, box)) { const m = msgs.find((x) => x.story && x.story.id === id); if (m) el.innerHTML = storyIn(m.story); } };
+  async function loadStories() {
+    for (const s of new Map(msgs.filter((m) => m.story && !over(m.story) && !stories.has(m.story.id)).map((m) => [m.story.id, m.story])).values()) {
+      stories.set(s.id, undefined); // já pedi
+      try { stories.set(s.id, await api('GET', 'stories/' + s.id)); } catch (e) { if (e.status === 404) stories.set(s.id, null); else stories.delete(s.id); }
+      redrawStory(s.id);
+    }
+  }
+  bz.on('live', (ev) => { if (ev.t === 'story' && ev.gone && stories.has(ev.gone)) { stories.set(ev.gone, null); redrawStory(ev.gone); } });
+  /** Responde um momento como mensagem. Devolve true se foi. */
+  async function replyStory(who, s, text) {
+    if (!data) throw new Error('Abra as suas conversas uma vez neste aparelho pra poder responder');
+    apply(await op('know', who));
+    const id = (dmWith(who) || {}).id || (await newDm(who));
+    if (!id) return false;
+    await refresh();
+    const sent = await op('send', id, { text, story: { id: s.id, by: who, at: s.at } });
+    if (id === cur) upsert(sent);
+    return true;
   }
   /** Animação de uma vez só. Dá pra desligar nos ajustes. */
   function anim(el, cls) {
@@ -743,6 +858,7 @@ const BzChat = (() => {
         lk.dataset.url = linkOf(m);
         lk.innerHTML = linkInner(lk.dataset.url);
         loadLinks();
+        loadStories();
       }
       if (end) toEnd(); // a primeira reação abre uma linha embaixo do balão
       if (m.ver !== old.ver) anim($('.bb', el), 'edited');
@@ -761,17 +877,29 @@ const BzChat = (() => {
       msgs.push(m);
       box.insertAdjacentHTML('beforeend', between(last, m) + msgHtml(m, last));
       loadLinks();
+      loadStories();
       anim(nodeOf(m.id), 'enter');
       if (m.quote && nodeOf(m.quote.id)) anim($('.bb', nodeOf(m.quote.id)), 'nudge'); // a respondida dá um toque
     }
-    if (stick) toEnd();
+    if (stick) { trim(); toEnd(); }
     renderDown();
+  }
+  /** Conversa aberta há muito tempo: as antigas saem da tela, e voltam ao rolar pra cima. */
+  function trim() {
+    if (msgs.length < 300) return;
+    let i = msgs.length - 120;
+    while (i < msgs.length - 60 && joins(msgs[i - 1], msgs[i])) i++; // corta entre uma pessoa e outra, pra não sumir o nome
+    const first = nodeOf(msgs[i].id);
+    if (!first) return;
+    while (box.firstChild && box.firstChild !== first) box.firstChild.remove();
+    msgs = msgs.slice(i);
+    older = true;
   }
   function renderDown() {
     const c = conv();
     const show = c && msgs.length && (newer || !atEnd());
     if (show) $('#chDown').classList.remove('hidden'); else BzMotion.hide($('#chDown'));
-    $('#chDown').innerHTML = `${IC.end}${c && c.unread ? plural(c.unread, 'nova', 'novas') : 'Ir pro fim'}`;
+    if (show) BzMotion.html($('#chDown'), `${IC.end}${c.unread ? plural(c.unread, 'nova', 'novas') : 'Ir pro fim'}`);
   }
 
   async function open(id, at) {
@@ -888,6 +1016,7 @@ const BzChat = (() => {
     if (ev.t === 'signal') return BzCall.onSignal(ev);
     const c = conv(ev.conv || (ev.m && ev.m.conv));
     if (!c) return void refresh().catch(() => {});
+    if (ev.t === 'call-alone') return BzCall.alone(c.id);
     if (ev.t === 'call') {
       c.call = ev.call;
       if (c.id === cur) renderHead();
@@ -913,11 +1042,13 @@ const BzChat = (() => {
       const upTo = ev.t === 'read' ? c.reads : c.got;
       upTo[ev.dev] = Math.max(upTo[ev.dev] || 0, ev.id);
       if (ev.t === 'read' && ev.dev === data.me && c.unread) return void refresh().catch(() => {});
-      if (c.id === cur) ticks();
+      if (c.id === cur) ticksSoon();
       return;
     }
     const m = ev.m;
     if (ev.t === 'upd') {
+      const at = (c.pins || []).findIndex((x) => x.id === m.id);
+      if (at >= 0) { if (m.deleted) c.pins.splice(at, 1); else c.pins[at] = m; renderPin(); }
       if (c.last && c.last.id === m.id) c.last = m;
       upsert(m);
       if (m.deleted && c.unread) return void refresh().catch(() => {});
@@ -961,6 +1092,8 @@ const BzChat = (() => {
     if (img) return viewImage(img.dataset.img, img.dataset.name);
     const face = e.target.closest('[data-who]');
     if (face) return showPerson(face.dataset.who);
+    const sto = e.target.closest('[data-story]');
+    if (sto) { const x = stories.get(Number(sto.dataset.story)); return x ? BzMoments.watch(x.by.handle, null, 0, x.id) : undefined; }
     const go = e.target.closest('[data-go]');
     if (go) return nodeOf(go.dataset.go) ? flash(go.dataset.go) : open(cur, Number(go.dataset.go));
     const art = e.target.closest('.cm');
@@ -1055,6 +1188,8 @@ const BzChat = (() => {
     if (what === 'copy') { await navigator.clipboard.writeText(m.text); return saveChip('Copiado'); }
     if (what === 'reply') return reply(m);
     if (what === 'facts') return showFacts(m);
+    if (what === 'fwd') return forward(m);
+    if (what === 'pin') return pin(m.id, !pinned(m.id));
     if (what === 'edit') return startEdit(m);
     if (what === 'save') { for (const f of m.files) await download(f.id, f.name); return; }
     if (what === 'del' && await ask({ title: 'Apagar mensagem?', text: 'Ela some pra todo mundo da conversa e não dá pra desfazer.', items: [preview(m).slice(0, 120)], action: 'Apagar' })) {
@@ -1164,7 +1299,7 @@ const BzChat = (() => {
     const mine = (e) => (m.reactions[e] || []).includes(data.me);
     const item = (t, icon, label, cls = '') => `<button type="button" role="menuitem" class="mi ${cls}" data-t="${t}">${icon}${label}</button>`;
     pop.innerHTML = `<div class="qr">${quick().map((e) => `<button type="button" data-q="${esc(e)}" class="${mine(e) ? 'on' : ''}" title="Reagir com ${esc(e)}">${esc(e)}</button>`).join('')}<button type="button" data-q="" title="Escolher outro emoji" aria-label="Escolher outro emoji"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div>
-      ${item('reply', IC.reply, 'Responder')}${m.text ? item('copy', IC.copy, 'Copiar texto') : ''}${m.files.length ? item('save', IC.down, m.files.length > 1 ? 'Baixar arquivos' : 'Baixar arquivo') : ''}${m.from === data.me && conv(m.conv).type !== 'dm' ? item('facts', IC.info, 'Dados da mensagem') : ''}${m.from === data.me ? (m.gif || isSticker(m) ? '' : item('edit', IC.edit, 'Editar')) + item('del', IC.trash, 'Apagar pra todos', 'bad') : ''}`;
+      ${item('reply', IC.reply, 'Responder')}${m.warn ? '' : item('fwd', IC.fwd, 'Encaminhar')}${can(conv(m.conv), 'pin') ? item('pin', IC.pin, pinned(m.id) ? 'Desafixar' : 'Fixar no topo') : ''}${m.text ? item('copy', IC.copy, 'Copiar texto') : ''}${m.files.length ? item('save', IC.down, m.files.length > 1 ? 'Baixar arquivos' : 'Baixar arquivo') : ''}${m.from === data.me && conv(m.conv).type !== 'dm' ? item('facts', IC.info, 'Dados da mensagem') : ''}${m.from === data.me ? (m.gif || isSticker(m) ? '' : item('edit', IC.edit, 'Editar')) + item('del', IC.trash, 'Apagar pra todos', 'bad') : ''}`;
     pop.showPopover();
     const zoom = pop.currentCSSZoom || 1;
     const p = { width: pop.offsetWidth * zoom, height: pop.offsetHeight * zoom }; // o tamanho final: na entrada ele ainda está crescendo
@@ -1980,7 +2115,7 @@ const BzChat = (() => {
   paint();
   renderHead();
   return {
-    show, open, format, op, busy, connect, talk: startDm, passwordDialog, get ready() { return !!data; },
+    show, open, format, op, busy, connect, talk: startDm, replyStory, passwordDialog, get ready() { return !!data; },
     get vault() { return !!data && data.vault; },
     resetReactions() { uses = {}; localStorage.removeItem('bz.reactions'); },
     get current() { return cur; },

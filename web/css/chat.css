@@ -115,6 +115,8 @@ html[data-bubble] .cm.mine .ca .pp { color: var(--bubble); }
 .cm.mine .mt .tick.some .t2 { stroke-width: 2.1; opacity: .55; }
 .qt { max-width: 100%; display: block; text-align: left; padding: 5px 10px; background: color-mix(in srgb, var(--bg) 45%, transparent); box-shadow: inset 3px 0 0 var(--brand); border-radius: 6px; color: var(--text-2); font-weight: 400; font-size: 12.5px; }
 .qt b, .qt span { display: block; max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qt.sto { cursor: var(--cur-hand, pointer); }
+.qt.sto b svg { width: 14px; height: 14px; margin-right: 5px; vertical-align: -2px; }
 .qt:has(img) { position: relative; padding-right: 56px; }
 .qt img { position: absolute; top: 0; right: 0; width: 44px; height: 100%; object-fit: cover; border-radius: 0 6px 6px 0; }
 /* texto e hora: na mesma linha quando cabe */
@@ -227,6 +229,17 @@ html[data-bubble] .cm.mine .ca .pp { color: var(--bubble); }
 .ch-codes { display: flex; flex-direction: column; gap: 14px; max-height: 340px; overflow-y: auto; }
 .ch-codes > div { display: flex; gap: 12px; align-items: center; font-size: 14.5px; }
 .ch-codes code, .ch-codes small { display: block; font-size: 14px; margin-top: 2px; }
+.ch-pin { display: flex; align-items: center; gap: 4px; margin: 8px 16px 0; padding-right: 4px; border-radius: 12px; background: var(--panel-2); flex-shrink: 0; overflow: hidden; }
+.pin-b { flex: 1; min-width: 0; min-height: 46px; justify-content: flex-start; gap: 10px; padding: 5px 10px; border-radius: 12px; background: none; color: var(--text); text-align: left; font-weight: 400; }
+.pin-b:hover { background: var(--hover); filter: none; }
+.pin-b > i { display: grid; flex-shrink: 0; color: var(--brand-text); }
+.pin-b > i svg { width: 18px; height: 18px; }
+.pin-b span { min-width: 0; }
+.pin-b b, .pin-b small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pin-b b { font-size: 12.5px; color: var(--brand-text); }
+.pin-b small { font-size: 14px; color: var(--text-2); }
+.fwd { display: flex; align-items: center; gap: 5px; font-size: 12.5px; font-style: italic; opacity: .78; }
+.fwd svg { width: 14px; height: 14px; }
 .ch-warn { padding: 10px 16px 0; display: flex; flex-direction: column; gap: 6px; font-size: 14px; flex-shrink: 0; }
 .ch-warn > div { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 12px; background: var(--panel-2); color: var(--text-2); }
 .ch-warn > div.bad { background: color-mix(in srgb, var(--bad) 14%, var(--panel)); color: var(--text); }
@@ -236,6 +249,7 @@ html[data-bubble] .cm.mine .ca .pp { color: var(--bubble); }
 @media (max-width: 760px) { .ch-warn > div:has([data-vouch]) { flex-wrap: wrap; } .ch-warn > div:has([data-vouch]) span { flex-basis: calc(100% - 40px); } .ch-warn > div:has([data-vouch]) button { flex: 1; padding: 8px 10px; white-space: nowrap; } }
 .tx.lk { color: var(--muted); }
 #chDlg { width: min(480px, 94vw); }
+@media (max-width: 760px) { #chDlg { width: 100%; } }
 .ch-ab { display: flex; align-items: center; gap: 14px; }
 .ch-ab .av { width: 56px; height: 56px; }
 .ch-ab h2 { margin: 0; overflow-wrap: anywhere; }

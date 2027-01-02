@@ -25,6 +25,7 @@ function loadConfig(env = { ...dotenv(), ...process.env }) {
   const dataDir = path.resolve(base, s(env.BISMUTO_DATA || c.dataDir) || 'data');
   const backup = env.BISMUTO_BACKUP || c.backupDir;
   return {
+    file: fs.existsSync(file) ? file : '', // vai junto na cópia da conta de backup
     port: Number(env.BISMUTO_PORT || env.PORT || c.port) || 8790,
     host: s(env.BISMUTO_HOST || c.host) || '127.0.0.1',
     // endereço público (https://...). Vazio: aceita o endereço por onde o pedido chegou

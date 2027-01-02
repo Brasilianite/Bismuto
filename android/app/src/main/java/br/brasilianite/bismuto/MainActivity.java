@@ -4,10 +4,6 @@ import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.app.NotificationChannel;
-import android.app.NotificationManager;
-import android.app.Notification;
-import android.app.PendingIntent;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
@@ -18,6 +14,8 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.PowerManager;
+import android.provider.Settings;
 import android.util.Base64;
 import android.view.View;
 import android.view.ViewGroup;
@@ -70,7 +68,8 @@ import okhttp3.Response;
  */
 public final class MainActivity extends Activity {
     static final String CALLS = "chamadas", NEWS = "avisos";
-    private static final int PORT = 47810, ASK_MEDIA = 1, ASK_NOTICE = 2, PICK = 3, SAVE = 4;
+    static final int PORT = 47810;
+    private static final int ASK_MEDIA = 1, ASK_NOTICE = 2, PICK = 3, SAVE = 4;
     private static final String REPO = "https://api.github.com/repos/Brasilianite/Bismuto/releases/latest";
 
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -106,9 +105,7 @@ public final class MainActivity extends Activity {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         cfg = getSharedPreferences("bismuto", MODE_PRIVATE);
-        NotificationManager nm = getSystemService(NotificationManager.class);
-        nm.createNotificationChannel(new NotificationChannel(NEWS, "Mensagens e avisos", NotificationManager.IMPORTANCE_HIGH));
-        nm.createNotificationChannel(new NotificationChannel(CALLS, "Chamada em andamento", NotificationManager.IMPORTANCE_LOW));
+        GuardService.channels(this);
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         root = new FrameLayout(this);
         root.setBackgroundColor(cfg.getInt("fundo", Color.parseColor("#151925")));
@@ -147,6 +144,7 @@ public final class MainActivity extends Activity {
     @SuppressLint("SetJavaScriptEnabled")
     private void build() {
         web = new WebView(this);
+        GuardService.page = true;
         web.setBackgroundColor(Color.TRANSPARENT);
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         WebSettings s = web.getSettings();
@@ -347,7 +345,7 @@ public final class MainActivity extends Activity {
                 if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED && !cfg.getBoolean("perguntei", false)) {
                     cfg.edit().putBoolean("perguntei", true).apply();
                     requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, ASK_NOTICE);
-                }
+                } else guard();
                 return;
             }
             case "cores": {
@@ -365,7 +363,22 @@ public final class MainActivity extends Activity {
                 if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                 return;
             }
-            case "aviso": notice(q.getJSONObject("x")); return;
+            case "aviso": {
+                JSONObject x = q.getJSONObject("x");
+                GuardService.told(x.optString("tag", "bismuto"));
+                GuardService.show(this, x);
+                return;
+            }
+            case "vigia": { // sem x: só pergunta
+                if (!q.isNull("x")) {
+                    cfg.edit().putBoolean("vigia", q.getBoolean("x")).remove("bateria").apply();
+                    if (!q.getBoolean("x")) GuardService.set(this, false);
+                    else if (!GuardService.may(this) && Build.VERSION.SDK_INT >= 33) { guarding = r; requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, ASK_NOTICE); return; }
+                    else guard();
+                }
+                r.send(GuardService.wanted(this));
+                return;
+            }
             case "entrada": {
                 String had = get("entrada:" + id);
                 try { r.send(had.isEmpty() ? null : new JSONObject(Vault.open(had))); } catch (Exception e) { cfg.edit().remove("entrada:" + id).apply(); r.send(null); }
@@ -406,14 +419,16 @@ public final class MainActivity extends Activity {
     }
     private Reply saver;
 
-    private void notice(JSONObject x) {
-        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return;
-        String tag = x.optString("tag", "bismuto");
-        Intent i = new Intent(this, MainActivity.class).putExtra("path", x.optString("path", "/")).setAction("abrir:" + tag);
-        getSystemService(NotificationManager.class).notify(tag, 2, new Notification.Builder(this, NEWS)
-            .setSmallIcon(R.drawable.aviso).setColor(Color.parseColor("#F99BD1")).setContentTitle(x.optString("title")).setContentText(x.optString("body")).setAutoCancel(true)
-            .setCategory(x.optBoolean("ringing") ? Notification.CATEGORY_CALL : Notification.CATEGORY_MESSAGE)
-            .setContentIntent(PendingIntent.getActivity(this, 0, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT)).build());
+    private Reply guarding;
+    /** Liga o vigia, que avisa com o app fechado. Pra economizar bateria o Android cortaria a internet dele, então pede uma vez pra não cortar. */
+    @SuppressLint("BatteryLife")
+    private void guard() {
+        if (!GuardService.wanted(this)) return;
+        CookieManager.getInstance().flush();
+        GuardService.set(this, true);
+        if (cfg.getBoolean("bateria", false) || getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getPackageName())) return;
+        cfg.edit().putBoolean("bateria", true).apply();
+        try { startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getPackageName()))); } catch (RuntimeException e) { /* este Android não tem essa tela */ }
     }
     private void path(Intent i) {
         String p = i == null ? null : i.getStringExtra("path");
@@ -457,6 +472,11 @@ public final class MainActivity extends Activity {
 
     // ---------- respostas do Android ----------
     @Override public void onRequestPermissionsResult(int code, String[] p, int[] r) {
+        if (code == ASK_NOTICE) {
+            guard();
+            if (guarding != null) guarding.send(GuardService.wanted(this));
+            guarding = null;
+        }
         if (code != ASK_MEDIA || asking == null) return;
         PermissionRequest q = asking;
         asking = null;
@@ -489,9 +509,11 @@ public final class MainActivity extends Activity {
         if (web != null && isHome(web.getUrl()) && web.canGoBack()) web.goBack(); else moveTaskToBack(true);
     }
     @Override protected void onResume() { super.onResume(); if (web != null && isHome(web.getUrl())) hunt(); }
-    @Override protected void onStop() { super.onStop(); CookieManager.getInstance().flush(); }
+    @Override protected void onStart() { super.onStart(); GuardService.visible = true; }
+    @Override protected void onStop() { super.onStop(); GuardService.visible = false; CookieManager.getInstance().flush(); }
     @Override protected void onDestroy() {
         CallService.set(this, false);
+        GuardService.page = false;
         if (web != null) { root.removeView(web); web.destroy(); web = null; }
         if (bridge != null) bridge.close();
         work.shutdownNow();

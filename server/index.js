@@ -10,6 +10,7 @@ const { loadConfig, ROOT } = require('./config');
 const { openDb } = require('./db');
 const { verifyToken, createSessions, createDevices } = require('./auth');
 const { createMedia } = require('./media');
+const { createErrors } = require('./errors');
 const { createSocial } = require('./social');
 const { createChat } = require('./chat');
 const { createLive } = require('./live');
@@ -22,6 +23,9 @@ const { createDownloads } = require('./baixar');
 const { createLimiter } = require('./limit');
 const links = require('./link-preview');
 const gifs = require('./gifs');
+const { createBundle } = require('./pacote');
+const { createMirror } = require('./espelho');
+const { createPush } = require('./push');
 
 const VERSION = require('../package.json').version;
 const RESTART = 75; // quem ligou o servidor (iniciar.js) liga de novo quando ele sai com este código
@@ -53,11 +57,19 @@ function createServer(cfg = loadConfig(), { onRestart = () => process.exit(RESTA
     },
   });
   let publicUrl = ''; // endereço do túnel de teste, que só se sabe depois de ligar
-  const social = createSocial({ site: () => publicSite(), db, media, live, preview: links.preview, fetchImage: links.fetchImage, cleanGif: gifs.clean, hasGifs: gifs.isKey(cfg.klipy) });
+  const social = createSocial({ site: () => publicSite(), db, media, live, preview: links.preview, fetchImage: links.fetchImage, cleanGif: gifs.clean, hasGifs: gifs.isKey(cfg.klipy), news: (id, note) => push.send(id, note) });
+  const push = createPush({ db, live, user: social.userRow, site: () => publicSite(), local: !!cfg.emulator });
   const chat = createChat({
     dir: path.join(cfg.dataDir, 'chat'), json,
     user: (id) => { const u = social.userRow(id); return u && !u.banned ? u : null; },
     people: social.people, circle: social.circle, blocked: social.blocked, mayWrite: social.mayWrite, boss: (id) => !!social.userRow(id)?.admin,
+    lonely: (id) => social.award(id, 'eco'), aloneMs: cfg.aloneMs,
+    /** Mensagem ou chamada pra quem pode estar com o Bismuto fechado. */
+    news(id, { kind, from, conv, group, n }) {
+      if (!social.wants(id, kind === 'call' ? 'calls' : 'chats', from)) return;
+      const body = kind === 'call' ? 'Toque pra abrir a conversa' : `${n > 1 ? `${n} mensagens novas` : 'Mandou uma mensagem'}${group ? ' num grupo' : ''}`;
+      push.send(id, { title: `${social.userRow(from)?.name || 'Alguém'}${kind === 'call' ? (group ? ' começou uma chamada' : ' está te chamando') : ''}`, body, tag: conv, path: '/conversas/' + conv, chat: true, ringing: kind === 'call' });
+    },
   });
   social.onPerson = (id) => chat.peopleChanged(id);
   live.onMessage = (conn, m) => {
@@ -68,6 +80,7 @@ function createServer(cfg = loadConfig(), { onRestart = () => process.exit(RESTA
     } catch (e) { conn.chat.send({ t: 'no', code: e.code || '', error: e.message }); }
   };
   live.onClose = (conn) => chat.detach(conn.chat);
+  const mirror = createMirror({ dataDir: cfg.dataDir, db, config: cfg.file, version: VERSION });
   const copies = createCopies({ dataDir: cfg.dataDir, db });
   if (cfg.backupDir) {
     copies.setDir(cfg.backupDir);
@@ -145,6 +158,8 @@ function createServer(cfg = loadConfig(), { onRestart = () => process.exit(RESTA
     'Content-Security-Policy': CSP, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',
     'Permissions-Policy': 'camera=(self), microphone=(self), display-capture=(self), geolocation=(), payment=(), usb=()',
   };
+  const bundle = createBundle(WEB);
+  const errors = createErrors({ db, version: VERSION, where: bundle.where });
   const etags = new Map();
   function file(req, res, rel) {
     const full = path.join(WEB, rel);
@@ -168,7 +183,7 @@ function createServer(cfg = loadConfig(), { onRestart = () => process.exit(RESTA
   /** A página. Quem monta o cartão de um link (WhatsApp, Discord...) só aceita a foto com o endereço inteiro. */
   function home(req, res) {
     const base = originOf(req);
-    let html = fs.readFileSync(path.join(WEB, 'index.html'), 'utf8');
+    let { html } = bundle;
     if (/^https?:\/\/[\w.:[\]-]+$/.test(base)) html = html.replace('property="og:image" content="/', () => `property="og:image" content="${base}/`);
     const tag = '"' + crypto.createHash('sha1').update(html).digest('base64url') + '"';
     const headers = { ...PAGE_HEADERS, ETag: tag, 'Cache-Control': 'no-cache', 'Content-Type': TYPES['.html'] };
@@ -244,6 +259,8 @@ function createServer(cfg = loadConfig(), { onRestart = () => process.exit(RESTA
     return false;
   }
 
+  /** A última cópia que a conta de backup levou. */
+  const copied = () => { try { const c = JSON.parse(db.setting('copied')); return { at: c.at, files: c.files, by: db.get('SELECT handle FROM users WHERE id = ?', c.by)?.handle || '' }; } catch { return null; } };
   const num = (v) => { const n = Number(v); return Number.isSafeInteger(n) && n > 0 ? n : null; };
   async function api(req, res, url) {
     const m = req.method;
@@ -255,13 +272,14 @@ function createServer(cfg = loadConfig(), { onRestart = () => process.exit(RESTA
     if (!s) throw fail(401, 'Entre pra continuar', 'login');
     if (s.u.banned) throw fail(403, 'Esta conta foi suspensa por quem administra o Bismuto', 'banned');
     const me = s.id;
-    allow('all', me, 1200, 60);
+    if (a !== 'backup' || !s.u.backup) allow('all', me, 1200, 60); // a cópia pede um arquivo atrás do outro
     if (a === 'chat') return chat.handle(req, res, url, parts, me);
     const ok = (data = { ok: true }) => json(res, 200, data);
     const is = (method, ...path) => m === method && path.length === parts.length - 1 && path.every((x, i) => x === '*' || x === parts[i + 1]);
     const boss = () => { if (!s.u.admin) throw fail(403, 'Só quem administra pode fazer isso'); };
 
     // envio de arquivo: o corpo não é JSON
+    if (is('PUT', 'media', '*', 'small')) return ok(await media.receiveSmall(req, me, b));
     if (is('PUT', 'media', '*')) return ok(await media.receive(req, me, b, Number(url.searchParams.get('at'))));
     const body = ['POST', 'PUT', 'DELETE'].includes(m) ? await bodyOf(req) : {};
     const before = num(url.searchParams.get('before'));
@@ -318,14 +336,21 @@ function createServer(cfg = loadConfig(), { onRestart = () => process.exit(RESTA
       if (is('GET', 'users', '*', 'followers') || is('GET', 'users', '*', 'following')) return ok(social.followList(u, me, c));
       if (is('POST', 'users', '*', 'follow')) { allow('follow', me, 120, 600); social.follow(me, u, body.on); chat.peopleChanged(u.id); return ok(social.profile(u, me)); }
       if (is('POST', 'users', '*', 'block')) { social.block(me, u, body.on); chat.blockChanged(me, u.id); chat.peopleChanged(u.id); return ok(social.profile(u, me)); }
+      if (is('POST', 'users', '*', 'mute')) { social.muteStories(me, u, !!body.on); return ok(social.storyTray(me)); }
       if (is('GET', 'users', '*', 'stories')) return ok({ by: social.mini(u, me), items: social.storyList(u, me) });
     }
     if (is('GET', 'blocks')) return ok(social.blockList(me));
+    if (is('POST', 'erro')) { allow('erro', me, 20, 3600); errors.screen(body, req.headers['user-agent']); return ok(); }
     if (is('POST', 'report')) { allow('report', me, 20, 3600); social.report(me, body); return ok(); }
+
+    if (is('GET', 'push')) return ok({ key: push.key });
+    if (is('POST', 'push')) { allow('push', me, 60, 3600); push.add(me, s.hash, body); return ok(); }
+    if (is('DELETE', 'push')) { push.remove(me, body.endpoint); return ok(); }
 
     if (is('GET', 'stories')) return ok(social.storyTray(me));
     if (is('POST', 'stories')) { allow('story', me, 30, 3600); social.addStory(me, body); return ok(social.storyTray(me)); }
     if (is('POST', 'stories', '*', 'seen')) { social.storySeen(b, me, body.kind); return ok(); }
+    if (is('GET', 'stories', '*')) return ok(social.story(b, me));
     if (is('DELETE', 'stories', '*')) { social.deleteStory(me, b); return ok(); }
 
     if (is('POST', 'media')) { allow('media', me, 200, 3600); return ok(await media.reserve(me, body)); }
@@ -338,9 +363,15 @@ function createServer(cfg = loadConfig(), { onRestart = () => process.exit(RESTA
     if (is('POST', 'invites')) { const code = social.newInvite(me, body.max); return ok({ code, url: `${originOf(req)}/convite/${code}` }); }
     if (is('DELETE', 'invites', '*')) { social.dropInvite(me, b); return ok(); }
 
+    if (a === 'backup') {
+      if (!s.u.backup) throw fail(403, 'Só a conta de backup pode copiar os dados');
+      if (is('GET', 'backup')) { allow('backup', me, 20, 3600); return ok(await mirror.list()); }
+      if (is('POST', 'backup')) { db.set('copied', JSON.stringify({ at: Date.now(), by: me, files: num(body.files) || 0 })); return ok(); }
+      if (m === 'GET') return await mirror.send(req, res, b, c, parts[4]);
+    }
     if (a === 'admin') {
       boss();
-      if (is('GET', 'admin')) return ok({ ...social.admin(me), turn: ice.state, auto: auto.state, backup: copies.state, version: VERSION });
+      if (is('GET', 'admin')) return ok({ ...social.admin(me), turn: ice.state, auto: auto.state, backup: copies.state, copied: copied(), errors: errors.list(), version: VERSION });
       if (is('PUT', 'admin')) {
         if (body.turn !== undefined) { await ice.save(body.turn); return ok({ turn: ice.state }); }
         if (body.auto !== undefined) { auto.set(!!body.auto); return ok({ auto: auto.state }); }
@@ -353,6 +384,7 @@ function createServer(cfg = loadConfig(), { onRestart = () => process.exit(RESTA
         if (body.banned) live.drop(id);
         return ok(social.admin(me));
       }
+      if (is('DELETE', 'admin', 'errors')) { errors.clear(); return ok({ errors: [] }); }
       if (is('DELETE', 'admin', 'reports', '*')) { social.closeReport(c); return ok(social.admin(me)); }
       if (is('GET', 'admin', 'host')) return ok(onHost(req) ? hostInfo() : { host: false });
       if (is('POST', 'admin', 'host')) {
@@ -380,17 +412,21 @@ function createServer(cfg = loadConfig(), { onRestart = () => process.exit(RESTA
       if (url.pathname.startsWith('/media/')) {
         const s = sessionOf(req);
         if (!s || s.u.banned) throw fail(401, 'Entre pra continuar', 'login');
-        return await media.send(req, res, url.pathname.slice(7));
+        return await media.send(req, res, url.pathname.slice(7), url.searchParams.has('p'));
       }
       const app = url.pathname.startsWith('/baixar/') && url.pathname.slice(8);
       if (app && downloads.has(app)) { res.writeHead(302, { Location: await downloads.link(app), 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' }); return res.end(); }
       const rel = decodeURIComponent(url.pathname).replace(/^\/+/, '');
       if (rel === 'index.html') return home(req, res);
+      if (rel.startsWith('pacote/') && bundle.send(req, res, url.pathname, PAGE_HEADERS)) return;
       if (rel && !rel.includes('\0') && file(req, res, rel)) return;
       if (/\.\w{2,5}$/.test(rel) && !rel.startsWith('@')) throw fail(404, 'Arquivo não encontrado');
       home(req, res);
     } catch (e) {
-      if (!e.status) console.error('[servidor]', req.method, req.url.split('?')[0], e);
+      if (!e.status) {
+        console.error('[servidor]', req.method, req.url.split('?')[0], e);
+        errors.server(e, `${req.method} ${req.url.split('?')[0].split('/').slice(0, 4).join('/')}`);
+      }
       if (res.headersSent) return res.destroy();
       if (!req.complete) res.setHeader('Connection', 'close');
       json(res, e.status || 500, { error: e.status ? e.message : 'Alguma coisa deu errado no servidor', code: e.code && e.status ? e.code : undefined });
@@ -401,7 +437,7 @@ function createServer(cfg = loadConfig(), { onRestart = () => process.exit(RESTA
     socket.on('error', () => {});
     const s = req.url.split('?')[0] === '/ws' && sameOrigin(req) && sessionOf(req);
     if (!s || s.u.banned) return socket.end('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n');
-    live.accept(req, socket, head, { user: s.id, hash: s.hash });
+    live[/[?&]vigia=1/.test(req.url) ? 'watch' : 'accept'](req, socket, head, { user: s.id, hash: s.hash });
   });
 
   /** Ninguém entrou ainda: o primeiro convite sai no terminal, e quem usar vira quem administra. */
@@ -417,6 +453,7 @@ function createServer(cfg = loadConfig(), { onRestart = () => process.exit(RESTA
     return (closing ||= (async () => {
       auto.close();
       meeting.close();
+      push.close();
       live.close();
       chat.close();
       await new Promise((r) => { server.close(r); server.closeAllConnections(); });

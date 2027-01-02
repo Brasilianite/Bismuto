@@ -4,9 +4,9 @@ const path = require('path');
 const { createServer } = require('../server');
 
 /** Servidor numa pasta temporária, com login de teste, e um jeito curto de falar com ele. */
-async function boot(t) {
+async function boot(t, over = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bz-'));
-  const app = createServer({ port: 0, host: '127.0.0.1', url: '', dataDir: dir, firebase: { apiKey: 'k', authDomain: '', projectId: 'demo', appId: '' }, emulator: 'localhost:9099', turn: {}, backupDir: '' });
+  const app = createServer({ port: 0, host: '127.0.0.1', url: '', dataDir: dir, firebase: { apiKey: 'k', authDomain: '', projectId: 'demo', appId: '' }, emulator: 'localhost:9099', turn: {}, backupDir: '', ...over });
   const port = await app.listen();
   const base = `http://127.0.0.1:${port}`;
   t.after(async () => { await app.close(); fs.rmSync(dir, { recursive: true, force: true }); });

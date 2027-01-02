@@ -20,6 +20,7 @@ const BzBadges = (() => {
     momento: ['No momento certo', 'Publicou o primeiro momento', 'rubi', '<circle cx="12" cy="11.500" r="4.500"/><path d="M12 9v2.500l1.800 1.200"/>'],
     enquete: ['Quer saber', 'Fez a primeira enquete', 'mata', '<path d="M8 16v-3.500M12 16V7.500M16 16v-6"/>'],
     semana: ['Todo dia', 'Apareceu 7 dias seguidos', 'rubi', '<path d="M7.500 8h9v8h-9zM7.500 10.500h9M10 6.500V8M14 6.500V8"/>'],
+    eco: ['Alô? Tem alguém aí?', 'Ficou 5 minutos numa chamada sem mais ninguém', 'rubi', '<path d="M8.500 7.500h2l1 2.500-1.300.800a5.500 5.500 0 0 0 2.500 2.500l.8-1.300 2.500 1v2a1 1 0 0 1-1 1A8 8 0 0 1 7.500 8.500a1 1 0 0 1 1-1zM13.500 6.500a4 4 0 0 1 4 4"/>'],
     aniversario: ['Bodas de cristal', 'Um ano de Bismuto', 'ouro', '<path d="M7 16h10v-4H7zM12 12V9.500M12 7.500v.01"/>'],
   };
   const icon = (id) => {

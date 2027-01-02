@@ -13,7 +13,7 @@ const BzPages = (() => {
     box.innerHTML = `<div class="${grid ? 'pgrid' : 'list'}" data-in>${'<div class="skel" style="height:200px"></div>'.repeat(grid ? 3 : 2)}</div><div class="feed-end"></div>`;
     const inn = $('[data-in]', box);
     const end = $('.feed-end', box);
-    const cell = (p) => p.media.map((m, i) => { BzPosts.keep(p); return `<div data-post="${p.id}"><button type="button" data-view="${i}" aria-label="Abrir">${m.type.startsWith('video/') ? `<video src="/media/${m.id}#t=0.01" preload="metadata" muted></video><em>${I.play}</em>` : `<img src="/media/${m.id}" alt="" loading="lazy" />`}</button></div>`; }).join('');
+    const cell = (p) => p.media.map((m, i) => { BzPosts.keep(p); return `<div data-post="${p.id}"><button type="button" data-view="${i}" aria-label="Abrir">${m.type.startsWith('video/') ? `<video src="/media/${m.id}#t=0.01" preload="metadata" muted></video><em>${I.play}</em>` : `<img src="${picOf(m)}" alt="" loading="lazy" />`}</button></div>`; }).join('');
     async function load(first) {
       if (busy2 || !next || box.run !== run || !box.isConnected) return;
       busy2 = true;
@@ -53,15 +53,15 @@ const BzPages = (() => {
       const href = n.post ? '/p/' + n.post : n.kind === 'story-react' ? '' : '/@' + a.handle;
       return `<div class="nrow ${n.seen ? '' : 'new'}" data-href="${href}"><span class="nf">${n.people.slice(0, 3).map((p) => BzProfile.avatar(p, n.people.length > 1 ? 's' : '')).join('')}<i class="k-${n.kind}">${/react/.test(n.kind) ? (REACT[n.extra] || REACT.brilho).icon : ICON[n.kind] || I.bell}</i></span>
         <a class="b" href="${href || '/@' + S.me.handle}"><span>${names} ${phrase(n)}</span>${n.text ? `<small>${esc(n.text)}</small>` : ''}<time data-at="${n.at}">${ago(n.at)}</time></a>
-        ${n.thumb ? `<img src="/media/${n.thumb}" alt="" loading="lazy" />` : n.kind === 'follow' && n.people.length === 1 ? BzPeople.followBtn({ ...a, following: n.back, follower: true }) : ''}</div>`;
+        ${n.thumb ? `<img src="${picOf(n.thumb)}" alt="" loading="lazy" />` : n.kind === 'follow' && n.people.length === 1 ? BzPeople.followBtn({ ...a, following: n.back, follower: true }) : ''}</div>`;
     };
     const fresh = r.items.filter((n) => !n.seen);
     const old = r.items.filter((n) => n.seen);
-    const ask2 = 'Notification' in window && Notification.permission === 'default' ? `<div class="card tipc"><span>${I.bell}</span><div class="b"><b>Quer saber na hora?</b><small class="muted">O navegador avisa quando você está em outra aba.</small></div><button type="button" class="small" data-allow>Ligar</button></div>` : '';
+    const ask2 = 'Notification' in window && Notification.permission === 'default' ? `<div class="card tipc"><span>${I.bell}</span><div class="b"><b>Quer saber na hora?</b><small class="muted">${bz.push.can ? 'Mensagens, ligações e publicações, mesmo com o Bismuto fechado.' : 'O navegador avisa quando você está em outra aba.'}</small></div><button type="button" class="small" data-allow>Ligar</button></div>` : '';
     el.innerHTML = head('Avisos') + ask2 + (r.items.length ? `${fresh.length ? `<div class="card nlist"><h2>Novos</h2>${fresh.map(row).join('')}</div>` : ''}${old.length ? `<div class="card nlist">${fresh.length ? '<h2>Antes</h2>' : ''}${old.map(row).join('')}</div>` : ''}` : `<div class="card empty"><span class="big">${I.bell}</span><b>Nada novo</b><p>Publicações, reações, comentários e gente nova te seguindo aparecem aqui.</p></div>`);
     BzMotion.arrive($$('.card', el));
     const al = $('[data-allow]', el);
-    if (al) al.onclick = async () => { const p = await Notification.requestPermission(); al.closest('.card').remove(); if (p === 'granted') saveChip('Avisos ligados'); };
+    if (al) al.onclick = async () => { const on = await bz.push.ask().catch((e) => { oops(e); return false; }); al.closest('.card').remove(); if (on) saveChip('Avisos ligados'); };
     if (r.unseen) api('POST', 'notifs/seen').catch(() => {});
     setBadge('notifs', 0);
   }

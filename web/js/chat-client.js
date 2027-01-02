@@ -19,6 +19,15 @@ function cleanGif(g) {
 const fold = (v) => String(v ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 // foto de grupo vem de outra pessoa e vai direto pra tela: só imagem pequena passa
 const isPhoto = (p) => typeof p === 'string' && p.length <= 60000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(p);
+/** Abrir uma mensagem custa uns milésimos no computador e bem mais num celular: em fila, a tela travava. Isto devolve a vez pra ela de tempos em tempos. */
+function breather(ms = 10) {
+  let at = Date.now();
+  return async () => {
+    if (Date.now() - at < ms) return;
+    await new Promise((r) => setTimeout(r));
+    at = Date.now();
+  };
+}
 const err = (msg, code) => Object.assign(new Error(msg), { code });
 /** Nome, foto, descrição e links do grupo. Vem de outra pessoa: só passa o que a tela sabe mostrar. */
 function cleanMeta(d) {
@@ -50,6 +59,7 @@ class ChatClient {
     this.over = null;
     this.files = new Map(); // id -> { key, size, type, name }
     this.cache = new Map(); // mensagem aberta, por id:versão
+    this.opened = new Map(); // nome do grupo, stickers e reações já abertos: o mesmo envelope não é aberto de novo a cada atualização
     this.index = new Map(); // busca: conversa -> { msgs: id -> { hay, d } | null (apagada), before, full }
     this.mentions = new Map(); // conversa -> { slot, n }: menções não lidas já contadas
     this.live = false; // tempo real ligado: só assim o que está guardado aqui acompanha o servidor
@@ -355,11 +365,27 @@ class ChatClient {
   openEnv(conv, ctx, env, from) {
     const key = this.keyOf(conv, env.e);
     if (!key) return { locked: true };
+    const once = /^(meta|stk|rx)\|/.test(ctx) && [ctx, env.e, env.spk, env.iv, env.sig, env.ct.length].join('|');
     try {
-      return { data: C.open(key, `${ctx}|${env.e}`, env), warn: !this.isFrom(from, env.spk) };
+      let data = once ? this.opened.get(once) : undefined;
+      if (data === undefined) {
+        data = C.open(key, `${ctx}|${env.e}`, env);
+        if (once) {
+          this.opened.set(once, data);
+          if (this.opened.size > 3000) this.opened.delete(this.opened.keys().next().value);
+        }
+      }
+      return { data, warn: !this.isFrom(from, env.spk) };
     } catch {
       return { broken: true };
     }
+  }
+  /** Abre uma lista de mensagens sem segurar a tela. */
+  async messages(list) {
+    const rest = breather();
+    const out = [];
+    for (const m of list) { out.push(this.message(m)); await rest(); }
+    return out;
   }
   message(m, quote = true) {
     const out = { sched: !!m.sched, id: m.id, conv: m.conv, from: m.from, at: m.at, edited: m.edited, deleted: m.deleted, cid: m.cid, ver: m.ver, text: '', files: [], mentions: [], reply: null, reactions: {}, locked: false, warn: false };
@@ -377,6 +403,9 @@ class ChatClient {
       const d = r.data;
       out.text = String(d.text || '');
       out.call = !!d.call;
+      out.fwd = !!d.fwd;
+      const s = d.story;
+      if (s && Number.isSafeInteger(s.id) && typeof s.by === 'string' && Number.isFinite(s.at)) out.story = { id: s.id, by: s.by, at: s.at };
       const gif = cleanGif(d.gif);
       if (gif && gif.url === out.text) out.gif = gif;
       out.mentions = d.mentions || [];
@@ -479,6 +508,13 @@ class ChatClient {
   /** O que a tela precisa, sem chaves. */
   async view() {
     const o = this.over;
+    const rest = breather();
+    for (const c of o.convs) { // abre antes, aos poucos: a lista abaixo já encontra pronto
+      this.metaOf(c);
+      this.stickersOf(c);
+      if (c.last) this.message(c.last, false);
+      await rest();
+    }
     const convs = await Promise.all(o.convs.map(async (c) => {
       const last = c.keys.at(-1);
       const mine = !!last && !!this.keyOf(c.id, last.e);
@@ -500,8 +536,9 @@ class ChatClient {
         }
       }
       return {
-        id: c.id, type: c.type, ...meta, name, stickers, by: c.by, admins: c.admins || [], perms: c.perms || {}, hideOld: c.hideOld, quiet: c.quiet, ttl: c.ttl, at: c.at, members: c.members, reads: c.reads, got: c.got || {}, unread: c.unread, mentions, call: c.call,
+        id: c.id, type: c.type, ...meta, name, stickers, by: c.by, admins: c.admins || [], perms: c.perms || {}, hideOld: c.hideOld, quiet: c.quiet, bell: c.bell, ttl: c.ttl, at: c.at, members: c.members, reads: c.reads, got: c.got || {}, unread: c.unread, mentions, call: c.call,
         last: c.last && this.message(c.last, false),
+        pins: (c.pins || []).map((m) => this.message(m, false)),
         locked: !!last && !mine,
         // quem é da conversa mas ainda não consegue ler: alguém precisa deixar entrar. E quem trocou de chave, mesmo que já
         // leia: até eu confirmar, o que essa pessoa me manda (até a chave da conversa) não é aceito aqui
@@ -533,10 +570,10 @@ class ChatClient {
   // ---------- mensagens ----------
   async page(conv, q = '') {
     const p = await this.api('GET', `convs/${conv}/messages${q}`);
-    return { ...p, items: p.items.map((m) => this.message(m)) };
+    return { ...p, items: await this.messages(p.items) };
   }
   /** Com `when` (data ISO), fica agendada no servidor, que envia na hora marcada mesmo com este aparelho desligado. */
-  async send(conv, { text, files, reply, mentions, call, gif, cid, when }, onProgress) {
+  async send(conv, { text, files, reply, mentions, call, gif, cid, when, fwd, story }, onProgress) {
     const parts = [];
     for (const f of files || []) {
       if (!f.up) f.up = await this.upload(f, (p) => onProgress && !f.sticker && onProgress(f.name, p));
@@ -545,7 +582,7 @@ class ChatClient {
     cid ||= hex(16);
     for (let i = 0; ; i++) {
       const { e, key } = await this.sendKey(conv);
-      const env = { e, ...C.seal(this.id, key, `msg|${conv}|${cid}|1|${e}`, { text: text || '', files: parts, reply: reply || null, mentions: mentions || [], ...(call ? { call: true } : {}), ...(gif ? { gif } : {}) }) };
+      const env = { e, ...C.seal(this.id, key, `msg|${conv}|${cid}|1|${e}`, { text: text || '', files: parts, reply: reply || null, mentions: mentions || [], ...(call ? { call: true } : {}), ...(gif ? { gif } : {}), ...(fwd ? { fwd: true } : {}), ...(story ? { story } : {}) }) };
       try {
         const body = { cid, env, files: parts.map((f) => f.id), reply };
         if (when) return this.later(await this.api('POST', `convs/${conv}/schedule`, { ...body, when }));
@@ -587,6 +624,7 @@ class ChatClient {
     return this.message(await this.api('PUT', 'messages/' + id, { ver, env }));
   }
   async del(id) { return this.message(await this.api('DELETE', 'messages/' + id)); }
+  async pin(id, on) { await this.api('POST', `messages/${id}/pin`, { on }); return this.overview(); }
   async react(id, conv, emoji) {
     const m = await this.raw(id, conv);
     const cur = m.rx[this.over.me];
@@ -628,7 +666,10 @@ class ChatClient {
         if (this.searching !== run) return [];
         // a conexão caiu ou uma chave nova chegou no meio: continua num índice novo
         if (this.index.get(c.id) !== x) { this.index.set(c.id, (x = { msgs: new Map(), before: '', full: false })); continue; }
-        for (const m of p.items) this.remember(m);
+        const rest = breather();
+        for (const m of p.items) { this.remember(m); await rest(); }
+        if (this.searching !== run) return [];
+        if (this.index.get(c.id) !== x) continue;
         if (!p.older || !p.items.length) x.full = true;
         else x.before = '&before=' + p.items[0].id;
         await new Promise((r) => setTimeout(r)); // deixa a tela respirar
@@ -751,6 +792,13 @@ class ChatClient {
     this.forget();
     this.emit({ t: 'closed' });
   }
+  /** Vários avisos seguidos de que algo mudou viram uma ou duas buscas, e não uma pra cada. */
+  freshen() {
+    this.stale = true;
+    return (this.freshening ||= (async () => {
+      try { while (this.stale && !this.stopped) { this.stale = false; this.emit({ t: 'over', over: await this.overview() }); } } finally { this.freshening = null; }
+    })());
+  }
   async onEvent(ev) {
     if (this.stopped) return;
     if (ev.t === 'on') {
@@ -762,7 +810,7 @@ class ChatClient {
       return this.emit({ t: 'out' });
     }
     if (ev.t === 'chat-out') return this.emit({ t: 'out' }); // começaram do zero em outro aparelho
-    if (ev.t === 'conv') return this.emit({ t: 'over', over: await this.overview() });
+    if (ev.t === 'conv') return this.freshen();
     if (ev.t === 'people') {
       if (!this.over) return;
       const ids = new Set(ev.people.map((p) => p.id));

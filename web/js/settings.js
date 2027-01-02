@@ -10,6 +10,7 @@ const BzSettings = (() => {
       aparelhos: ['Aparelhos conectados', 'sessão celular computador encerrar navegador'],
       convidar: ['Convidar', 'convite link amigos chamar'],
       app: ['Aplicativo', 'windows android celular computador apk trocar endereço baixar instalar atualizar atualização versão'],
+      copia: ['Cópia de segurança neste computador', 'backup servidor dados restaurar pasta', () => S.me.backup],
       dados: ['Baixar meus dados', 'exportar cópia json'],
       sair: ['Sair', 'desconectar logout'],
       excluir: ['Excluir conta', 'apagar deletar'],
@@ -27,7 +28,7 @@ const BzSettings = (() => {
       papo: ['Conversas', 'notificação mensagens grupo todos seguindo ninguém'],
       ligacoes: ['Ligações', 'notificação chamada toque todos seguindo ninguém'],
       reacoes: ['Reações e comentários', 'notificação marcações seguidores todos seguindo ninguém'],
-      navegador: ['Avisos do navegador', 'notificação permissão bloqueado', () => ['default', 'denied'].includes(web())],
+      fechado: ['Com o Bismuto fechado', 'notificação permissão bloqueado navegador iphone segundo plano push'],
       sons: ['Sons', 'volume toque ligação barulho silenciar'],
     }],
     ['chamadas', 'Chamadas', {
@@ -82,10 +83,21 @@ const BzSettings = (() => {
   const sw = (id, key, hint, on, more = '') => `<div class="md-s" id="md-${id}"><label class="md-i md-sw"><input type="checkbox" class="sw" data-c="${key}" ${on ? 'checked' : ''} /><span class="b"><b>${nameOf[tab][id][0]}</b><small>${hint}</small></span></label>${more}</div>`;
   /** De quem vem o aviso. A escolha é da conta, então vale em todos os aparelhos. */
   const from = (id, key, hint) => item(id, hint, `<select data-pref="${key}" aria-label="${nameOf[tab][id][0]}">${[['all', 'De todo mundo'], ['follow', 'Só de quem eu sigo'], ['none', 'De ninguém']].map(([v, n]) => `<option value="${v}" ${(S.me.prefs[key] || 'all') === v ? 'selected' : ''}>${n}</option>`).join('')}</select>`);
+  /** Como este aparelho avisa com o Bismuto fechado: [explicação, botão]. */
+  function closed(p) {
+    const n = bz.native;
+    if (n && n.guard) return [n.guard() ? 'Ligado. O app deixa um aviso fixo e discreto na barra, que é o que o Android pede pra ele poder continuar ali' : 'Desligado. Mensagens e ligações só chegam com o app aberto', btn('guard', n.guard() ? 'Desligar' : 'Ligar', n.guard() ? 'ghost' : '')];
+    if (n) return ['O app continua perto do relógio quando você fecha a janela, e avisa por lá. Só para se você escolher Sair'];
+    if (bz.push.install) return ['No iPhone precisa instalar primeiro: no Safari, toque em Compartilhar e em Adicionar à Tela de Início. Depois abra por lá e volte aqui'];
+    if (p === 'denied') return ['Os avisos estão bloqueados. Libere nas configurações do navegador, no cadeado do lado do endereço'];
+    if (!bz.push.can) return ['Este navegador não avisa com o Bismuto fechado'];
+    if (S.cfg.notify === false) return ['Ligue o Me avisar primeiro'];
+    return p === 'granted' && bz.push.on ? ['Ligado. O aviso diz quem mandou e onde, mas não mostra a mensagem'] : ['Mensagens, ligações e publicações chegam mesmo sem o Bismuto aberto', btn('allow', 'Ligar', '')];
+  }
   /** Amostra de um tema: as cores vêm dele mesmo, pelo data-theme. */
   const sample = (id) => `<i data-theme="${id}"><b></b><b></b><b></b></i>`;
   const BUBBLES = [['#f99bd1', 'Rosa'], ['#89e7e6', 'Turquesa'], ['#a9d943', 'Lima'], ['#f2c14e', 'Dourado'], ['#f28a5b', 'Coral'], ['#d8504f', 'Vermelho'], ['#8e6bd8', 'Roxo'], ['#3072c1', 'Azul'], ['#1f7a43', 'Verde'], ['#3a4156', 'Grafite']];
-  let tab = 'conta';
+  let tab = store.get('cfgTab', 'conta'); // a última parte aberta: sair e voltar cai nela
   // o que vem do servidor fica guardado: a tela abre com o que já se sabe e só troca se mudou
   let seen = null; // aparelhos conectados
   let blocked = null;
@@ -104,6 +116,7 @@ const BzSettings = (() => {
       + card('O seu Bismuto', item('convidar', 'Traga quem você gosta', '<button type="button" class="small ghost" data-invite>Convidar</button>')
       + (bz.native ? item('app', `Versão <code>${esc(bz.native.version)}</code>. Atualiza pelo GitHub, só quando você quiser`, btn('appup', 'Procurar atualização') + (bz.native.change ? btn('appchg', 'Trocar de Bismuto') : '')) : item('app', 'Baixe a versão mais recente. No iPhone, abra pelo Safari e use Adicionar à Tela de Início', appLinks('btn small ghost')))
       + item('dados', 'Perfil, publicações, quem você segue. As conversas são cifradas e não entram', btn('export', 'Baixar')))
+      + (S.me.backup ? solo('copia', bz.native && bz.native.copy ? 'Esta é a conta de backup. Com o app aberto, os dados do servidor vêm pra cá sozinhos, a cada 6 horas' : 'Esta é a conta de backup. Entre com ela no app do Windows, no computador que vai guardar os dados: lá a cópia é feita sozinha', '', '<div id="copia"></div>') : '')
       + card('Ir embora', item('sair', 'Só deste aparelho. As conversas ficam guardadas aqui', btn('out', 'Sair'))
       + item('excluir', 'Apaga tudo e não tem volta', btn('erase', 'Excluir', 'danger'))),
     aparencia: () => {
@@ -123,11 +136,11 @@ const BzSettings = (() => {
     avisos: () => {
       const p = web();
       return card('Avisos', sw('avisar', 'notify', 'Desligado, este aparelho só mostra o cartão das ligações, sem som', S.cfg.notify !== false)
-        + (p === 'default' ? item('navegador', 'Pra saber mesmo em outra aba', btn('allow', 'Ligar', '')) : p === 'denied' ? item('navegador', 'Estão bloqueados. Libere no cadeado do lado do endereço') : ''))
+        + item('fechado', ...closed(p)))
         + card('De quem você quer aviso', from('publicacoes', 'posts', 'Quando alguém publica')
         + from('papo', 'chats', 'Mensagens. Pra calar uma conversa só, use o sino dela')
         + from('ligacoes', 'calls', 'O toque e o cartão de quem está chamando')
-        + from('reacoes', 'social', 'E também quem te marca ou começa a te seguir. Tudo continua na tela Avisos'), { hint: 'Vale em todos os seus aparelhos, com o Bismuto aberto.' });
+        + from('reacoes', 'social', 'E também quem te marca ou começa a te seguir. Tudo continua na tela Avisos'), { hint: 'Vale em todos os seus aparelhos.' });
     },
     conversas: () => {
       const c = S.cfg;
@@ -175,11 +188,12 @@ const BzSettings = (() => {
     const l = window.BzCall ? BzCall.volumes.list() : [];
     return l.length ? l.map((v) => `<label class="snd-vol"><span>${{ scr: 'Tela de ', fx: 'Sons de ' }[v.kind] || ''}${esc(v.name)}</span><input type="range" min="0" max="100" value="${Math.round(v.vol * 100)}" data-vol-of="${esc(v.key)}" /><b>${Math.round(v.vol * 100)}%</b></label>`).join('') + '<button type="button" class="link" data-x="vols">Voltar todos pro normal</button>' : '<p class="muted">Todo mundo no volume normal.</p>';
   };
-  const LOAD = { conta: sessions, privacidade: blocks, sobre: about, dev };
+  const LOAD = { conta: () => { sessions(); copyBox(); }, privacidade: blocks, sobre: about, dev };
 
   function show(t) {
     const was = tab;
-    tab = tabs().some(([k]) => k === t) ? t : 'conta';
+    tab = [t, tab].find((x) => tabs().some(([k]) => k === x)) || 'conta';
+    store.set('cfgTab', tab);
     if (was !== tab) BzMotion.swap($('.cfg-doc'));
     $('#cfgTitle').textContent = TABS.find(([k]) => k === tab)[1];
     $('#cfgSub').textContent = SUB[tab];
@@ -321,6 +335,18 @@ const BzSettings = (() => {
     index();
     window.scrollTo(0, y);
   }
+  /** A situação da cópia feita pelo app. Enquanto copia, a tela vai acompanhando. */
+  let copying = null;
+  async function copyBox() {
+    clearTimeout(copying);
+    if (!S.me.backup || !bz.native || !bz.native.copy) return;
+    const c = await bz.native.copy().catch(() => null);
+    if (!c || !$('#copia')) return;
+    const pct = c.total ? Math.floor((c.done / c.total) * 100) : 0;
+    put('#copia', `<p>${c.busy ? `Copiando${c.total ? `, ${pct}% de ${bytes(c.total)}` : ''}` : c.error ? `<b>Não consegui copiar:</b> ${esc(c.error)}. Tento de novo daqui a pouco` : c.at ? `Última cópia ${ago(c.at) === 'agora' ? 'agora' : 'há ' + ago(c.at)}` : 'Nenhuma cópia ainda'}. Pasta <code>${esc(c.dir)}</code></p>
+      <div class="inline">${btn('cp-now', I.copy + 'Copiar agora')}${btn('cp-open', 'Abrir a pasta')}${c.busy ? '' : btn('cp-dir', 'Trocar a pasta')}</div>`);
+    copying = setTimeout(copyBox, c.busy ? 1500 : 30000);
+  }
   let taps = 0;
   let last = 0;
   /** Seis cliques seguidos em Sobre. Devolve true quando liberou agora. */
@@ -378,6 +404,7 @@ const BzSettings = (() => {
       const [a, b] = k.split('.');
       await bz.saveConfig(b ? { [a]: { [b]: e.target.checked } } : { [a]: e.target.checked });
       if (a === 'look') applyLook();
+      if (a === 'notify') { (e.target.checked ? bz.push.start() : bz.push.stop()).catch((x) => console.warn('[avisos]', x.message)).then(() => tab === 'avisos' && show(tab)); if (bz.native && bz.native.guardSet) bz.native.guardSet(e.target.checked).then(() => { if (tab === 'avisos') show(tab); }); }
       if (b === 'mouse') $('#mouCor').classList.toggle('hidden', !e.target.checked || !matchMedia('(pointer: fine)').matches);
     }
     if (e.target.dataset.pref) { try { BzApp.setMe(await api('PUT', 'me', { prefs: { [e.target.dataset.pref]: e.target.value } })); saveChip('Salvo'); } catch (x) { oops(x); show(tab); } }
@@ -401,11 +428,15 @@ const BzSettings = (() => {
     if (!x) return;
     const k = x.dataset.x;
     if (Object.hasOwn(DEV, k)) return void busy(x, async () => DEV[k]());
+    if (k === 'cp-now') busy(x, async () => { await bz.native.copyDo('agora'); copyBox(); });
+    if (k === 'cp-open') bz.native.copyDo('abrir');
+    if (k === 'cp-dir') busy(x, async () => { await bz.native.copyDo('trocar'); copyBox(); });
     if (k === 'vols') { BzCall.volumes.clear(); put('#vols', volRows()); }
     if (k === 'edit') BzPeople.edit();
     if (k === 'mood') BzPeople.mood();
     if (k === 'vault') BzChat.passwordDialog();
-    if (k === 'allow') { await Notification.requestPermission(); show(tab); }
+    if (k === 'allow') return void busy(x, async () => { const on = await bz.push.ask(); show(tab); if (on) saveChip('Avisos ligados'); });
+    if (k === 'guard') return void busy(x, async () => { await bz.native.guardSet(!bz.native.guard()); show(tab); });
     if (k === 'appup') bz.native.update();
     if (k === 'appchg') bz.native.change();
     if (k === 'pass') busy(x, async () => { await BzAuth.reset(); saveChip('Link enviado. Olhe seu e-mail', '', 4000); });
@@ -428,19 +459,26 @@ const BzSettings = (() => {
     try { d = await api('GET', 'admin'); } catch (e) { el.innerHTML = BzPages.head('Administração') + `<div class="card empty"><b>${esc(e.message)}</b></div>`; return false; }
     const draw = () => {
       el.innerHTML = `${BzPages.head('Administração')}<div class="card stats"><span><b>${count(d.n.people)}</b>${d.n.people === 1 ? 'usuário' : 'usuários'}</span><span title="Quem abriu o Bismuto nos últimos 7 dias"><b>${count(d.n.week)}</b>${d.n.week === 1 ? 'usuário ativo' : 'usuários ativos'} na semana</span><span><b>${count(d.n.posts)}</b>${d.n.posts === 1 ? 'publicação' : 'publicações'}</span></div>
-        ${d.reports.length ? `<div class="card"><h2>Denúncias</h2>${d.reports.map((r) => `<div class="rep"><p><b>${esc(r.by ? r.by.name : 'Alguém')}</b> denunciou ${r.post ? 'uma publicação de ' : ''}<a href="/@${r.user.handle}">@${r.user.handle}</a> <time class="muted">${ago(r.at)}</time></p><p>${esc(r.reason)}</p>${r.post ? `<a class="p-quote" href="/p/${r.post.id}"><span class="p-text">${esc(r.post.text || 'Publicação sem texto')}</span></a>` : ''}<div class="inline"><button type="button" class="small ghost" data-rep="${r.id}">Resolvida</button>${r.post ? `<button type="button" class="small ghost" data-rmp="${r.post.id}">${I.trash}Apagar publicação</button>` : ''}</div></div>`).join('')}</div>` : ''}
+        ${d.reports.length ? `<div class="card"><h2>Denúncias</h2>${d.reports.map((r) => `<div class="rep"><p><b>${esc(r.by ? r.by.name : 'Alguém')}</b> denunciou ${r.post ? 'uma publicação de ' : r.story ? 'um momento de ' : ''}<a href="/@${r.user.handle}">@${r.user.handle}</a> <time class="muted">${ago(r.at)}</time></p><p>${esc(r.reason)}</p>${r.post ? `<a class="p-quote" href="/p/${r.post.id}"><span class="p-text">${esc(r.post.text || 'Publicação sem texto')}</span></a>` : ''}${r.story ? `<div class="p-quote ${r.story.gone ? 'gone' : ''}">${r.story.gone ? 'O momento já saiu do ar' : `<span class="p-text">${esc(r.story.text || (r.story.media ? '' : 'Momento sem texto'))}</span>${!r.story.media ? '' : r.story.media.type.startsWith('video/') ? `<video src="/media/${r.story.media.id}" controls playsinline preload="metadata"></video>` : `<img src="${picOf(r.story.media)}" alt="Momento denunciado" loading="lazy" />`}`}</div>` : ''}<div class="inline"><button type="button" class="small ghost" data-rep="${r.id}">Resolvida</button>${r.post ? `<button type="button" class="small ghost" data-rmp="${r.post.id}">${I.trash}Apagar publicação</button>` : ''}${r.story && !r.story.gone ? `<button type="button" class="small ghost" data-rms="${r.story.id}">${I.trash}Apagar momento</button>` : ''}</div></div>`).join('')}</div>` : ''}
         <div class="card"><h2>Entrada</h2><label class="inline sw-row"><span>Cadastro aberto<small>Qualquer pessoa com e-mail confirmado cria conta. Desligado, só com convite</small></span><input type="checkbox" class="sw" data-adm="open" ${d.open ? 'checked' : ''} /></label><label class="inline sw-row"><span>Todo mundo pode convidar<small>Desligado, só quem administra cria convites</small></span><input type="checkbox" class="sw" data-adm="invites" ${d.invites === 'all' ? 'checked' : ''} /></label><button type="button" class="small ghost" data-invite>${I.invite}Criar convite</button></div>
         <div class="card"><h2>Atualização</h2><div id="upd">${upd || '<div class="skel" style="height:54px"></div>'}</div>${d.auto.can ? `<label class="inline sw-row"><span>Atualizar sozinho<small>Entre 3h e 6h da manhã, com ninguém em chamada. Só versões que passaram nos testes, e com cópia dos dados antes${d.auto.last ? `. ${d.auto.last.ok ? esc(d.auto.last.text) : 'A última tentativa falhou: ' + esc(d.auto.last.text)}, em ${new Date(d.auto.last.at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}` : ''}</small></span><input type="checkbox" class="sw" data-adm="auto" ${d.auto.on ? 'checked' : ''} /></label>` : ''}</div>
         <div class="card"><h2>Chamadas em qualquer rede</h2>${row(I.phone, d.turn.on ? 'TURN ligado' : 'TURN desligado', d.turn.on ? 'Quando os aparelhos não se acham direto, a chamada passa cifrada pela Cloudflare' : 'Em algumas redes de celular ou empresa a chamada não conecta. A Cloudflare tem um TURN de graça até 1.000 GB por mês', d.turn.on && !d.turn.fixed ? '<button type="button" class="small ghost" data-turnoff>Desligar</button>' : '')}${d.turn.on ? '' : `<details class="turn"><summary>${I.next}<b>Ligar o TURN</b></summary>
           <ol><li>Abra o <a href="https://dash.cloudflare.com/?to=/:account/realtime/turn" target="_blank" rel="noreferrer">TURN no painel da Cloudflare</a> e entre na sua conta.</li><li>Crie uma chave TURN, com o nome que quiser.</li><li>Copie os dois códigos que ela mostra e cole aqui. O segredo só aparece uma vez.</li></ol>
           <form data-turn><label>ID da chave<input name="keyId" autocomplete="off" spellcheck="false" required /></label><label>Segredo da chave<input name="token" type="password" autocomplete="off" required /></label><button class="small">Conferir e ligar</button></form>
           <p class="muted">Acima de 1.000 GB no mês, a Cloudflare cobra 0,05 dólar por GB. Só gasta a chamada que não consegue ir direto.</p></details>`}</div>
-        <div class="card"><h2>Servidor</h2>${row(I.copy, 'Cópia de segurança', d.backup && d.backup.dir ? (d.backup.error ? esc(d.backup.error) : `${d.backup.at ? `Última ${ago(Date.parse(d.backup.at) || d.backup.at) === 'agora' ? 'agora' : 'há ' + ago(Date.parse(d.backup.at) || d.backup.at)}` : 'Fazendo a primeira'}, na pasta ${esc(d.backup.dir)}`) : 'Desligada no bismuto.config.json', '')}</div>
+        <div class="card"><h2>Servidor</h2>${row(I.copy, 'Cópia de segurança', d.backup && d.backup.dir ? (d.backup.error ? esc(d.backup.error) : `${d.backup.at ? `Última ${ago(Date.parse(d.backup.at) || d.backup.at) === 'agora' ? 'agora' : 'há ' + ago(Date.parse(d.backup.at) || d.backup.at)}` : 'Fazendo a primeira'}, na pasta ${esc(d.backup.dir)}`) : 'Desligada no bismuto.config.json', '')}${keeper()}</div>
+        <div class="card"><div class="md-h"><h2>Erros</h2>${d.errors.length ? '<button type="button" class="small ghost" data-noerr>Limpar</button>' : ''}</div><p class="muted">O que quebrou na tela de alguém ou no servidor nos últimos 30 dias. Não diz de quem foi nem guarda o que a pessoa escreveu.</p>${d.errors.map((x) => `<div class="rep err"><p><b>${esc(x.text)}</b></p><p class="muted">${[x.kind === 'tela' ? 'Na tela' : 'No servidor', x.place && `<code>${esc(x.place)}</code>`, x.device && esc(x.device), 'versão ' + esc(x.version), x.n > 1 ? `${count(x.n)} vezes, a última ${ago(x.last) === 'agora' ? 'agora' : 'há ' + ago(x.last)}` : ago(x.last) === 'agora' ? 'agora' : 'há ' + ago(x.last)].filter(Boolean).join(', ')}</p></div>`).join('') || '<p>Nenhum erro por aqui.</p>'}</div>
         <div class="card"><h2>Pessoas</h2>${d.people.length > 8 ? '<input type="search" placeholder="Procurar" aria-label="Procurar pessoa" data-q />' : ''}<div class="plist" data-pl></div></div>`;
       people('');
       return update();
     };
-    const people = (q) => { const f = BzEmojis.fold(q); $('[data-pl]', el).innerHTML = d.people.filter((p) => BzEmojis.fold(p.name + ' ' + p.handle).includes(f)).map((p) => `<div class="prow">${face(p, 's')}<a class="b" href="/@${p.handle}"><b>${esc(p.name)}${p.admin ? BzProfile.ADMIN : ''}</b><small>@${p.handle}${p.banned ? ', suspensa' : ''}, visto há ${ago(p.seen)}</small></a>${p.me ? '' : `<button type="button" class="ib" data-pm="${p.handle}" aria-label="Opções de ${esc(p.name)}">${I.dots}</button>`}</div>`).join(''); };
+    /** Quem leva a cópia pra outro computador, e quando foi a última. */
+    const keeper = () => {
+      const who = d.people.filter((p) => p.backup).map((p) => '@' + p.handle).join(', ');
+      return row(I.shield, 'Cópia em outro computador', !who ? 'Nenhuma conta de backup. Em Pessoas, abra as opções de uma conta e toque em Tornar conta de backup. Depois entre com ela no app do Windows do computador que vai guardar'
+        : `Feita por ${esc(who)}, pelo app do Windows. ${d.copied ? `Última ${ago(d.copied.at) === 'agora' ? 'agora' : 'há ' + ago(d.copied.at)}, com ${plural(d.copied.files, 'arquivo', 'arquivos')}` : 'Nenhuma chegou lá ainda'}`, '');
+    };
+    const people = (q) => { const f = BzEmojis.fold(q); $('[data-pl]', el).innerHTML = d.people.filter((p) => BzEmojis.fold(p.name + ' ' + p.handle).includes(f)).map((p) => `<div class="prow">${face(p, 's')}<a class="b" href="/@${p.handle}"><b>${esc(p.name)}${p.admin ? BzProfile.ADMIN : ''}</b><small>@${p.handle}${p.banned ? ', suspensa' : ''}${p.backup ? ', conta de backup' : ''}, visto há ${ago(p.seen)}</small></a>${`<button type="button" class="ib" data-pm="${p.handle}" aria-label="Opções de ${esc(p.name)}">${I.dots}</button>`}</div>`).join(''); };
     async function update(force) {
       const box = $('#upd', el);
       let u;
@@ -474,12 +512,20 @@ const BzSettings = (() => {
         });
       }
       if ((b = at('[data-turnoff]'))) { if (await ask({ title: 'Desligar o TURN?', text: 'As chamadas voltam a depender da ligação direta. Pra ligar de novo, você vai precisar dos dois códigos.', action: 'Desligar' })) busy(b, async () => { d = { ...d, ...(await api('PUT', 'admin', { turn: null })) }; draw(); }); return; }
+      if ((b = at('[data-noerr]'))) return void busy(b, async () => { d = { ...d, ...(await api('DELETE', 'admin/errors')) }; draw(); saveChip('Lista limpa'); });
       if ((b = at('[data-rep]'))) return void busy(b, async () => { d = { ...d, ...(await api('DELETE', 'admin/reports/' + b.dataset.rep)) }; draw(); });
       if ((b = at('[data-rmp]'))) { if (await ask({ title: 'Apagar publicação?', text: 'Ela some pra todo mundo.', action: 'Apagar' })) busy(b, async () => { await api('DELETE', 'posts/' + b.dataset.rmp); d = await api('GET', 'admin'); draw(); }); return; }
+      if ((b = at('[data-rms]'))) { if (await ask({ title: 'Apagar momento?', text: 'Ele sai do ar pra todo mundo.', action: 'Apagar' })) busy(b, async () => { await api('DELETE', 'stories/' + b.dataset.rms); d = await api('GET', 'admin'); draw(); }); return; }
       if ((b = at('[data-pm]'))) {
         const p = d.people.find((x) => x.handle === b.dataset.pm);
         const set = async (ch) => { try { d = { ...d, ...(await api('PUT', 'admin/users/' + p.handle, ch)) }; draw(); saveChip('Salvo'); } catch (x) { oops(x); } };
+        const keep = { icon: I.copy, label: p.backup ? 'Tirar da função de backup' : 'Tornar conta de backup', run: async () => {
+          if (!p.backup && !(await ask({ title: `${p.me ? 'A sua conta' : first(p)} vai guardar a cópia?`, text: `Com ${p.me ? 'ela' : 'essa conta'}, o app do Windows baixa tudo do servidor: contas, e-mails, publicações, fotos e as chaves da configuração. As conversas vão cifradas, sem dar pra ler. Use uma conta sua, com uma senha forte, num computador de confiança.`, action: 'Tornar conta de backup' }))) return;
+          set({ backup: !p.backup });
+        } };
+        if (p.me) return menu(b, [keep]);
         return menu(b, [
+          keep,
           { icon: I.shield, label: p.admin ? 'Tirar da administração' : 'Tornar administrador', run: async () => { const r = await BzPeople.rank(p); if (r) { d = { ...d, ...r }; draw(); } } },
           { icon: I.lock, label: 'Destrancar conversas', run: () => BzPeople.unlock(p) },
           { icon: I.ban, label: p.banned ? 'Tirar suspensão' : 'Suspender conta', bad: !p.banned, run: async () => { if (p.banned || (await ask({ title: `Suspender ${first(p)}?`, text: 'A pessoa sai na hora e o que ela publicou some até você tirar a suspensão.', action: 'Suspender' }))) set({ banned: !p.banned }); } },

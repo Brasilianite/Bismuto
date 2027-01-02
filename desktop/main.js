@@ -5,10 +5,13 @@
  */
 const { app, BrowserWindow, Menu, Notification, Tray, WebContentsView, clipboard, desktopCapturer, dialog, ipcMain, nativeImage, safeStorage, screen, session, shell } = require('electron');
 const fs = require('fs');
+const http = require('http');
+const https = require('https');
 const path = require('path');
 const { createNotices } = require('./aviso');
 const { createHost, isOwn } = require('./servidor');
 const { createBridge } = require('./ponte');
+const { createPull } = require('./copia');
 const { move } = require('./mudanca');
 const meeting = require('./encontro');
 const setup = require('./instalar');
@@ -186,6 +189,35 @@ const open = (quiet = false, now = false) => (opening ||= (async () => {
 })().finally(() => { opening = null; }));
 const load = () => (cfg.url ? open() : win.loadFile(TELA).catch(() => {}));
 const lost = () => { if (!opening) win?.loadFile(TELA, { query: { falha: '1', url: cfg.url } }).catch(() => {}); };
+
+// ---------- cópia de segurança neste computador ----------
+/** Pedido ao Bismuto com a sessão que está aberta na janela. Devolve a resposta pra ir gravando aos poucos. */
+async function asMe(method, url, { headers = {}, body } = {}) {
+  const at = new URL(home());
+  const jar = await session.defaultSession.cookies.get({ url: at.origin });
+  return new Promise((ok, no) => {
+    const req = (at.protocol === 'https:' ? https : http).request({
+      hostname: cfg.id ? '127.0.0.1' : at.hostname, port: at.port || undefined, method, path: url, // o endereço da ponte só existe dentro do app
+      headers: { Host: at.host, Origin: at.origin, Cookie: jar.map((c) => `${c.name}=${c.value}`).join('; '), 'User-Agent': 'Bismuto/' + app.getVersion(), ...headers, ...(body ? { 'Content-Length': Buffer.byteLength(body) } : {}) },
+    }, ok);
+    req.setTimeout(120000, () => req.destroy(new Error('O servidor demorou demais')));
+    req.on('error', no);
+    req.end(body);
+  });
+}
+const copyDir = () => cfg.copia?.dir || path.join(app.getPath('documents'), 'Cópia do Bismuto');
+const pull = createPull({ ask: asMe, dir: copyDir, at: cfg.copia?.at || 0, changed: () => { if (pull.state.at !== (cfg.copia?.at || 0)) save({ copia: { ...cfg.copia, at: pull.state.at } }); } });
+const copyCheck = () => { if (home()) pull.check().catch(() => {}); };
+ipcMain.handle('copia-ver', (e) => (fromHome(e) ? { ...pull.state, dir: copyDir() } : null));
+ipcMain.handle('copia-fazer', async (e, what) => {
+  if (!fromHome(e)) return;
+  if (what === 'agora') { await pull.check(); if (pull.state.on) pull.run(); } // não espera acabar: a tela vai perguntando
+  if (what === 'abrir') { fs.mkdirSync(copyDir(), { recursive: true }); shell.openPath(copyDir()); }
+  if (what === 'trocar' && !pull.state.busy) {
+    const { canceled, filePaths } = await dialog.showOpenDialog(win, { title: 'Onde guardar a cópia do Bismuto?', buttonLabel: 'Guardar aqui', defaultPath: copyDir(), properties: ['openDirectory', 'createDirectory'] });
+    if (!canceled && filePaths[0]) { save({ copia: { dir: filePaths[0], at: 0 } }); pull.state.at = 0; copyCheck(); }
+  }
+});
 
 // ---------- a faixa de cima ----------
 /*
@@ -428,7 +460,7 @@ ipcMain.on('tela', (e, id, sound) => { if (picker(e)) picking.done(id, sound ===
 // ---------- conversa com a página ----------
 ipcMain.on('versao', (e) => { e.returnValue = app.getVersion(); });
 ipcMain.on('site', (e) => { e.returnValue = fromHome(e) ? originOf(cfg.url) : ''; });
-ipcMain.on('entrou', (e) => { if (fromHome(e)) getCard(); });
+ipcMain.on('entrou', (e) => { if (fromHome(e)) { getCard(); setTimeout(copyCheck, 30000); } });
 ipcMain.on('contador', (e, n) => { if (fromHome(e)) setBadge(n); });
 ipcMain.on('mostrar', (e) => { if (fromHome(e)) show(); });
 /*
@@ -586,5 +618,6 @@ else {
     createWindow();
     setTimeout(() => look(), 8000);
     setInterval(() => look(), 6 * 3600000);
+    setInterval(copyCheck, 30 * 60000);
   });
 }

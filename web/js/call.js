@@ -359,6 +359,12 @@ window.BzCall = (() => {
     }
     if (state && !call && !joining) maybeRing(conv, state, live);
   }
+  /** O servidor encerrou: fiquei tempo demais sem ninguém na chamada. */
+  function alone(conv) {
+    if (!call || call.conv !== conv) return;
+    hangUp(true);
+    saveChip('Encerrei a chamada: passaram 5 minutos sem mais ninguém nela', '', 7000);
+  }
   // o servidor reiniciou ou a conexão com ele caiu: a voz continua direto, só precisa voltar pra lista
   let back = null;
   function rejoin(tries = 0) {
@@ -888,5 +894,5 @@ window.BzCall = (() => {
     if (ringing) ringing.stop();
     ringing = null;
   }
-  return { join, settings, live, volumes, place: () => call && render(), look, onState, onSignal, hangUp, get current() { return call; } };
+  return { join, settings, live, volumes, place: () => call && render(), look, onState, onSignal, alone, hangUp, get current() { return call; } };
 })();
