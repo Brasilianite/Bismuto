@@ -1,5 +1,17 @@
 # Novidades do Bismuto
 
+## 1.0.17, 02/01/2027
+
+As conversas ficaram mais fáceis de usar com o dedo, e o Para você mostra primeiro o que é mais novo.
+
+- **Arraste pra responder:** no celular, puxe a mensagem dos outros pra direita e a sua pra esquerda
+- **Segure pra ver as opções** da mensagem. As setinhas saíram da tela do celular
+- **Para você em ordem:** da publicação mais nova pra mais antiga
+- **Ajustes no celular:** os textos não ficam mais espremidos do lado dos botões
+- **Stickers:** vão sem aviso de envio, e os administradores do grupo tiram qualquer um pelo X nas configurações
+- **Configurações do grupo:** abrem sem piscar e continuam onde você estava quando algo muda
+- **Conversa carregando:** não aparece mais "Nenhuma mensagem ainda" antes da hora, e se ela não abrir dá pra tentar de novo
+
 ## 1.0.16, 02/01/2027
 
 A chamada aguenta quando a internet de quem hospeda pisca, e as mensagens do grupo não param mais de chegar.
