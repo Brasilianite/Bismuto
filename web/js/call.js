@@ -155,12 +155,19 @@ window.BzCall = (() => {
       for (const t of stream.getTracks()) {
         const s = this.pc.addTrack(t, stream);
         this.senders.set(t, s);
-        if (stream === call.screen) {
-          // tela precisa de letra nítida
-          const p = s.getParameters();
-          if (p.encodings && p.encodings[0]) { p.encodings[0].maxBitrate = t.kind === 'audio' ? 128e3 : 4e6; s.setParameters(p).catch(() => {}); }
-        }
+        this.limit(t, s);
       }
+    }
+    /** O vídeo sai uma vez pra cada pessoa: o limite é do total, senão cada um que entra pesa mais e derruba a internet de quem mostra. */
+    limit(t, s) {
+      const scr = !!call.screen && call.screen.getTracks().includes(t);
+      if (t.kind === 'audio' && !scr) return; // a voz fica livre
+      const n = Math.max(1, call.peers.size + (call.peers.has(this.dev) ? 0 : 1));
+      const max = t.kind === 'audio' ? 128e3 : scr ? Math.max(6e5, Math.min(4e6, 6e6 / n)) : Math.max(2e5, Math.min(1.5e6, 3e6 / n)); // a tela precisa de letra nítida
+      const p = s.getParameters();
+      if (!p.encodings || !p.encodings[0] || p.encodings[0].maxBitrate === Math.round(max)) return;
+      p.encodings[0].maxBitrate = Math.round(max);
+      s.setParameters(p).catch(() => {});
     }
     drop(stream) {
       for (const t of stream.getTracks()) {
@@ -177,6 +184,7 @@ window.BzCall = (() => {
     }
   }
   const everyone = (fn) => { if (call) for (const p of call.peers.values()) fn(p); };
+  const share4all = () => everyone((p) => p.senders.forEach((s, t) => p.limit(t, s))); // entrou ou saiu gente: divide de novo
   const tell = () => { everyone((p) => p.send({ k: 'st', st: status() })); render(); };
 
   // ---------- reações e sons ----------
@@ -307,10 +315,26 @@ window.BzCall = (() => {
   }
   /** Deixa as ligações iguais à lista do servidor. */
   function sync(state, first) {
+    // o servidor perdeu a chamada (reiniciou, ou o túnel caiu pra todo mundo) e ela recomeçou: quem ainda está ligado direto comigo
+    // tem um tempo pra voltar pra lista. Na mesma chamada, sair da lista é sair mesmo
+    if (call.id && call.id !== state.id) for (const p of call.peers.values()) p.until = Date.now() + 60000;
+    else if (call.id && state.n < call.n) return; // resposta atrasada: já chegou uma lista mais nova
+    call.id = state.id;
+    call.n = state.n;
     call.at = state.at;
+    call.state = state;
     let [came, left] = [0, 0];
     const now = new Map(state.people.filter((p) => p.dev !== Chat.me).map((p) => [p.dev, p.sid]));
-    for (const [dev, p] of call.peers) if (now.get(dev) !== p.sid) { p.close(); call.peers.delete(dev); left++; }
+    for (const [dev, p] of call.peers) {
+      if (now.get(dev) === p.sid) { p.until = 0; continue; }
+      if (!now.has(dev) && p.until > Date.now() && p.pc.connectionState === 'connected') {
+        clearTimeout(call.again);
+        const c = call;
+        call.again = setTimeout(() => call === c && sync(c.state), 3000);
+        continue;
+      }
+      p.close(); call.peers.delete(dev); left++;
+    }
     for (const [dev, sid] of now) {
       if (call.peers.has(dev)) continue;
       const p = new Peer(dev, sid);
@@ -319,6 +343,7 @@ window.BzCall = (() => {
       for (const s of early) if (s.from === dev && s.data.from === sid) p.receive(s.data);
       early = early.filter((s) => s.from !== dev);
     }
+    if (came || left) share4all();
     if (came) quietCalling();
     if (!first && (came || left)) BzSounds.play(came ? 'join' : 'leave');
     render();
@@ -336,12 +361,20 @@ window.BzCall = (() => {
   }
   // o servidor reiniciou ou a conexão com ele caiu: a voz continua direto, só precisa voltar pra lista
   let back = null;
-  function rejoin() {
+  function rejoin(tries = 0) {
     clearTimeout(back);
     back = setTimeout(async () => {
-      if (!call) return;
-      try { const r = await Chat.op('callJoin', call.conv); if (call) sync(r.call); } catch (e) { hangUp(true); saveChip('Você saiu da chamada: ' + e.message, 'err', 5000); }
-    }, 1000);
+      const c = call;
+      if (!c) return;
+      try { const r = await Chat.op('callJoin', c.conv); if (call === c) sync(r.call); } catch (e) {
+        if (call !== c) return;
+        // sem conexão ou ainda religando: tenta mais. Recusa de verdade (bloqueio, saiu do grupo, chamada cheia) encerra
+        const soon = e.code === 'offline' || e.status >= 500 || (e.status === 409 && /Reconectando/.test(e.message));
+        if (soon && tries < 15) return rejoin(tries + 1);
+        hangUp(true);
+        saveChip('Você saiu da chamada: ' + e.message, 'err', 5000);
+      }
+    }, tries ? 3000 : 1000);
   }
   function onSignal({ from, conv, data }) {
     if (data.to !== Chat.sid) return; // é pro meu outro aparelho

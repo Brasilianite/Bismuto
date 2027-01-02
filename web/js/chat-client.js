@@ -123,7 +123,7 @@ class ChatClient {
       await this.syncClock();
       return this.api(method, p, body, { retry: false, timeout });
     }
-    throw Object.assign(err(j.error || 'O servidor não respondeu direito. Tente de novo', j.code || ''), { grant: j.grant, vault: j.vault });
+    throw Object.assign(err(j.error || 'O servidor não respondeu direito. Tente de novo', j.code || ''), { grant: j.grant, vault: j.vault, status: r.status });
   }
   async syncClock() {
     const r = await fetch('/api/chat/time', { signal: AbortSignal.timeout(10000) });

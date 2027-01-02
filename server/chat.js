@@ -30,6 +30,7 @@ const MAX_SCHED = 100; // agendadas por pessoa
 const MAX_TTL = 365 * 86400; // mensagem temporária: prazo máximo, em segundos
 const MAX_STICKERS = 60; // por grupo
 const MAX_STICKER = 600 * 1024;
+const CALL_GRACE_MS = 45000; // o aparelho tenta religar em intervalos de até uns 20 s (web/js/live.js)
 const PERMS = ['post', 'edit', 'add', 'call', 'sticker', 'fx']; // o que dá pra deixar só com os administradores
 const MAX_CALL = 8; // cada um manda vídeo direto pra todos os outros
 
@@ -313,16 +314,17 @@ function createChat({ dir, user, people, circle, blocked, mayWrite, json }) {
   const calls = new Map(); // conversa -> { id, by, at, people: Map(dev -> sid) }
   function callView(conv) {
     const k = calls.get(conv);
-    return k ? { id: k.id, by: k.by, at: k.at, people: [...k.people].map(([dev, sid]) => ({ dev, sid })) } : null;
+    return k ? { id: k.id, n: k.n, by: k.by, at: k.at, people: [...k.people].map(([dev, sid]) => ({ dev, sid })) } : null;
   }
   function joinCall(c, me, sid) {
     if (!calls.has(c.id)) need(c, me, 'call', 'começam chamadas neste grupo');
     if (!isId(sid) || ![...clients.values()].some((x) => x.dev === me && x.sid === sid)) throw fail(409, 'Reconectando, tente de novo');
     for (const [conv, k] of calls) if (conv !== c.id && k.people.has(me)) leaveCall(conv, me);
     let k = calls.get(c.id);
-    if (!k) calls.set(c.id, (k = { id: crypto.randomBytes(8).toString('hex'), by: me, at: new Date().toISOString(), people: new Map() }));
+    if (!k) calls.set(c.id, (k = { id: crypto.randomBytes(8).toString('hex'), by: me, at: new Date().toISOString(), n: 0, people: new Map() })); // n: conta as mudanças, pra lista velha que chega atrasada não valer
     if (!k.people.has(me) && k.people.size >= MAX_CALL) throw fail(409, `A chamada está cheia (máximo ${MAX_CALL} pessoas)`);
     k.people.set(me, sid);
+    k.n++;
     emit(c, { t: 'call', conv: c.id, call: callView(c.id) });
     return callView(c.id);
   }
@@ -330,6 +332,7 @@ function createChat({ dir, user, people, circle, blocked, mayWrite, json }) {
     const k = calls.get(conv);
     if (!k || !k.people.has(me) || (sid && k.people.get(me) !== sid)) return;
     k.people.delete(me);
+    k.n++;
     if (!k.people.size) calls.delete(conv);
     emit(st.convs[conv], { t: 'call', conv, call: callView(conv) });
   }
@@ -783,11 +786,11 @@ function createChat({ dir, user, people, circle, blocked, mayWrite, json }) {
     detach(conn) {
       const c = clients.get(conn);
       if (!c || !clients.delete(conn)) return;
-      // caiu e não voltou: sai da chamada
+      // caiu e não voltou: sai da chamada. A voz vai direto entre os aparelhos e continua sem o servidor, então dá tempo de religar
       setTimeout(() => {
         if ([...clients.values()].some((x) => x.dev === c.dev && x.sid === c.sid)) return;
         for (const conv of [...calls.keys()]) leaveCall(conv, c.dev, c.sid);
-      }, 8000).unref();
+      }, CALL_GRACE_MS).unref();
     },
     /** Bloqueou: a chamada direta entre as duas pessoas cai e as telas delas se atualizam. */
     blockChanged(me, other) {
