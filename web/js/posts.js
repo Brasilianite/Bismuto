@@ -393,7 +393,7 @@ const BzPosts = (() => {
     function clearLink() { st.link = ''; st.card = null; const x = $('.co-link', el); if (x.firstChild) BzMotion.grow(form, () => { x.innerHTML = ''; }); }
     function link() {
       if (parent || quote || st.files.length || st.gif || st.poll) return clearLink();
-      const u = (/https?:\/\/[^\s<]+[^\s<.,;:!?)\]'"]/i.exec(ta.value) || [])[0] || '';
+      const u = BzLinks.first(ta.value);
       if (!u) return clearLink();
       if (u === st.link || u === st.no) return;
       clearTimeout(lt);

@@ -113,11 +113,15 @@ function left(at) {
 }
 /** Texto de publicação pronto pra tela: links, @ e # viram link. `names` diz quais @ existem. */
 function rich(text, names = {}) {
-  return esc(text).replace(/(https?:\/\/[^\s<]+[^\s<.,;:!?)\]'"])|(^|[^\w@/.])@([a-z0-9_.]{3,20})|(^|[^\p{L}\p{N}_&/#])#([\p{L}\p{N}_]{2,40})/giu, (all, url, b1, h, b2, tag) => {
-    if (url) return `<a href="${url}" target="_blank" rel="noreferrer nofollow">${url.replace(/^https?:\/\/(www\.)?/, '').slice(0, 48)}${url.length > 60 ? '...' : ''}</a>`;
+  const plain = (t) => esc(t).replace(/(^|[^\w@/.])@([a-z0-9_.]{3,20})|(^|[^\p{L}\p{N}_&/#])#([\p{L}\p{N}_]{2,40})/giu, (all, b1, h, b2, tag) => {
     if (h) { const id = h.toLowerCase().replace(/\.+$/, ''); return Object.hasOwn(names, id) ? `${b1}<a href="/@${id}" data-card="${id}">@${h}</a>` : all; }
     return /\p{L}/u.test(tag) ? `${b2}<a href="/tag/${encodeURIComponent(tag.toLowerCase())}">#${tag}</a>` : all;
   });
+  return BzLinks.split(String(text ?? '')).map((p) => {
+    if (!p.href) return plain(p.text);
+    const t = p.text.replace(/^https?:\/\/(www\.)?/i, '');
+    return `<a href="${esc(p.href)}" target="_blank" rel="noreferrer nofollow">${esc(t.length > 50 ? t.slice(0, 48) + '...' : t)}</a>`;
+  }).join('');
 }
 /** Capa de quem não escolheu uma: facetas de cristal nas cores da marca, sempre as mesmas pra mesma pessoa. */
 /** Endereço pra mandar pros outros: o do túnel, mesmo quando esta página está aberta em localhost. */
@@ -181,6 +185,20 @@ function swal({ icon = 'question', title, html = '', confirm = 'Ok', cancel = 'C
   return new Promise((r) => { dlg.onclose = () => { const checked = !!$('input', dlg)?.checked; if (host !== document && dlg.ownerDocument !== document) document.body.append(dlg); r({ ok: dlg.returnValue === 'ok', checked }); }; });
 }
 const ask = ({ title, text, items = [], action }) => swal({ icon: 'warning', title, html: esc(text) + (items.length ? `<ul>${items.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''), confirm: action, danger: /apagar|excluir|bloquear|suspender/i.test(action) }).then((r) => r.ok);
+
+/** Link que sai do Bismuto pergunta antes, mostrando pra onde vai de verdade: o que está escrito pode ser outra coisa. */
+function leaving(e) {
+  const a = e.target.closest?.('a[href]');
+  if (!a || !S.me || e.defaultPrevented || e.button > 1 || !/^https?:$/.test(a.protocol)) return;
+  if ([location.origin, new URL(siteUrl()).origin].includes(a.origin)) return;
+  e.preventDefault();
+  const rest = a.href.slice(a.href.indexOf(a.host) + a.host.length).replace(/^\/$/, '');
+  swal({ icon: 'warning', title: 'Tem certeza?', html: `Isso vai te levar pra fora do Bismuto.<ul><li><b>${esc(a.host)}</b>${esc(rest.slice(0, 120))}${rest.length > 120 ? '...' : ''}</li></ul>`, confirm: 'Continuar' });
+  // abre no próprio toque: depois dele o navegador barra a aba nova
+  $('#swal button[value=ok]').onclick = () => Object.assign(document.createElement('a'), { href: a.href, target: '_blank', rel: 'noreferrer' }).click();
+}
+document.addEventListener('click', leaving);
+document.addEventListener('auxclick', leaving);
 
 /** Janelinha montada na hora. O miolo sai junto quando ela fecha. */
 function sheet(html, { cls = '', onclose } = {}) {

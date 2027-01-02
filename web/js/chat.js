@@ -537,13 +537,6 @@ const BzChat = (() => {
   const atEnd = () => box.scrollHeight - box.scrollTop - box.clientHeight < 60;
   const toEnd = () => { box.scrollTop = box.scrollHeight; };
 
-  const PIECES = /(```[\s\S]+?```|`[^`\n]+`|\bhttps?:\/\/[^\s<>"]+|\bwww\.[^\s<>"]+)/;
-  /** Separa o link da pontuação que vem colada no fim. */
-  function cutLink(t) {
-    const tail = (/[.,;:!?'*_~]+$/.exec(t) || [''])[0] || (t.endsWith(')') && !t.includes('(') ? ')' : '');
-    return [t.slice(0, t.length - tail.length), tail];
-  }
-  const hrefOf = (link) => (link.startsWith('www.') ? 'https://' + link : link);
   /** Texto com link clicável, *negrito*, _itálico_, ~riscado~, `código` e @menção. */
   function format(text, c) {
     const names = ['todos', ...(c ? c.members.map(nameOf) : [])].filter(Boolean).sort((a, b) => b.length - a.length).map((n) => esc(n).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
@@ -553,12 +546,10 @@ const BzChat = (() => {
       for (const [ch, tag] of [['\\*', 'b'], ['_', 'i'], ['~', 's']]) h = h.replace(new RegExp(`(^|[\\s(>])${ch}(?=\\S)([^\\n]*?\\S)${ch}(?=$|[\\s).,!?:;<])`, 'g'), `$1<${tag}>$2</${tag}>`);
       return h;
     };
-    return text.split(PIECES).map((t, i) => {
-      if (!(i % 2)) return style(t);
-      if (t.startsWith('```')) return `<pre>${esc(t.slice(3, -3).replace(/^\n|\n$/g, ''))}</pre>`;
-      if (t[0] === '`') return `<code>${esc(t.slice(1, -1))}</code>`;
-      const [link, tail] = cutLink(t);
-      return `<a href="${esc(hrefOf(link))}" target="_blank" rel="noreferrer">${esc(link)}</a>${esc(tail)}`;
+    return BzLinks.split(text, true).map(({ text: t, href, code }) => {
+      if (href) return `<a href="${esc(href)}" target="_blank" rel="noreferrer">${esc(t)}</a>`;
+      if (!code) return style(t);
+      return t.startsWith('```') ? `<pre>${esc(t.slice(3, -3).replace(/^\n|\n$/g, ''))}</pre>` : `<code>${esc(t.slice(1, -1))}</code>`;
     }).join('');
   }
   const jumbo = (t) => /^(?:\p{Extended_Pictographic}|\p{Emoji_Modifier}|\p{Regional_Indicator}|[\d#*]\ufe0f?\u20e3|\u200d|\ufe0f|\s)+$/u.test(t) && [...new Intl.Segmenter().segment(t.replace(/\s/g, ''))].length <= 6;
@@ -595,8 +586,7 @@ const BzChat = (() => {
   /** O primeiro link da mensagem. */
   function linkOf(m) {
     if (S.cfg.chat.links === false || m.deleted || m.locked || isNote(m) || m.gif || !m.text) return '';
-    const t = m.text.split(PIECES).find((x, i) => i % 2 && x[0] !== '`');
-    return t ? hrefOf(cutLink(t)[0]) : '';
+    return BzLinks.first(m.text, true);
   }
   const frame = (src, cls, allow) => `<iframe class="${cls}" src="${esc(src)}" sandbox="allow-scripts allow-same-origin allow-popups allow-presentation" allow="${allow}fullscreen; encrypted-media; picture-in-picture" loading="lazy" title="Prévia do link"></iframe>`;
   function cardHtml(d) {
