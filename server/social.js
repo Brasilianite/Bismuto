@@ -373,12 +373,11 @@ function createSocial({ site = () => '', db, media, live, preview = async () => 
       ) GROUP BY id HAVING MAX(at) < ?3 ORDER BY MAX(at) DESC LIMIT ${PAGE + 1}`, me, u.id, before || now() + DAY);
     return pageOf(rows, me, (r) => r.at);
   }
-  /** Uma publicação aberta: o que veio antes dela, ela e os comentários em fio. */
+  /** Uma publicação aberta, com os comentários em fio. Pedindo um comentário, vem a publicação dele, e `focus` diz qual é. */
   function thread(id, me) {
-    const p = postFor(id, me);
-    const above = [];
-    for (let x = p; x.parent;) { x = postRow(x.parent); if (!x) break; above.unshift(x.deleted || canSee(me, x) ? view(x, me) : { id: x.id, deleted: true, media: [], text: '' }); }
-    const all = db.all(p.root ? 'SELECT * FROM posts WHERE root = ? ORDER BY id' : 'SELECT * FROM posts WHERE root = ? ORDER BY id', p.root || p.id);
+    const asked = postFor(id, me);
+    const p = asked.root ? postFor(asked.root, me) : asked;
+    const all = db.all('SELECT * FROM posts WHERE root = ? ORDER BY id', p.id);
     const kids = new Map();
     for (const c of all) kids.set(c.parent, [...(kids.get(c.parent) || []), c]);
     const build = (pid) => (kids.get(pid) || []).map((c) => {
@@ -388,7 +387,7 @@ function createSocial({ site = () => '', db, media, live, preview = async () => 
       if (u.banned || apart(me, c.by)) return null;
       return { ...view(c, me), replies };
     }).filter(Boolean).sort((a, b) => (b.counts?.re || 0) - (a.counts?.re || 0) || a.id - b.id);
-    return { post: view(p, me), above, comments: build(p.id) };
+    return { post: view(p, me), focus: asked.root ? asked.id : null, above: [], comments: build(p.id) }; // above: pra tela que ficou aberta na versão antiga
   }
   function trending(me) {
     return db.all(`SELECT t.tag, COUNT(*) n, COUNT(DISTINCT p.by) who, MAX(t.at) at FROM tags t JOIN posts p ON p.id = t.post JOIN users u ON u.id = p.by WHERE ${VIS} AND t.at > ?2 GROUP BY t.tag ORDER BY who DESC, n DESC, at DESC LIMIT 8`, me, now() - 7 * DAY).map((t) => ({ tag: t.tag, n: t.n }));

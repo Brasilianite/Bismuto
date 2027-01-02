@@ -103,10 +103,12 @@ const BzPosts = (() => {
       $$('.p-poll .po > i', n).forEach((bar, i) => BzMotion.from(bar, 'width', was[i], bar.style.width));
     }
   }
+  /** A publicação aberta na tela. O endereço pode ser o de um comentário dela. */
+  const opened = () => (location.pathname.startsWith('/p/') && $('#page-view').post) || 0;
   function gone(id) {
     all.delete(id);
-    for (const n of nodes(id)) { if (n.closest('.p-chain, .bz-ghosts')) continue; BzMotion.remove(n); }
-    if (location.pathname === '/p/' + id) go('/');
+    for (const n of nodes(id)) if (!n.closest('.bz-ghosts')) BzMotion.remove(n);
+    if (opened() === id) go('/');
   }
 
   // ---------- reagir ----------
@@ -190,7 +192,7 @@ const BzPosts = (() => {
     if (a) {
       const what = a.dataset.a;
       if (what === 'react') { if (held) { held = false; return; } closePal(); return void react(id, p.mine || 'brilho', a); }
-      if (what === 'comment') return location.pathname === '/p/' + id ? $('.composer textarea', $('#page-view')).focus() : go(`/p/${id}?comentar`);
+      if (what === 'comment') return opened() === id ? $('.composer textarea', $('#page-view')).focus() : go(`/p/${id}?comentar`);
       if (what === 'reply') return replyTo(root, p);
       if (what === 'who') return reactors(p);
       if (what === 'save') return void save(p);
@@ -534,22 +536,32 @@ const BzPosts = (() => {
   }
 
   // ---------- a página de uma publicação ----------
-  async function page(el, id) {
+  /** `old`: a mesma tela, sendo atualizada. */
+  async function page(el, id, old) {
     el.innerHTML = `<header class="p-head"><button type="button" class="ib" data-back aria-label="Voltar">${I.back}</button><h1>Publicação</h1>${BzPages.again}</header><div class="thread"><div class="skel" style="height:260px"></div></div>`;
     const box = $('.thread', el);
     let t;
     try { t = await api('GET', 'posts/' + id); } catch (e) { box.innerHTML = `<div class="empty"><span class="big">${I.warn}</span><b>${esc(e.message)}</b><p>Pode ter sido apagada, ou não é pra todo mundo.</p><a class="btn small" href="/">Voltar pro início</a></div>`; return false; }
     if (!box.isConnected) return;
-    box.innerHTML = `${t.above.length ? `<div class="p-chain">${t.above.map((p) => (p.deleted ? '<div class="card gone muted">Publicação apagada</div>' : card(p))).join('')}</div>` : ''}${card(t.post, { full: true })}<div class="card cm-box"><div data-new></div><div class="cmts">${t.comments.map((c) => comment(c)).join('')}</div>${t.comments.length ? '' : '<div class="empty small-e"><p>Ninguém comentou ainda. Puxa a conversa!</p></div>'}</div>`;
+    el.post = t.post.id;
+    box.innerHTML = `${card(t.post, { full: true })}<div class="card cm-box"><div data-new></div><div class="cmts">${t.comments.map((c) => comment(c)).join('')}</div>${t.comments.length ? '' : '<div class="empty small-e"><p>Ninguém comentou ainda. Puxa a conversa!</p></div>'}</div>`;
     BzMotion.arrive(box.children);
-    composer($('[data-new]', box), { parent: t.post.id, placeholder: t.post.parent ? `Responder ${first(t.post.by)}` : 'Escreva um comentário', focus: location.search === '?comentar', onDone: (c) => {
+    composer($('[data-new]', box), { parent: t.post.id, placeholder: 'Escreva um comentário', focus: !t.focus && location.search === '?comentar', onDone: (c) => {
       if ($('.small-e', box)) BzMotion.remove($('.small-e', box));
       $('.cmts', box).insertAdjacentHTML('beforeend', comment({ ...c, replies: [] }));
       const n = $('.cmts', box).lastElementChild;
       BzMotion.enter(n);
       n.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     } });
-    if (t.above.length) $('.post.full', box).scrollIntoView({ block: 'start' });
+    const at = t.focus && $(`.cmt[data-post="${t.focus}"]`, box);
+    if (at) {
+      at.classList.add('here');
+      if (!old) {
+        if (location.search === '?comentar') replyTo(at, all.get(t.focus));
+        $('.cmt-in', at).scrollIntoView({ block: 'center' });
+        BzMotion.glow($('.bub', at));
+      }
+    }
     el.loaded = Date.now();
   }
 
@@ -570,7 +582,7 @@ const BzPosts = (() => {
     if (ev.text !== undefined && ev.text !== p.text) { p.text = ev.text; p.edited = ev.edited; for (const n of nodes(ev.id)) { const t = $('.p-text', n); if (t && t.closest('[data-post]') === n) t.innerHTML = rich(p.text, p.names); } }
     // comentário novo na publicação aberta: avisa em cima da lista, sem mexer no que a pessoa está lendo
     const at = $('#page-view');
-    if (more2 && location.pathname === '/p/' + ev.id && Date.now() - (at.loaded || 0) > 1500 && !$('.new-c', at)) setTimeout(() => {
+    if (more2 && opened() === ev.id && Date.now() - (at.loaded || 0) > 1500 && !$('.new-c', at)) setTimeout(() => {
       const have = $$('.cmts .cmt:not(.gone)', at).length;
       if (have >= p.counts.com || $('.new-c', at) || !$('.cmts', at)) return;
       $('.cmts', at).insertAdjacentHTML('beforebegin', '<button type="button" class="small new-c">Ver comentários novos</button>');

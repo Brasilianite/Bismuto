@@ -37,7 +37,9 @@ test('a rede inteira', async (t) => {
     const r = await ana.api('POST', `posts/${pub.id}/react`, { kind: 'brilho' });
     assert.deepEqual([r.mine, r.counts.re], ['brilho', 1]);
     const c = await ana.api('POST', 'posts', { text: 'oi!', parent: pub.id });
-    await caio.api('POST', 'posts', { text: 'resposta', parent: c.id });
+    const re = await caio.api('POST', 'posts', { text: 'resposta', parent: c.id });
+    const open = await ana.api('GET', 'posts/' + re.id); // abrir um comentário mostra a publicação inteira, com ele no lugar certo
+    assert.deepEqual([open.post.id, open.focus, open.comments[0].replies[0].id], [pub.id, re.id, re.id]);
     const th = await bia.api('GET', 'posts/' + pub.id);
     assert.equal(th.post.counts.com, 2);
     assert.equal(th.comments[0].replies[0].text, 'resposta');

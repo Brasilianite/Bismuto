@@ -177,7 +177,7 @@ const BzApp = (() => {
     else if (a === 'explorar') draw('explore', 'Explorar', (el, old) => BzPages.explore(el, old ? $('input', old).value : q.get('q') || ''));
     else if (a === 'avisos') draw('notifs', 'Avisos', (el) => BzPages.notifs(el));
     else if (a === 'salvos') draw('saved', 'Salvos', (el) => BzPages.saved(el));
-    else if (a === 'p' && b) { draw('post', 'Publicação', (el) => BzPosts.page(el, b)); if (q.has('comentar')) $('.composer textarea', view)?.focus(); }
+    else if (a === 'p' && b) { draw('post', 'Publicação', (el, old) => BzPosts.page(el, b, old)); if (q.has('comentar')) $('.composer textarea', view)?.focus(); }
     else if (a === 'tag' && b) draw('tag', '#' + b, (el) => BzPages.tag(el, b));
     else if (a[0] === '@') draw('profile', a, (el, old) => BzPeople.page(el, a.slice(1), old ? old.tab : ''));
     else if (a === 'admin' && S.me.admin) draw('admin', 'Administração', (el) => BzSettings.admin(el));
