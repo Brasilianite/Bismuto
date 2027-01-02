@@ -391,7 +391,7 @@ window.BzCall = (() => {
       const hear = shareSound !== false && (own || ownSound || !bz.native);
       const audio = { restrictOwnAudio: !ownSound, echoCancellation: false, noiseSuppression: false, autoGainControl: false };
       try { s = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { max: 30 } }, audio: hear ? audio : false, systemAudio: hear && (own || ownSound) ? 'include' : 'exclude' }); } catch (e) {
-        if (e.name === 'NotAllowedError') return; // desistiu na hora de escolher a tela
+        if (['NotAllowedError', 'AbortError'].includes(e.name)) return; // desistiu na hora de escolher a tela. No app, cancelar chega como AbortError
         throw e;
       }
       if (call !== c) return s.getTracks().forEach((t) => t.stop());
@@ -470,7 +470,57 @@ window.BzCall = (() => {
     box.classList.toggle('docked', docked);
     box.classList.toggle('tall', docked && tall);
     box.classList.toggle('small', !pop && !docked);
+    settle();
   }
+  // ---------- arrastar o quadradinho ----------
+  const EDGES = ['left', 'right', 'top', 'bottom'];
+  /** Põe o quadradinho onde a pessoa deixou, sem sair da tela. Guarda a distância da borda mais perto: se a janela muda de tamanho, ele vai junto. */
+  function settle() {
+    for (const k of EDGES) box.style[k] = '';
+    const s = S.cfg.call.spot;
+    if (!s || !box.classList.contains('small') || !box.offsetWidth) return;
+    const z = box.currentCSSZoom || 1; // as medidas da janela vêm sem o zoom, o CSS conta com ele
+    const bar = parseFloat(getComputedStyle(document.body).paddingTop) || 0; // no app, a faixa de cima
+    const fit = (n, size, all, from = 0) => Math.max(from + 8, Math.min(n, all / z - size - 8)) + 'px';
+    const top = s.v === 'top';
+    Object.assign(box.style, { left: 'auto', right: 'auto', top: 'auto', bottom: 'auto' });
+    box.style[s.h === 'left' ? 'left' : 'right'] = fit(s.x, box.offsetWidth, document.documentElement.clientWidth);
+    box.style[top ? 'top' : 'bottom'] = top ? fit(s.y, box.offsetHeight, innerHeight, bar) : Math.max(8, Math.min(s.y, innerHeight / z - box.offsetHeight - bar - 8)) + 'px';
+  }
+  function moveTo(left, top) { // em pixels do CSS
+    const z = box.currentCSSZoom || 1;
+    const right = document.documentElement.clientWidth / z - left - box.offsetWidth;
+    const bottom = innerHeight / z - top - box.offsetHeight;
+    S.cfg.call.spot = { h: left < right ? 'left' : 'right', x: Math.round(Math.min(left, right)), v: top < bottom ? 'top' : 'bottom', y: Math.round(Math.min(top, bottom)) };
+    settle();
+  }
+  let drag = null; // { id, x, y, left, top, on }
+  box.addEventListener('pointerdown', (e) => {
+    if (e.button || !e.isPrimary || !box.classList.contains('small') || isFull() || e.target.closest('button, input, .cl-tray, .cl-mix')) return;
+    const r = box.getBoundingClientRect();
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, left: r.left, top: r.top, on: false };
+  });
+  box.addEventListener('pointermove', (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const [dx, dy] = [e.clientX - drag.x, e.clientY - drag.y];
+    if (!drag.on) {
+      if (Math.hypot(dx, dy) < 6) return; // ainda é um clique
+      drag.on = true;
+      box.setPointerCapture(e.pointerId);
+      box.classList.add('moving');
+    }
+    const z = box.currentCSSZoom || 1;
+    moveTo((drag.left + dx) / z, (drag.top + dy) / z);
+  });
+  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) box.addEventListener(ev, (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const { on } = drag;
+    drag = null;
+    box.classList.remove('moving');
+    if (on) bz.saveConfig({ call: { spot: S.cfg.call.spot } });
+  });
+  box.addEventListener('dragstart', (e) => e.preventDefault()); // senão o navegador arrasta a foto
+  window.addEventListener('resize', () => call && settle());
   function back2chat() {
     const conv = call.conv;
     if (currentTab !== 'chat' || Chat.current !== conv) go('/conversas/' + conv);
@@ -484,7 +534,13 @@ window.BzCall = (() => {
    * Janelinha que fica por cima das outras, já com o visual daqui. No app quem põe ela por cima é o main.js; no navegador é
    * o picture-in-picture de documento, que só deixa uma por vez: a segunda abre como janela comum. `from`: onde clicaram.
    */
-  async function openWindow(title, cls, width, height, from = window) {
+  const opening = new Set();
+  async function openWindow(title, cls, ...rest) {
+    if (opening.has(cls)) return null; // já está abrindo
+    opening.add(cls);
+    try { return await newWindow(title, cls, ...rest); } finally { opening.delete(cls); }
+  }
+  async function newWindow(title, cls, width, height, from = window) {
     let w = null;
     const pip = !bz.native && from.documentPictureInPicture;
     if (pip && !pip.window) w = await pip.requestWindow({ width, height }).catch(() => null);
@@ -493,9 +549,17 @@ window.BzCall = (() => {
     const d = w.document;
     d.title = title;
     d.documentElement.lang = 'pt-BR';
-    for (const l of document.querySelectorAll('link[rel=stylesheet]')) d.head.append(Object.assign(d.createElement('link'), { rel: 'stylesheet', href: l.href }));
+    d.documentElement.style.overflow = 'hidden'; // tudo cabe na janela: sem barras de rolagem
+    BzThemes.apply(S.look, S.season, d.documentElement);
+    const styled = [...document.querySelectorAll('link[rel=stylesheet]')].map((l) => new Promise((ok) => {
+      const n = Object.assign(d.createElement('link'), { rel: 'stylesheet', href: l.href });
+      n.onload = n.onerror = ok;
+      d.head.append(n);
+    }));
     d.body.className = cls + (bz.native && bz.native.popBar ? ' com-faixa' : ''); // os botões do Windows ficam dentro da página
-    return w;
+    // a chamada só entra na janela já vestida: sem o estilo, ela aparecia desmontada por um instante
+    await Promise.race([Promise.all(styled), new Promise((ok) => setTimeout(ok, 2000))]);
+    return w.closed ? null : w;
   }
   async function popOut() {
     if (pop || !call) return;

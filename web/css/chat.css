@@ -287,6 +287,10 @@ body:has(#page-chat:not(.hidden)) .savechip { bottom: 104px; }
 body:has(#page-chat:not(.hidden)) .call.small { bottom: 104px; }
 .call.popped { flex: 1; min-height: 0; }
 .bzcall { display: flex; height: 100dvh; margin: 0; overflow: hidden; }
+.call.small { user-select: none; }
+.call.small :is(header, .cl-grid, #clBar) { touch-action: none; } /* arrasta pra qualquer canto */
+.call.small header { cursor: var(--cur-hand, grab); }
+.call.moving, .call.moving * { cursor: var(--cur-hand, grabbing) !important; }
 .call header { display: flex; align-items: center; gap: 6px; padding: 8px 10px 8px 18px; font-size: 14px; flex-shrink: 0; }
 .call header > span { color: var(--muted); font-size: 12.5px; white-space: nowrap; margin-left: 6px; }
 .call header b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
