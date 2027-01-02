@@ -102,9 +102,9 @@ const BzPeople = (() => {
         !p.me && !p.blocked && { icon: I.ban, label: 'Bloquear', bad: true, run: () => block(p) },
       ]);
     };
-    const first = show(tab);
-    Promise.resolve(first).then((ok) => { if (ok !== false && el.isConnected) for (const b of $$('.seg [data-tab]', el)) if (!tabs[b.dataset.tab]) make(b.dataset.tab); });
-    return first;
+    const ready = show(tab);
+    Promise.resolve(ready).then((ok) => { if (ok !== false && el.isConnected) for (const b of $$('.seg [data-tab]', el)) if (!tabs[b.dataset.tab]) make(b.dataset.tab); });
+    return ready;
   }
   async function people(p, side) {
     let list;
