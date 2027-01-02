@@ -1,5 +1,17 @@
 # Novidades do Bismuto
 
+## 1.0.15, 02/01/2027
+
+A telinha da chamada agora vai pra onde você quiser, e a logo pula enquanto o Bismuto carrega.
+
+- A **telinha da chamada** se arrasta pra qualquer canto do app, e ele lembra onde você deixou
+- Os votos da **enquete** aparecem na hora pra todo mundo, sem precisar recarregar
+- **Cancelar na hora de escolher a tela** não mostra mais erro
+- Tirar a chamada pra uma **janelinha separada** ficou sem o pisca na abertura
+- A **logo pula** enquanto o Bismuto carrega
+- Os dois tracinhos de **mensagem visualizada** ficaram azuis, sem o fundo branco
+- As partes dos **Ajustes** estão em ordem alfabética
+
 ## 1.0.14, 31/12/2026
 
 A voz da chamada ficou mais limpa, e o Bismuto combina mais com o seu tema.
