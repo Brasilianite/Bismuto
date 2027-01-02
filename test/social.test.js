@@ -50,6 +50,17 @@ test('a rede inteira', async (t) => {
     assert.equal((await caio.api('GET', 'tags/acao')).items.length, 1);
     assert.ok((await caio.api('POST', 'feed', { seen: [] })).items.length >= 2);
     assert.equal((await caio.api('POST', 'feed', { seen: [pub.id] })).items.some((x) => x.id === pub.id), false);
+    // do mais novo pro mais antigo, mesmo com reação nas antigas, e sem pular nem repetir de uma página pra outra
+    const ids = [];
+    for (let i = 0; i < 22; i++) ids.unshift((await ana.api('POST', 'posts', { text: 'n' + i })).id);
+    const p1 = await caio.api('POST', 'feed', { seen: [] });
+    const p2 = await caio.api('POST', 'feed', { seen: p1.items.map((x) => x.id) });
+    const all = [...p1.items, ...p2.items].map((x) => x.id);
+    assert.deepEqual([p1.items.length, !!p1.next, !!p2.next], [20, true, false]);
+    assert.deepEqual(all.slice(0, 22), ids);
+    assert.deepEqual(all, [...new Set(all)].sort((a, b) => b - a));
+    assert.ok(all.includes(pub.id));
+    for (const id of ids) await ana.api('DELETE', 'posts/' + id);
   });
   await t.test('só amigos', async () => {
     const p = await bia.api('POST', 'posts', { text: 'segredo', audience: 'friends' });

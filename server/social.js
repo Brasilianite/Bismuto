@@ -349,33 +349,11 @@ function createSocial({ site = () => '', db, media, live, preview = async () => 
       ) GROUP BY id HAVING MAX(at) < ?2 ORDER BY MAX(at) DESC LIMIT ?3`, me, before || now() + DAY, PAGE + 1);
     return pageOf(rows, me, (r) => r.at);
   }
-  /** "Para você": tudo que dá pra ver, com o recente, o que rendeu conversa e quem você acompanha na frente. */
-  function forYou(me, skip) {
-    const rows = db.all(`SELECT p.id, p.by, p.at,
-        (SELECT COUNT(*) FROM reactions r WHERE r.post = p.id AND r.user != p.by) re,
-        (SELECT COUNT(DISTINCT c.by) FROM posts c WHERE c.root = p.id AND c.deleted = 0 AND c.by != p.by) com,
-        (SELECT COUNT(*) FROM reposts r WHERE r.post = p.id) rep,
-        EXISTS (SELECT 1 FROM follows f WHERE f.a = ?1 AND f.b = p.by) fol,
-        (SELECT COUNT(*) FROM reactions r JOIN posts x ON x.id = r.post WHERE r.user = ?1 AND x.by = p.by AND r.at > ?2) aff
-      FROM ${POSTS} WHERE ${VIS} AND p.parent IS NULL ORDER BY p.at DESC LIMIT 600`, me, now() - 30 * DAY);
-    const t = now();
-    for (const r of rows) {
-      const age = Math.max(0, t - r.at) / HOUR;
-      r.score = (1 + r.re + 2 * r.com + 3 * r.rep) ** 0.7 * (r.fol ? 1.6 : 1) * (1 + Math.min(r.aff, 10) * 0.08) * (r.by === me && age > 1 ? 0.6 : 1) / (age + 3) ** 1.25;
-    }
-    rows.sort((a, b) => b.score - a.score || b.id - a.id);
-    // a mesma pessoa não toma a tela: a terceira seguida desce um pouco
-    const out = [];
-    const later = [];
-    for (const r of rows) {
-      const last = out.slice(-2);
-      if (last.length === 2 && last.every((x) => x.by === r.by)) later.push(r);
-      else { out.push(r); while (later.length && later[0].by !== out.at(-1).by) out.push(later.shift()); }
-    }
-    out.push(...later);
-    const seen = new Set(skip);
-    const left = out.filter((r) => !seen.has(r.id));
-    return { items: left.slice(0, PAGE).map((r) => view(postRow(r.id), me)), next: left.length > PAGE };
+  /** "Para você": tudo que dá pra ver, do mais novo pro mais antigo. Continua depois da mais antiga que já apareceu. */
+  function forYou(me, seen) {
+    const before = seen.reduce((a, b) => (b < a ? b : a), Number.MAX_SAFE_INTEGER);
+    const rows = db.all(`SELECT p.id FROM ${POSTS} WHERE ${VIS} AND p.parent IS NULL AND p.id < ?2 ORDER BY p.id DESC LIMIT ?3`, me, before, PAGE + 1);
+    return pageOf(rows, me, () => true);
   }
   const listing = (where, order, me, a, before) => {
     const rows = db.all(`SELECT p.id, p.at FROM ${POSTS} ${where.join || ''} WHERE ${VIS} AND ${where.on} AND p.id < ?3 ORDER BY ${order} LIMIT ${PAGE + 1}`, me, a, before || Number.MAX_SAFE_INTEGER);

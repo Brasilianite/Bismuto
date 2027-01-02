@@ -582,7 +582,7 @@ const BzPosts = (() => {
   return { card, comment, page, composer, write, viewer, report, burst, openPal, closePal, all, keep, react };
 })();
 
-/* O feed: Para você (o que combina) e Seguindo (em ordem). */
+/* O feed: Para você (de todo mundo) e Seguindo (só de quem eu sigo), do mais novo pro mais antigo. */
 const BzFeed = (() => {
   const el = $('#page-feed');
   const st = { tab: '', seen: [], next: null, busy: false, fresh: 0, run: 0 };

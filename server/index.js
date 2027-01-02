@@ -275,7 +275,7 @@ function createServer(cfg = loadConfig(), { onRestart = () => process.exit(RESTA
     }
 
     // POST em vez de GET: a lista do que já está na tela pode ser grande
-    if (is('POST', 'feed')) return ok(social.forYou(me, (Array.isArray(body.seen) ? body.seen : []).map(Number).slice(0, 600)));
+    if (is('POST', 'feed')) return ok(social.forYou(me, (Array.isArray(body.seen) ? body.seen : []).map(Number).filter(Number.isSafeInteger).slice(-600)));
     if (is('GET', 'following')) return ok(social.following(me, before));
     if (is('GET', 'explore')) return ok(social.explore(me));
     if (is('GET', 'search')) { allow('search', me, 90, 60); return ok(social.search(url.searchParams.get('q'), me)); }
