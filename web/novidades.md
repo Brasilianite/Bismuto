@@ -1,5 +1,15 @@
 # Novidades do Bismuto
 
+## 1.0.27, 02/01/2027
+
+Agora dá pra reagir com qualquer emoji e escolher quais ficam à mão, e os perfis abrem mais leves.
+
+- **Reagir com qualquer emoji:** toque no + das reações, nas publicações, nos comentários e nos momentos
+- **Suas reações:** em Ajustes, Aparência, escolha quais aparecem primeiro. As que você mais usa entram sozinhas no lugar das que usa menos, e dá pra desligar isso
+- **Perfil mais leve:** as publicações chegam aos poucos conforme você rola, e cada aba e cada vídeo só carregam quando você chega neles
+- **Paleta do tema:** em Ajustes, Sobre, veja e copie as cores do tema que você está usando
+- **Novo momento:** o botão de publicar ficou alinhado com a escolha de quem pode ver
+
 ## 1.0.26, 02/01/2027
 
 Agora dá pra fixar e arquivar conversas, e o Bismuto não trava mais quando chegam várias mensagens de uma vez.
